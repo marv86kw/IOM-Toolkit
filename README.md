@@ -56,7 +56,7 @@ The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.n
 
 In **My Game**, set cards and account bonuses, then open **Find upgrades from stats**. Read a full-width portrait screenshot of the English two-column stats panel or type any available readings. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
 
-The local reader matches numeric glyphs and separators. It recognizes the stats screen only. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. The image is discarded after reading and never sent to a server.
+Card grades are entered manually or restored from a build backup. The local reader matches numeric glyphs and separators. It recognizes the stats screen only. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. The image is discarded after reading and never sent to a server.
 
 The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. This is conservative constraint filtering, not an exhaustive proof of joint feasibility. Incorrect assumptions or an unsupported bonus can bias the result. Conflicts stop application.
 
@@ -96,6 +96,6 @@ A candidate is recommended only when the paired change exceeds an approximate 95
 
 The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed +63% on 3× gives 4.89×. The earlier additive formula yielded 3.63×. The Python fixtures use this one correction, with the reference property evaluated as `3 * (1 + F46) * (1 + infernal_dirt4)`. This changed rewards in 59 of the 180 runs. All floors, times and block counts stayed the same.
 
-The optional `owner-profile.json` is a deployment-only import for isolated testing. A new snapshot uses its own device slot, with the prior device save available under Import JSON. Never include the file in a shared or public build. The fragment strip contains only the small resource icons from a supplied game screenshot. Game artwork belongs to its respective owners.
+The optional `owner-profile.json` is a deployment-only import for isolated testing. A new snapshot uses its own device slot, with the prior device save available under Import JSON. Never include the file in a shared or public build. Resource labels use system-font initials and color, with no game sprites.
 
 The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.

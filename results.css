@@ -1,88 +1,49 @@
+/* Resource initials use the system font. The full currency name follows each badge. */
 .fragment {
-  display: inline-block;
-  width: 1.32rem;
-  height: 1.32rem;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
   margin-right: 0.32rem;
-  vertical-align: -0.32rem;
-  background: url('./fragments.png') no-repeat;
-  background-size: 700% 100%;
+  vertical-align: -0.14rem;
+  font: 750 0.8rem/1 system-ui, sans-serif;
+  letter-spacing: 0;
+  font-style: normal;
+  border-radius: 0.32rem;
+  color: var(--resource);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 10%, var(--inset));
 }
-/* Slots cut from the in-game balance strip. Clip away surrounding UI. */
+.fragment::before {
+  content: var(--initial);
+}
 .f0 {
-  background-position: 0 50%;
-  clip-path: polygon(19% 11%, 78% 11%, 98% 39%, 55% 98%, 39% 98%, 2% 40%);
+  --initial: 'G';
+  --resource: #71cdf9;
 }
 .f1 {
-  background-position: 16.6667% 50%;
-  clip-path: polygon(
-    8% 69%,
-    37% 54%,
-    40% 27%,
-    49% 11%,
-    47% 1%,
-    68% 1%,
-    99% 35%,
-    99% 66%,
-    63% 72%,
-    45% 96%,
-    5% 96%
-  );
+  --initial: 'C';
+  --resource: #d5d8e3;
 }
 .f2 {
-  background-position: 33.3333% 50%;
-  clip-path: polygon(
-    1% 12%,
-    40% 0,
-    50% 12%,
-    49% 25%,
-    100% 65%,
-    93% 99%,
-    72% 99%,
-    65% 60%,
-    38% 34%,
-    26% 66%,
-    7% 45%
-  );
+  --initial: 'R';
+  --resource: #7eddb5;
 }
 .f3 {
-  background-position: 50% 50%;
-  clip-path: polygon(13% 25%, 30% 5%, 60% 4%, 91% 20%, 97% 73%, 84% 96%, 34% 98%, 8% 75%);
+  --initial: 'E';
+  --resource: #c1a2ff;
 }
 .f4 {
-  background-position: 66.6667% 50%;
-  clip-path: polygon(
-    29% 12%,
-    60% 3%,
-    85% 9%,
-    98% 51%,
-    86% 68%,
-    58% 72%,
-    50% 96%,
-    16% 96%,
-    17% 60%,
-    5% 59%,
-    9% 38%
-  );
+  --initial: 'L';
+  --resource: #ffcc78;
 }
 .f5 {
-  background-position: 83.3333% 50%;
-  clip-path: polygon(0 28%, 18% 6%, 77% 0, 98% 23%, 98% 78%, 81% 98%, 19% 98%, 0 72%);
+  --initial: 'M';
+  --resource: #ff93a1;
 }
 .f6 {
-  background-position: 100% 50%;
-  clip-path: polygon(
-    4% 29%,
-    22% 8%,
-    43% 2%,
-    46% 15%,
-    67% 2%,
-    86% 11%,
-    94% 71%,
-    78% 94%,
-    36% 98%,
-    9% 82%,
-    1% 60%
-  );
+  --initial: 'D';
+  --resource: #8faeff;
 }
 #controls,
 #out,
@@ -364,7 +325,7 @@
     width: 1.15rem;
     height: 1.15rem;
     margin-right: 0.24rem;
-    vertical-align: -0.25rem;
+    vertical-align: -0.1rem;
   }
   .payout {
     font-size: 0.875rem;
