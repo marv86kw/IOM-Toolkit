@@ -1,0 +1,314 @@
+.intake-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 17px 0 0;
+}
+.intake-card {
+  position: relative;
+  border: 1px dashed #555970;
+  background: #12141f;
+  border-radius: 12px;
+  min-width: 0;
+}
+.intake-card.done {
+  border-style: solid;
+  border-color: #387463;
+  background: #152526;
+}
+.intake-card:hover,
+.intake-card.drag,
+.intake-card:focus-within {
+  border-color: var(--gold);
+}
+button.intake-pick {
+  width: 100%;
+  padding: 17px;
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 138px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  height: 100%;
+}
+.intake-pick svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.intake-pick span {
+  display: grid;
+  gap: 3px;
+}
+.intake-pick b {
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 630;
+}
+.intake-pick small,
+.shot-guide small,
+.card-note {
+  color: #b3b6c9;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+}
+.intake-pick em {
+  font-size: 13px;
+  color: var(--gold);
+  font-style: normal;
+  font-weight: 600;
+}
+.intake-pick em:after {
+  content: ' ↑';
+  font-size: 15px;
+}
+.done .intake-pick em {
+  color: #bcc4d1;
+}
+.done .intake-pick small {
+  color: var(--mint);
+}
+.done .intake-pick svg {
+  stroke: var(--mint);
+}
+.done .intake-pick em:after {
+  content: '';
+}
+button.shot-help {
+  border: 1px solid #50546c;
+  border-radius: 50%;
+  min-height: 0;
+  height: 27px;
+  width: 27px;
+  min-width: 27px;
+  color: #d0d2df;
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  background: #262938;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+button.shot-help:before {
+  content: '';
+  position: absolute;
+  width: 36px;
+  height: 36px;
+}
+button.shot-help:hover,
+.shot-guide button:hover {
+  background: #373b52;
+  color: white;
+}
+.intake-card .shot-help {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.intake-msg {
+  grid-column: 1/-1;
+  font-size: 14px;
+  color: #c1c5d4;
+}
+.intake-msg.problem {
+  color: #ffa29c;
+}
+.intake-msg:empty {
+  display: none;
+}
+dialog.shot-guide {
+  padding: 20px;
+  width: min(625px, 95%);
+  color: var(--text);
+  max-height: 92dvh;
+}
+.shot-guide > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shot-guide button {
+  font-size: 24px;
+  height: 36px;
+  min-height: 36px;
+  background: #292d40;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 2px 11px;
+}
+.shot-guide p {
+  font-size: 15px;
+  color: #d9dae6;
+  line-height: 1.48;
+  margin: 13px 0;
+}
+.shot-guide img {
+  display: block;
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: contain;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.check-cards {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 80px repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+  color: #dddeed;
+  font-size: 13px;
+}
+.check-cards select {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  height: 38px;
+  border: 1px solid #45495e;
+  background-color: #141620;
+  border-radius: 6px;
+  padding: 0 5px;
+  color: #e7e9fa;
+}
+.check-cards [data-grade=''] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.check-cards [data-grade='0'] {
+  color: #a5a9ba;
+}
+.check-cards [data-grade='2'] {
+  color: #ffd582;
+}
+.check-cards [data-grade='3'] {
+  color: #77e7d1;
+}
+.check-cards [data-grade='4'] {
+  color: #ff9995;
+}
+.check-cards small {
+  color: #b1b6ca;
+}
+.card-key {
+  display: none;
+}
+@media (max-width: 710px) {
+  .intake-tiles {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  button.intake-pick {
+    min-height: 69px;
+    grid-template-columns: 23px 1fr auto;
+    gap: 12px;
+    padding: 11px 54px 11px 13px;
+  }
+  .intake-card .shot-help {
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .intake-pick small {
+    font-size: 12px;
+  }
+  .intake-pick b {
+    font-size: 14px;
+  }
+  .intake-pick em {
+    font-size: 12px;
+  }
+  .intake-pick em:after {
+    content: '';
+  }
+}
+@media (max-width: 570px) {
+  .check-cards {
+    grid-template-columns: 67px repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    font-size: 12px;
+  }
+  .check-cards select {
+    padding: 0 2px;
+    text-align: center;
+    font-size: 14px;
+  }
+  .card-key {
+    display: block;
+    font-size: 12px;
+    margin: 8px 0;
+    color: #c1c6dc;
+  }
+}
+@media (max-width: 380px) {
+  .intake-pick em {
+    font-size: 11px;
+  }
+  .intake-pick small {
+    font-size: 11px;
+  }
+  button.intake-pick {
+    grid-template-columns: 21px 1fr auto;
+    padding: 10px 44px 10px 9px;
+    gap: 6px;
+  }
+  .intake-card .shot-help {
+    right: 8px;
+  }
+}
+.grade-choice {
+  display: block;
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+.grade-choice span {
+  display: none;
+}
+.check-cards select {
+  appearance: none;
+  padding: 0 3px;
+  text-align: center;
+  background-image: none;
+  color: inherit;
+}
+@media (max-width: 600px) {
+  .grade-choice span {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    border-radius: 7px;
+    border: 1px solid #3c4053;
+    background: #141620;
+    font-size: 15px;
+    font-weight: 620;
+  }
+  .grade-choice:focus-within span {
+    border-color: var(--gold);
+  }
+  .grade-choice select {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    cursor: pointer;
+  }
+  .card-key {
+    display: block;
+    color: #b9bcd0;
+    font-size: 12px;
+  }
+}

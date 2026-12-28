@@ -75,6 +75,13 @@ function header(profile = p) {
     icon('edit') +
     '</a></div>'
   $('hero').querySelector('.badge').textContent = badge
+  if (profile.source === 'Example' && location.hash !== '#game') {
+    const start = document.createElement('a')
+    start.className = 'start-profile'
+    start.href = '#game'
+    start.textContent = 'Set up My Game · JSON & screenshots →'
+    $('hero').append(start)
+  }
   if (profile.pending?.length) {
     const review = document.createElement('a')
     review.className = 'review-link'
@@ -177,9 +184,8 @@ $('import').onclick = () => {
       '<label class="drop" id="drop">' +
       icon('upload') +
       'Choose a file<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label>' +
-      '<textarea id="paste" aria-label="Paste game JSON" placeholder="Or paste your export here" spellcheck="false"></textarea>' +
-      '<p class="sub">Read locally. Game stats keep your manual build. Full backups replace it.</p><p class="bad" role="alert" id="fail"></p>' +
-      '<button class="primary full" id="review">Review import</button>',
+      '<details><summary>Paste JSON instead</summary><textarea id="paste" aria-label="Paste game JSON" placeholder="Or paste your export here" spellcheck="false"></textarea><button class="primary full" id="review">Review import</button></details>' +
+      '<p class="sub">Game JSON adds bonuses. Add stats and cards in My Game, or restore a full IOM Tools backup.</p><p class="bad" role="alert" id="fail"></p>',
   )
   async function load(file) {
     if (!file) return
@@ -193,7 +199,7 @@ $('import').onclick = () => {
   }
   function review() {
     try {
-      const next = parseSave($('paste').value, draft ? draft() : p)
+      const next = parseSave($('paste').value, draft ? draft.current() : p)
       const progress = next.source === 'Progress'
       const partial = progress || next.from.length > 0
       const msg = progress
@@ -242,8 +248,11 @@ $('import').onclick = () => {
         $('dialog').close()
         if (partial) {
           if (worker) stop()
-          history.replaceState(null, '', '#game')
-          route(next)
+          if (draft) draft.importBonuses(next)
+          else {
+            history.replaceState(null, '', '#game')
+            route(next)
+          }
           $('game').querySelector('h2').textContent = 'My Game · ' + next.source
         } else {
           persist(next)

@@ -25,7 +25,7 @@ function range(values) {
   return values.length < 5 ? values.join(' / ') : values[0] + '–' + values.at(-1)
 }
 
-export function setup(initial, modal, apply) {
+export function setup(initial, modal, apply, scan = null) {
   const example = initial.source === 'Example'
   const base = example ? blank() : structuredClone(initial)
   modal(
@@ -53,7 +53,7 @@ export function setup(initial, modal, apply) {
       (Object.values(base.up).some(Boolean)
         ? '<label class="toggle"><input type="checkbox" name="keep">Keep entered nonzero upgrade levels</label>'
         : '') +
-      '<details open id="observed"><summary>Stats · enter any values you know</summary><div class="inputs">' +
+      '<details id="observed"><summary>Check stats or enter them manually</summary><div class="inputs">' +
       Object.entries(readings)
         .map(([k, [title, unit]]) => field(k, title + ' ' + unit, undefined, 1e9, unit ? 'any' : 1))
         .join('') +
@@ -131,6 +131,13 @@ export function setup(initial, modal, apply) {
       e.target.disabled = false
       e.target.value = ''
     }
+  }
+  if (scan) {
+    for (const [k,v] of Object.entries(scan)) el(k).value = v
+    status.textContent = Object.keys(scan).length+' values read. Confirm ascension, points and Enrage.'
+    status.className = 'sub good'
+    form.querySelector('#observed').open = true
+    form.querySelector('.drop').hidden = true
   }
   form.onsubmit = (e) => {
     e.preventDefault()

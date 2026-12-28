@@ -780,3 +780,33 @@ dialog li {
 #submitArea p{margin:6px 0}
 #submitArea strong{color:var(--mint)}
 @media(max-width:560px){.progressRow{gap:4px}.progressRow #progress{order:3;flex-basis:100%}}
+#profile {margin-bottom:16px}
+.num {display:inline-grid;place-items:center;margin-right:6px;background:#332d27;color:var(--gold);font-size:14px;border-radius:8px;border:1px solid #5e4a34;height:26px;width:26px;vertical-align:middle}
+#profile .prompt,.main .prompt {margin:8px 0 0;line-height:1.55}
+.setup-actions,.setup-actions>div {display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.setup-actions {margin-top:14px}
+.setup-actions>div {margin-right:auto;gap:8px}
+#profile #profileOnly {width:auto;margin:0}
+#profileText {color:#cbd0df;font-size:13px}
+#profile button.outline,#profile button.primary {width:auto;min-height:35px;font-size:13px;padding:6px 12px}
+#summary .primary {width:100%}
+#sampleNo {font-size:13px;font-weight:500}
+#captures .drop {position:relative}
+#captures button.shot-help {position:absolute;right:7px;top:7px;margin:0;color:var(--text);flex:none;font-size:13px;z-index:1}
+.drop .tools {flex-wrap:wrap}
+#readings {margin-top:14px}
+#body #cardTable {margin:18px 0}
+#body .fields {grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+#body #scanned .fields {grid-template-columns:repeat(3,minmax(0,1fr))}
+#msg:not(:empty) {position:sticky;bottom:0;background:var(--panel);padding:13px 0}
+#modal:has(#cardTable) {width:min(700px,96%)}
+#setupHint {text-wrap:pretty}
+.progressRow {margin:16px 0 0}
+@media(max-width:560px) {
+ .setup-actions {gap:6px}
+ #profile .setup-line {flex-wrap:wrap;gap:8px}
+ #profile #useGame {padding-inline:8px;font-size:12px}
+ #profile .prompt,.main .prompt {font-size:13px}
+ #body #scanned .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #profile {margin-bottom:12px}
+}

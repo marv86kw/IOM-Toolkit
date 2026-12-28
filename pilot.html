@@ -9,6 +9,7 @@
 <title>Dig samples · IOM Tools</title>
 <link rel="stylesheet" href="pilot.css">
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="./intake.css">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -20,15 +21,27 @@ IOM <span>Tools</span></a>
 </div></header>
 <main class="wrap">
 <section class="hero"><span class="eyebrow"><i class="light"></i>Community beta</span>
-<h1>Dig samples</h1>
-<p>Take two Digsite screenshots about 20,000 banked seconds apart. Use rabbit mode, keep your build and avoid purchases.</p>
+<h1>Test data</h1>
+<p>Add your build once. Then compare two Digsite screenshots.</p>
 </section>
-<section class="progressRow" aria-label="Community progress"><strong>Community progress</strong><span id="progress" role="status">Checking…</span><button class="plain" id="refreshCounts">Refresh</button></section>
+<section id="profile" class="panel">
+<div class="line setup-line"><h2><span class="num">1</span> Player setup</h2><button class="outline" id="useGame" hidden>Use My Game</button></div>
+<p class="prompt" id="setupHint">Upload your game JSON, miner stats and cards. An IOM Tools backup covers all three.</p>
+<div class="intake-tiles" id="playerUploads"></div>
+<div class="setup-actions">
+<div><small class="tag" id="profileLabel"></small><span id="profileText" role="status"></span></div>
+<button id="setup" class="outline">Review setup</button>
+<button class="plain" hidden id="profileOnly">Export setup only</button>
+<button class="plain" id="skipProfile">Test the reader only</button>
+</div>
+</section>
 <div class="layout">
 <div class="panel main">
-<div class="line"><h2>Compare captures</h2><button class="plain" id="swap"><i data-icon="swap"></i>Swap</button></div>
+<div class="line"><h2><span class="num">2</span> Digsite screenshots</h2><button class="plain" id="swap"><i data-icon="swap"></i>Swap</button></div>
+<p class="prompt">Take a screenshot, use rabbit mode for about 20,000 banked seconds, then take another. Keep the same build and avoid purchases.</p>
 <div id="captures"></div>
 <div class="line small"><span><i data-icon="lock"></i> Images stay on this device</span><button class="plain" id="manual">Enter manually</button></div>
+<div id="readings" hidden>
 <div id="matrix">
 <div class="row headings"><span>Reading</span><span>Before</span><span>After</span><span>Gain</span></div>
 </div>
@@ -42,19 +55,14 @@ IOM <span>Tools</span></a>
 <label>Elapsed seconds<input id="seconds" placeholder="Optional" inputmode="decimal"></label>
 </div>
 </details>
-</div>
+</div></div>
 <aside>
 <section class="panel" id="summary">
-<div class="line"><h2>Sample <span id="sampleNo">01</span></h2><span class="tag" id="state">Waiting</span></div>
-<div class="measure"><strong id="net">—</strong> <span>net banked seconds</span></div>
-<div id="rates"></div>
+<div class="line"><h2><span class="num">3</span> Review<span hidden id="sampleNo">01</span></h2><span class="tag" id="state">Waiting</span></div>
+<div id="metrics" hidden><div class="measure"><strong id="net">—</strong> <span>net banked seconds</span></div>
+<div id="rates"></div></div>
 <p id="advice">Add two bank readings and at least one fragment or XP pair.</p>
 <button id="add" class="primary" disabled>Review sample <i data-icon="arrow"></i></button>
-</section>
-<section class="panel" id="profile">
-<div class="line"><h2>Player setup</h2><small id="profileLabel">Optional</small></div>
-<p id="profileText">Add your build once per session.</p>
-<button id="setup" class="outline"><i data-icon="user"></i> Add player data</button><button class="plain" hidden id="profileOnly">Export setup only</button>
 </section>
 <section id="batch" class="panel" hidden>
 <div class="line"><h2 id="batchCount">Saved samples</h2><button id="list" class="plain">Review</button></div>
@@ -63,6 +71,7 @@ IOM <span>Tools</span></a>
 </section>
 </aside>
 </div>
+<section class="progressRow" aria-label="Community progress"><strong>Community progress</strong><span id="progress" role="status">Checking…</span><button class="plain" id="refreshCounts">Refresh</button></section>
 <footer><span>Independent community project</span><button id="privacy" class="plain">Data &amp; privacy</button><button id="clear" class="plain">Reset session</button></footer>
 </main>
 <dialog id="modal" aria-labelledby="modalTitle">

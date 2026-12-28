@@ -1,3 +1,5 @@
+import { inputTiles, cardReview } from './intake.js'
+import { parseSave } from './profile.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades } from './tables.js'
@@ -35,9 +37,7 @@ function select(key, title, v, options, tag = false) {
     key +
     '">' +
     options
-      .map(
-        (s, i) => '<option value="' + i + '" ' + (i === v ? 'selected' : '') + '>' + s + '</option>',
-      )
+      .map((s, i) => '<option value="' + i + '" ' + (i === v ? 'selected' : '') + '>' + s + '</option>')
       .join('') +
     '</select></label>'
   )
@@ -53,6 +53,119 @@ const group = (title, body, open = false) =>
 export function editor(form, initial, save, restore, exportData, notify, modal, header) {
   let p = structuredClone(initial)
   let filter = ''
+  let manual = false,
+    stats = null,
+    scannedCards = false,
+    reviewedStats = false
+  function showFields() {
+    manual = true
+    form.querySelector('#gameFields').hidden = false
+    form.querySelector('#openFields').hidden = true
+    form.querySelector('#readStats').hidden = false
+    form.querySelector('.bottom').hidden = false
+    form.querySelector('#saveBuild').hidden = false
+    form.querySelector('#backup').hidden = false
+    form.querySelector('#gameFields').scrollIntoView({ block: 'start' })
+  }
+  function readFile(key, value) {
+    if (key === 'json') {
+      const next = parseSave(value, p)
+      if (next.source === 'Backup' || next.source === 'Archaeology') {
+        modal(
+          'Use this build?',
+          '<p>Level ' +
+            next.level +
+            ' · Stage ' +
+            next.record +
+            ' · Ascension ' +
+            next.asc +
+            '</p>' +
+            '<p>This replaces your draft, including cards and upgrades. Save game to keep it.</p>' +
+            '<button class="primary full" id="takeBackup">Use this build</button>',
+        )
+        document.getElementById('takeBackup').onclick = () => {
+          document.getElementById('dialog').close()
+          stats = null
+          scannedCards = false
+          reviewedStats = false
+          updateDraft(next)
+        }
+        return
+      }
+      reviewedStats = false
+      updateDraft(next)
+    } else if (key === 'stats') {
+      stats = value
+      reviewedStats = false
+      const next = p.source === 'Example' ? blank() : structuredClone(p)
+      if (value.level) next.level = value.level
+      if (value.record) next.record = value.record
+      updateDraft(next)
+    } else {
+      reviewCards(value)
+    }
+  }
+  function updateDraft(next) {
+    p = next
+    filter = ''
+    header(p)
+    render()
+  }
+  function reviewCards(scan) {
+    const next = p.source === 'Example' ? blank() : structuredClone(p)
+    modal(
+      'Check block cards',
+      '<div id="verifyGrid"></div><div class="inputs">' +
+        select('cardAsc', 'Ascension', next.asc, ['None', 'I', 'II']) +
+        '<label id="countBox">Total infernal cards · all sets<input type="number" min="0" max="100000" id="allCards"></label></div>' +
+        '<p class="sub" id="cardHint"></p><button type="button" class="primary full" id="applyGrid">Apply cards</button>',
+    )
+    const box = document.getElementById('verifyGrid')
+    const asc = document.querySelector('[name="cardAsc"]')
+    const total = document.getElementById('allCards')
+    const hint = document.getElementById('cardHint')
+    const apply = document.getElementById('applyGrid')
+    total.value = next.ext.totalInf || ''
+    const minimum = () =>
+      Object.entries(scan).reduce(
+        (a, [id, g]) =>
+          Math.max(a, g && id.endsWith('4') ? 2 : g && (id.startsWith('div') || g === 4) ? 1 : 0),
+        0,
+      )
+    asc.value = Math.max(next.asc, minimum())
+    function check() {
+      const count = Object.values(scan).filter((v) => v === 4).length
+      const missing = Object.values(scan).filter((v) => v === null).length
+      const required = minimum()
+      const needsTotal = count > 0 || next.ext.totalInf > 0
+      document.getElementById('countBox').hidden = !needsTotal
+      const message = missing
+        ? 'Choose a grade for ' + missing + ' unread slots.'
+        : +asc.value < required
+          ? 'Choose Ascension ' + (required === 2 ? 'II' : 'I') + ' or check the grades.'
+          : needsTotal && (total.value === '' || !total.validity.valid || +total.value < count)
+            ? 'Open Infernals and enter Total Infernal Cards across all sets. The grid shows ' +
+              count +
+              ' in Archaeology.'
+            : ''
+      apply.disabled = !!message
+      hint.textContent = message || 'Confirm your ascension and all 28 grades.'
+    }
+    cardReview(box, scan, check)
+    total.oninput = asc.onchange = check
+    check()
+    apply.onclick = () => {
+      check()
+      if (apply.disabled) return
+      next.asc = +asc.value
+      next.cards = scan
+      if (!document.getElementById('countBox').hidden) next.ext.totalInf = +total.value
+      scannedCards = true
+      reviewedStats = false
+      document.getElementById('dialog').close()
+      updateDraft(next)
+    }
+  }
   function render() {
     const open = new Set(
       [...form.querySelectorAll('details[open]')].map((t) => t.querySelector('summary').textContent),
@@ -105,7 +218,24 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.innerHTML =
       '<section class="panel edit">' +
       '<div class="head"><h2>My Game</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
-      '<button type="button" class="readBtn" id="readStats">Find upgrades from stats <span>Screenshot or manual entry</span></button>' +
+      '<p class="intake-lead">Add game JSON and two screenshots, or restore an IOM Tools backup.</p>' +
+      '<div class="intake-tiles" id="myUploads"></div>' +
+      '<div class="draft-actions"><button type="button" id="openFields" class="outlined" ' +
+      (manual ? 'hidden' : '') +
+      '>' +
+      (p.source === 'Example' ? 'Enter manually' : 'Review &amp; edit build') +
+      '</button>' +
+      '<button type="button" class="quiet" id="readStats">' +
+      (stats
+        ? reviewedStats
+          ? 'Recheck stats'
+          : 'Review stats &amp; find upgrades'
+        : 'Find upgrades manually') +
+      '</button></div>' +
+      '<p class="intake-lead" id="draftTip"></p>' +
+      '<div id="gameFields" ' +
+      (manual ? '' : 'hidden') +
+      '>' +
       '<div class="inputs">' +
       select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
       field('level', 'Arch level', p.level, 999, 1) +
@@ -152,7 +282,54 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         ]) +
           '<p class="sub wide">An imported infernal multiplier already includes external bonuses. Edit a component to recalculate it. Use 0 for automatic.</p>',
       ) +
-      '<div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" class="primary">Save game</button></div></section>'
+      '</div><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
+      (p.source === 'Example' && !manual ? 'hidden' : '') +
+      '>Save game</button></div></section>'
+    const backup = p.source === 'Backup' || p.source === 'Archaeology'
+    form.querySelector('#readStats').hidden = !manual && !stats
+    form.querySelector('.bottom').hidden = !manual && !backup
+    form.querySelector('#backup').hidden = p.source === 'Example' && !manual
+    const showTip =
+      p.source === 'Example'
+        ? 'Files stay on this device. Your example build stays separate.'
+        : stats && !reviewedStats
+          ? 'Check your stat points and ascension before finding upgrade levels.'
+          : backup
+            ? 'Backup loaded. Save game to use this build.'
+            : 'Check your ascension, speed pool, points and any missing upgrades before saving.'
+    form.querySelector('#draftTip').textContent = showTip
+    const reviewLink = document.querySelector('#hero .review-link')
+    if (reviewLink)
+      reviewLink.onclick = () => {
+        showFields()
+        form.querySelector('#filter').scrollIntoView({ block: 'center' })
+      }
+    form.querySelector('#openFields').onclick = () => {
+      if (p.source === 'Example') updateDraft(blank())
+      showFields()
+    }
+    inputTiles(
+      form.querySelector('#myUploads'),
+      {
+        json: backup
+          ? 'Backup loaded'
+          : p.from.length
+            ? p.from.length + ' bonuses read'
+            : p.source === 'Progress'
+              ? 'Progress loaded'
+              : '',
+        stats: stats ? Object.keys(stats).length + ' values read' : backup && 'In backup',
+        cards: scannedCards ? '28 grades checked' : backup && 'In backup',
+      },
+      readFile,
+      (busy) => {
+        for (const el of form.querySelectorAll(
+          '#saveBuild,#openFields,#fresh,#example,#readStats,#backup',
+        ))
+          el.disabled = busy
+      },
+    )
+    if (stats && !reviewedStats) form.querySelector('#readStats').className = 'primary'
     for (const el of form.querySelectorAll('details'))
       if (open.has(el.querySelector('summary').textContent)) el.open = true
     const selector = form.querySelector('#filter')
@@ -168,16 +345,23 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
     search.oninput = () => showUpgrades()
     form.querySelector('#readStats').onclick = () =>
-      setup(p, modal, (next) => {
-        p = next
-        filter = ''
-        render()
-        header(p)
-        form.querySelector('#filter').scrollIntoView({ block: 'center' })
-        notify('Draft updated. Save game to keep it.')
-      })
+      setup(
+        p,
+        modal,
+        (next) => {
+          reviewedStats = true
+          manual = true
+          updateDraft(next)
+          form.querySelector('#filter').scrollIntoView({ block: 'center' })
+          notify('Draft updated. Save game to keep it.')
+        },
+        stats,
+      )
     form.querySelector('#cancel').onclick = restore
     form.querySelector('#fresh').onclick = () => {
+      stats = null
+      scannedCards = reviewedStats = false
+      manual = true
       p = blank()
       filter = ''
       header(p)
@@ -185,6 +369,9 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       window.scrollTo(0, 0)
     }
     form.querySelector('#example').onclick = () => {
+      stats = null
+      scannedCards = reviewedStats = false
+      manual = true
       p = demo()
       filter = ''
       header(p)
@@ -231,13 +418,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       for (const label of group.querySelectorAll('label')) {
         const input = label.querySelector('input'),
           k = Number(input.name.slice(3))
-        const allowed = term
-          ? active
-          : filter === 'check'
-            ? pending
-            : filter === 'left'
-              ? left
-              : active
+        const allowed = term ? active : filter === 'check' ? pending : filter === 'left' ? left : active
         label.hidden = !allowed.includes(k) || !label.textContent.toLowerCase().includes(term)
         label.classList.toggle('pending', pending.includes(k))
         if (!label.hidden) count++
@@ -344,6 +525,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     try {
       const invalid = form.querySelector(':invalid')
       if (invalid) {
+        showFields()
         const panel = invalid.closest('details')
         if (panel) {
           filter = 'all'
@@ -354,11 +536,23 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         invalid.reportValidity()
         return
       }
+      if (stats && !reviewedStats && !manual) {
+        showFields()
+        notify('Check the build or use Review stats to find upgrades. Save again when ready.')
+        return
+      }
       save(validate(p))
     } catch (err) {
+      showFields()
       notify(err.message)
     }
   }
   render()
-  return () => p
+  return {
+    current: () => p,
+    importBonuses(next) {
+      reviewedStats = false
+      updateDraft(next)
+    },
+  }
 }

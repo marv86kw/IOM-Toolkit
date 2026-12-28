@@ -6,7 +6,7 @@ import { openDatabase } from './local-db.js'
 const env=openDatabase()
 const port=Number(process.argv[2] || 4176)
 const origin='http://127.0.0.1:'+port
-const types={html:'text/html',js:'text/javascript',css:'text/css',txt:'text/plain',svg:'image/svg+xml'}
+const types={webp:'image/webp',html:'text/html',js:'text/javascript',css:'text/css',txt:'text/plain',svg:'image/svg+xml'}
 const policies=Object.fromEntries((await readFile('_headers','utf8')).trim().split('\n').slice(1).map(s=>[s.trim().split(':')[0],s.slice(s.indexOf(':')+1).trim()]))
 createServer(async(req,res)=>{
   try {
@@ -19,7 +19,7 @@ createServer(async(req,res)=>{
       return res.end(Buffer.from(await r.arrayBuffer()))
     }
     const file=path==='/'?'index.html':path==='/pilot'?'pilot.html':path.slice(1)
-    if(!/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt)$/.test(file)) throw Error()
+    if(!/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt|webp)$/.test(file)) throw Error()
     const data=await readFile('./'+file)
     res.writeHead(200,{...policies,'Content-Type':types[file.split('.')[1]]+'; charset=utf-8'})
     res.end(data)
