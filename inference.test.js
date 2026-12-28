@@ -1,0 +1,111 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { blank, demo, parseSave } from './profile.js'
+import { player, upCap } from './player.js'
+import { infer, displayStat, readings, available } from './infer.js'
+import { scanPanel } from './scan.js'
+
+function screen(p, rage = false) {
+  const a = player(p)
+  return Object.fromEntries(
+    Object.keys(readings).map((key) => [key, +displayStat(a, key, rage).toFixed(2)]),
+  )
+}
+
+test('An early profile can be recovered without assuming that any upgrade is maxed', () => {
+  const p = { ...blank(), level: 3, stats: [3, 0, 0, 0, 0, 0, 0] }
+  const observed = { stamina: 106, damage: 15, armorPen: 1, xp: 1.14, xpChance: 0.1, frag: 1.04 }
+  const r = infer(p, observed)
+  assert.deepEqual(r.fixed, { 3: 3, 4: 2, 5: 2, 9: 2, 10: 1, 11: 2 })
+  assert.deepEqual(r.pending, [8])
+  assert.deepEqual(p.up, {})
+  const next = infer(p, observed, { known: { 8: 1 } })
+  assert.equal(next.fixed[8], 1)
+  assert.deepEqual(next.pending, [])
+})
+
+test('One additional known upgrade separates identical damage totals', () => {
+  const p = { ...blank(), level: 6 }
+  const r = infer(p, { damage: 14 })
+  assert.deepEqual(r.domains[9], [0, 2, 4])
+  assert.deepEqual(r.domains[15], [0, 1, 2])
+  assert.equal(r.fixed[9], undefined)
+  const t = infer(p, { damage: 14 }, { known: { 15: 1 } })
+  assert.equal(t.fixed[9], 2)
+  assert.equal(t.fixed[15], 1)
+  assert.deepEqual(infer(p, { damage: 14 }, { known: { 15: 0 } }).fixed[9], 4)
+})
+
+test('Invalid, contradictory or missing readings never produce inferred levels', () => {
+  const p = blank()
+  assert.throws(() => infer(p, {}))
+  assert.throws(() => infer(p, { damage: NaN }))
+  assert.throws(() => infer(p, { damage: 20 }, { known: { 9: 26 } }))
+  const r = infer(p, { damage: 20, stamina: 99 })
+  assert.deepEqual(r.conflicts, ['stamina'])
+  assert.deepEqual(r.fixed, {})
+  assert.throws(() => scanPanel(new Uint8Array(709 * 1400)))
+})
+
+test('Gleaming floor upgrades multiply the base 3× bonus by the level percentage', () => {
+  const p = { ...blank(), asc: 2, level: 65, up: { 46: 21 } }
+  assert.equal(+player(p).gleamMult.toFixed(2), 4.89)
+  assert.equal(infer(p, { gleamMult: 4.89 }).fixed[46], 21)
+})
+
+test('Predicted domains retain the real levels across progression and temporary Enrage', () => {
+  let seed = 487
+  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
+  for (const level of [1, 3, 4, 5, 7, 9, 12, 18, 24, 32, 46, 59, 70, 90, 96]) {
+    const p = { ...blank(), level, asc: level < 32 ? 0 : level < 70 ? 1 : 2 }
+    p.stats = [
+      Math.ceil(level / 3),
+      Math.floor(level / 3),
+      Math.min(18, Math.floor(level / 3)),
+      0,
+      0,
+      0,
+      0,
+    ]
+    for (const k of available(p)) p.up[k] = Math.floor(rand() * (upCap(p, k) + 1))
+    if (p.asc) {
+      p.ext.totalInf = 118
+      p.ext.bonker = 1
+      p.record = 47
+      p.cards = { com1: 4, rare1: 4, epic1: 4, leg1: 4 }
+    }
+    const rage = level % 2 === 1
+    const result = infer(p, screen(p, rage), { rage })
+    assert.deepEqual(result.conflicts, [])
+    for (const k of available(p)) {
+      assert.ok(result.domains[k].includes(p.up[k]), 'level ' + level + ' upgrade ' + k)
+      if (k in result.fixed) assert.equal(result.fixed[k], p.up[k])
+    }
+  }
+})
+
+test('Incomplete progress updates preserve cards, pool and manual bonuses without copying the demo', () => {
+  const prior = { ...demo(), source: 'Manual' }
+  prior.ext.founder = 9
+  const payload = JSON.stringify({
+    format: 'iom-tools/progress-1',
+    profile: {
+      level: 75,
+      asc: 1,
+      record: 87,
+      stats: [35, 30, 0, 0, 10, 0, 0],
+      up: { 9: 20 },
+      pending: [8],
+      ext: { obelisk: 54 },
+    },
+  })
+  const p = parseSave(payload, prior)
+  assert.deepEqual(p.cards, prior.cards)
+  assert.equal(p.ext.founder, 9)
+  assert.equal(p.ext.obelisk, 54)
+  assert.equal(p.speed, prior.speed)
+  assert.deepEqual(p.pending, [8])
+  assert.deepEqual(parseSave(payload, demo()).cards, {})
+  const restored = parseSave(JSON.stringify({ format: 'iom-tools/1', profile: p }))
+  assert.deepEqual(restored.pending, [8])
+})

@@ -71,6 +71,13 @@ function header(profile = p) {
     icon('edit') +
     '</a></div>'
   $('hero').querySelector('.badge').textContent = badge
+  if (profile.pending?.length) {
+    const review = document.createElement('a')
+    review.className = 'review-link'
+    review.href = '#game'
+    review.textContent = profile.pending.length + ' upgrades to check'
+    $('hero').append(review)
+  }
 }
 for (const el of document.querySelectorAll('i[data-icon]')) el.outerHTML = icon(el.dataset.icon)
 function exportData(profile) {
@@ -92,7 +99,7 @@ function edit(initial) {
     go('optimizer')
     if (saved) notify('Saved on this device')
   }
-  draft = editor($('game'), initial, save, () => go('optimizer'), exportData, notify)
+  draft = editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
 }
 function route(imported) {
   const game = location.hash === '#game'
@@ -121,6 +128,7 @@ function modal(title, body) {
     body
   $('close').onclick = () => $('dialog').close()
   if (!$('dialog').open) $('dialog').showModal()
+  $('dialog').scrollTop = 0
 }
 $('about').onclick = () =>
   modal(
@@ -150,20 +158,23 @@ $('import').onclick = () => {
   function review() {
     try {
       const next = parseSave($('paste').value, draft ? draft() : p)
-      const partial = next.from.length > 0
-      const msg = partial
-        ? next.from.length +
-          ' account value' +
-          (next.from.length === 1 ? '' : 's') +
-          ' found. Check your Arch level, record, upgrades and cards.'
-        : 'Replace the current profile with this build?'
+      const progress = next.source === 'Progress'
+      const partial = progress || next.from.length > 0
+      const msg = progress
+        ? 'Update points, upgrades and included bonuses. Your own cards, speed pool and other settings stay in place.'
+        : partial
+          ? next.from.length +
+            ' account value' +
+            (next.from.length === 1 ? '' : 's') +
+            ' found. Check your Arch level, record, upgrades and cards.'
+          : 'Replace the current profile with this build?'
       const highlights = ['obelisk', 'hestia', 'hades', ...next.from]
         .filter((k, i, a) => next.from.includes(k) && a.indexOf(k) === i)
         .slice(0, 3)
       modal(
         'Review import',
         '<div class="summary">' +
-          (partial
+          (partial && !progress
             ? highlights
                 .map(
                   (k) =>
@@ -414,17 +425,9 @@ function results(r) {
   const change = (v) => (kind === 'push' ? number(v, 2) + ' floors' : value(v) + ' / min')
   const duration = ((performance.now() - started) / 1000).toFixed(1)
   const none = Math.max(a.score, b.score) === 0
-  const title = none
-    ? 'No yield observed'
-    : r.better
-      ? 'Recommended build'
-      : 'Keep current build'
+  const title = none ? 'No yield observed' : r.better ? 'Recommended build' : 'Keep current build'
   const delta =
-    kind === 'push'
-      ? number(r.delta, 2)
-      : a.score
-        ? number((100 * r.delta) / a.score, 1) + '%'
-        : ''
+    kind === 'push' ? number(r.delta, 2) : a.score ? number((100 * r.delta) / a.score, 1) + '%' : ''
   const msg = none
     ? 'No matching rewards in the verification runs.'
     : !changed

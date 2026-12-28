@@ -22,6 +22,18 @@ Game stats exports through v2.2.66 can provide Obelisk, two idols, two pet ranks
 
 The first stats import starts with blank Archaeology fields if the example is still active. Subsequent stats imports update only the values they contain and retain the manual profile. A complete backup replaces it. Some legacy Archaeology profiles with settings and base_stats are supported. Verify them in My Game. The app never uploads a save or writes to the game.
 
+## Finding upgrade levels
+
+In **My Game**, set cards and account bonuses, then open **Find upgrades from stats**. Read a full-width portrait screenshot of the English two-column stats panel or type any available readings. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
+
+The local reader matches numeric glyphs and separators. It recognizes the stats screen only. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. The image is discarded after reading and never sent to a server.
+
+The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. This is conservative constraint filtering, not an exhaustive proof of joint feasibility. Incorrect assumptions or an unsupported bonus can bias the result. Conflicts stop application.
+
+Enter a known level and choose **Recalculate** to narrow the rest. Unresolved fields keep prior values or zero and are flagged for review. **Apply to My Game** edits the draft. Save explicitly to keep it. Use **Below max** when only a few upgrades are unfinished. Search by name to edit a maxed row.
+
+An `iom-tools/progress-1` update carries a profile with level, ascension, record, stat points, upgrades and selected account fields. Review it before saving. It preserves your existing card table, speed pool and omitted account fields. Full backups still replace the profile.
+
 ## What the scores mean
 
 | Objective | Score |
@@ -49,5 +61,7 @@ A candidate is recommended only when the paired change exceeds an approximate 95
 - `tables.js`, `random.js` and `engine.js` define floor data, seeded rolls and the combat loop.
 - `search.js` and `worker.js` handle ranking, progress and comparison. The UI uses `app.js` and `editor.js`.
 - `oracle.json` contains six reference profiles and 30 Python runs each. Each row stores the highest floor, elapsed seconds, XP, fragments by rarity and block counts by ID. Tests use exact floors, times and counts and floating-point tolerances for XP and fragments.
+
+The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed +63% on 3× gives 4.89×. The earlier additive formula yielded 3.63×. The Python fixtures use this one correction, with the reference property evaluated as `3 * (1 + F46) * (1 + infernal_dirt4)`. This changed rewards in 59 of the 180 runs. All floors, times and block counts stayed the same.
 
 The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.

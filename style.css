@@ -1032,3 +1032,150 @@ textarea {
     transition: none !important;
   }
 }
+
+.readBtn,
+.filterbar,
+.counts,
+.setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.readBtn {
+  width: 100%;
+  justify-content: space-between;
+  color: var(--gold);
+  background: #292631;
+  border: 1px solid #534639;
+  padding: 13px 15px;
+  border-radius: 10px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.readBtn span {
+  color: var(--soft);
+  font-size: 0.87rem;
+  font-weight: 400;
+}
+.filterbar select {
+  max-width: 190px;
+}
+.filterbar input {
+  flex: 1;
+}
+.filterbar select,
+.filterbar input {
+  font-size: 0.925rem;
+}
+.review-link,
+.pending span {
+  color: var(--gold);
+}
+.review-link {
+  font-size: 0.875rem;
+  display: inline-block;
+  margin-top: 6px;
+  text-decoration: underline;
+}
+.pending input {
+  border-color: #96784d;
+}
+dialog:has(#setup) {
+  width: min(754px, 96%);
+  padding-bottom: 0;
+  overscroll-behavior: contain;
+}
+#setup h3,
+#setup p,
+#setup .toggle {
+  margin-top: 13px;
+}
+#setup .drop {
+  min-height: 60px;
+}
+#setup .toggle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+#setup input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
+#setup .setup-main {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#setup .conflict {
+  border-color: #ff8a72;
+}
+#setup .inputs label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#setup .inputs input::placeholder {
+  font-size: 0.8rem;
+}
+#matches {
+  margin-top: 18px;
+  scroll-margin-top: 20px;
+}
+.counts {
+  font-size: 0.88rem;
+  justify-content: space-between;
+  color: var(--soft);
+  flex-wrap: wrap;
+}
+.counts strong {
+  color: var(--mint);
+}
+.setup-actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 14px 0;
+  background: var(--panel);
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.setup-actions .primary {
+  padding: 0 17px;
+}
+.setup-actions:has(#applyLevels:not([hidden])) #calculate {
+  background: none;
+  color: var(--soft);
+}
+@media (max-width: 620px) {
+  dialog:has(#setup) {
+    padding: 14px 14px 0;
+  }
+  #setup .inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #setup .points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .readBtn {
+    gap: 3px;
+  }
+  .filterbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .filterbar input,
+  .filterbar select {
+    font-size: 0.875rem;
+    padding-left: 8px;
+  }
+  .setup-actions .primary {
+    font-size: 0.875rem;
+    padding: 0 7px;
+    flex: 1;
+    line-height: 1.2;
+  }
+}

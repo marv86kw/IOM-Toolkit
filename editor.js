@@ -1,4 +1,6 @@
-import { names, blockIDs, ores, upgrades, requiredLevel } from './tables.js'
+import { setup } from './setup.js'
+import { available } from './infer.js'
+import { names, blockIDs, ores, upgrades } from './tables.js'
 import { external, components, validate, blank, demo } from './profile.js'
 import { budget, caps, upCap } from './player.js'
 
@@ -48,8 +50,9 @@ const group = (title, body, open = false) =>
   '</summary><div class="inputs">' +
   body +
   '</div></details>'
-export function editor(form, initial, save, restore, exportData, notify) {
+export function editor(form, initial, save, restore, exportData, notify, modal, header) {
   let p = structuredClone(initial)
+  let filter = ''
   function render() {
     const open = new Set(
       [...form.querySelectorAll('details[open]')].map((t) => t.querySelector('summary').textContent),
@@ -102,6 +105,7 @@ export function editor(form, initial, save, restore, exportData, notify) {
     form.innerHTML =
       '<section class="panel edit">' +
       '<div class="head"><h2>My Game</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
+      '<button type="button" class="readBtn" id="readStats">Find upgrades from stats <span>Screenshot or manual entry</span></button>' +
       '<div class="inputs">' +
       select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
       field('level', 'Arch level', p.level, 999, 1) +
@@ -113,10 +117,13 @@ export function editor(form, initial, save, restore, exportData, notify) {
       names.map((k, i) => (cap[i] ? field('stats.' + i, k, p.stats[i], cap[i]) : '')).join('') +
       '</div>' +
       '<div class="head"><h3>Upgrades</h3><button type="button" class="quiet" id="max">Max available</button></div>' +
+      '<div class="filterbar"><select aria-label="Show upgrades" id="filter"></select><input type="search" id="searchUpgrades" aria-label="Search upgrades" placeholder="Search upgrades"></div>' +
+      '<div id="groups">' +
       group('Gems & abilities', upgradesFor(3, 8)) +
       group('Upgrades 9–25', upgradesFor(9, 25)) +
       group('Upgrades 26–40', upgradesFor(26, 40)) +
       group('Upgrades 41–55', upgradesFor(41, 55)) +
+      '<p id="noUpgrades" class="sub" hidden>No matching upgrades</p></div>' +
       '<h3>Block cards</h3>' +
       cards +
       '<h3>Account bonuses</h3>' +
@@ -148,14 +155,39 @@ export function editor(form, initial, save, restore, exportData, notify) {
       '<div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" class="primary">Save game</button></div></section>'
     for (const el of form.querySelectorAll('details'))
       if (open.has(el.querySelector('summary').textContent)) el.open = true
+    const selector = form.querySelector('#filter')
+    const search = form.querySelector('#searchUpgrades')
+    if (!filter) {
+      const left = available(p).filter((k) => (p.up[k] || 0) < upCap(p, k))
+      filter = p.pending?.length ? 'check' : left.length > 0 && left.length < 10 ? 'left' : 'all'
+    }
+    selector.onchange = () => {
+      filter = selector.value
+      search.value = ''
+      showUpgrades()
+    }
+    search.oninput = () => showUpgrades()
+    form.querySelector('#readStats').onclick = () =>
+      setup(p, modal, (next) => {
+        p = next
+        filter = ''
+        render()
+        header(p)
+        form.querySelector('#filter').scrollIntoView({ block: 'center' })
+        notify('Draft updated. Save game to keep it.')
+      })
     form.querySelector('#cancel').onclick = restore
     form.querySelector('#fresh').onclick = () => {
       p = blank()
+      filter = ''
+      header(p)
       render()
       window.scrollTo(0, 0)
     }
     form.querySelector('#example').onclick = () => {
       p = demo()
+      filter = ''
+      header(p)
       render()
       window.scrollTo(0, 0)
     }
@@ -168,13 +200,53 @@ export function editor(form, initial, save, restore, exportData, notify) {
     }
     form.querySelector('#max').onclick = () => {
       if (p.source === 'Example') p.source = 'Manual'
-      for (const k of Object.keys(upgrades)) {
-        if (p.level >= (requiredLevel[k] || 0)) p.up[k] = upCap(p, k)
-      }
+      for (const k of available(p)) p.up[k] = upCap(p, k)
+      p.pending = []
+      filter = 'all'
       render()
+      header(p)
       notify('Maxed for this level and ascension. Save to keep changes.')
     }
+    showUpgrades()
     update()
+  }
+  function showUpgrades() {
+    const active = available(p)
+    const left = active.filter((k) => (p.up[k] || 0) < upCap(p, k))
+    const pending = (p.pending || []).filter((k) => active.includes(k))
+    const selector = form.querySelector('#filter')
+    if (filter === 'check' && !pending.length) filter = 'all'
+    selector.innerHTML =
+      '<option value="all">All · ' +
+      active.length +
+      '</option><option value="left">Below max · ' +
+      left.length +
+      '</option>' +
+      (pending.length ? '<option value="check">To check · ' + pending.length + '</option>' : '')
+    selector.value = filter
+    const term = form.querySelector('#searchUpgrades').value.trim().toLowerCase()
+    let visible = 0
+    for (const group of form.querySelectorAll('#groups details')) {
+      let count = 0
+      for (const label of group.querySelectorAll('label')) {
+        const input = label.querySelector('input'),
+          k = Number(input.name.slice(3))
+        const allowed = term
+          ? active
+          : filter === 'check'
+            ? pending
+            : filter === 'left'
+              ? left
+              : active
+        label.hidden = !allowed.includes(k) || !label.textContent.toLowerCase().includes(term)
+        label.classList.toggle('pending', pending.includes(k))
+        if (!label.hidden) count++
+      }
+      group.hidden = !count
+      if (term || filter !== 'all' || active.length <= 12) group.open = true
+      visible += count
+    }
+    form.querySelector('#noUpgrades').hidden = visible > 0
   }
   function update() {
     const used = p.stats.reduce((a, b) => a + b, 0)
@@ -184,11 +256,17 @@ export function editor(form, initial, save, restore, exportData, notify) {
   }
   form.oninput = (event) => {
     const el = event.target
+    if (!el.name) return
     if (p.source === 'Example') p.source = 'Manual'
     const [part, k] = el.name.split('.')
     const value = el.value === '' ? NaN : Number(el.value)
     if (mainKeys.includes(part)) p[part] = value
     else if (['ext', 'stats', 'cards', 'up'].includes(part)) p[part][k] = value
+    if (part === 'up' && el.validity.valid && p.pending?.includes(Number(k))) {
+      p.pending = p.pending.filter((id) => id !== Number(k))
+      el.closest('label').classList.remove('pending')
+      header(p)
+    }
     if (part === 'ext') {
       const stale = [k]
       if (components.includes(k)) {
@@ -203,7 +281,16 @@ export function editor(form, initial, save, restore, exportData, notify) {
     update()
   }
   form.onchange = (e) => {
-    if (!['asc', 'level', 'up.45'].includes(e.target.name) || !e.target.validity.valid) return
+    if (!e.target.validity.valid) return
+    if (e.target.name.startsWith('up.')) {
+      // Leave an edited row in place until the user next filters.
+      const active = available(p)
+      const select = form.querySelector('#filter')
+      select.options[1].textContent =
+        'Below max · ' + active.filter((k) => (p.up[k] || 0) < upCap(p, k)).length
+      if (select.options[2]) select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
+    }
+    if (!['asc', 'level', 'up.45'].includes(e.target.name)) return
     // Keep focus and the next click target when the user leaves a number input.
     if (e.target.name === 'level') {
       for (const k of [3, 4, 5]) {
@@ -211,6 +298,8 @@ export function editor(form, initial, save, restore, exportData, notify) {
         input.max = upCap(p, k)
         input.closest('label').querySelector('span').textContent = upgrades[k][0] + ' · ' + input.max
       }
+      filter = 'all'
+      showUpgrades()
       return
     }
     if (e.target.name === 'up.45') {
@@ -243,7 +332,11 @@ export function editor(form, initial, save, restore, exportData, notify) {
       }
       if (changed) notify('Locked values adjusted. Cancel to revert.')
     }
-    if (e.target.name === 'asc') render()
+    if (e.target.name === 'asc') {
+      filter = 'all'
+      if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
+      render()
+    }
   }
   form.noValidate = true
   form.onsubmit = (e) => {
@@ -252,7 +345,12 @@ export function editor(form, initial, save, restore, exportData, notify) {
       const invalid = form.querySelector(':invalid')
       if (invalid) {
         const panel = invalid.closest('details')
-        if (panel) panel.open = true
+        if (panel) {
+          filter = 'all'
+          form.querySelector('#searchUpgrades').value = ''
+          showUpgrades()
+          panel.open = true
+        }
         invalid.reportValidity()
         return
       }

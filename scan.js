@@ -1,0 +1,177 @@
+// Local digit recognition for the English, two-column stats panel.
+// One normalized intensity pattern per glyph, 10 columns by 17 rows.
+const glyphs = {
+  '%': '01110000001798300000365561000045337200004544620000378741000014664334420123467884788875431145545775101001378730000174565200017445520001556641000027983000000122100000000000',
+  '.': '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000084000000003100000000000000',
+  0: '00111100000167873000056536640107530377010841026801084102680108410268000841026800084102680308410268010841026800084102680007530467000377565300004777300000000000000000000000',
+  1: '00000000000137841000024795200003559520000001852000000185200000018520000001852000000185200000018520000001852000000185200000018520000112863100037999972001234332000000000000',
+  2: '00122110000269973000001237610000000671000000056300000005730000000562000000166100000047500000017520000013840000004952000001593100000479332100058999861001233321000000000000',
+  3: '00011000000378863000014568600000000781000000068200000006810000122781000068897000002337810100000672000000056400000005740000000573000001168200038998500001344320000000000000',
+  4: '00000000000026520000003732000000383100000049200000004920000001492010000257248100045624810004641481000563148100069999992002556795100000158100000004810000000231000000000000',
+  5: '00011110000259998200025954310002581000010257100001025710000002583210000259985000001226720100000574110000046410000004641000000574100012257300036898510001234320000000000000',
+  6: '00012220000037898200024654520014653000011563100001156310000015877631001589997310157422672115732157311573103740156310474014742156300256546420003799720000011111000000000000',
+  7: '00000000000467887410033447861000000474000000058200000006810000001670000000366000000065400000007520000000850000000194000000038300000015620000002841000000121000000000000000',
+  8: '00000000000179996100157746741017640566101863036710176404670015764774001289997200177626761028630467102942025810294202581029530368101666576400027888620001334320000000000000',
+  9: '00000000000046764000015888710006650256000752014800085201481008520148100764014800036866781001699998100000014810000001480000000257000011136500005999600000355540000000000000',
+  x: '00000000000000000000000000000000000000000000000000045312441004652554200057376300003687410000259521000013842000003788520000464862000356266410066212463002100112000000000000',
+}
+const patterns = Object.entries(glyphs).map(([letter, pixels]) => [
+  letter,
+  Float32Array.from(pixels, (d) => Number(d) / 9),
+])
+// At 709 CSS pixels wide, the layout has a 9.9 px character advance.
+// Omit live stamina, attack speed and speed rate. They don't identify stored levels.
+const width = 709
+const rows = [
+  ['level', 252, 0, ''],
+  ['record', 212, 1, ''],
+  ['stamina', 192, 2, ''],
+  ['damage', 142, 4, ''],
+  ['armorPen', 252, 5, ''],
+  ['crit', 192, 7, '%'],
+  ['critMult', 192, 8, 'x'],
+  ['superCrit', 252, 9, '%'],
+  ['superMult', 252, 10, 'x'],
+  ['ultra', 252, 11, '%'],
+  ['ultraMult', 252, 12, 'x'],
+  ['instant', 272, 13, '%'],
+  ['auto', 262, 14, '%'],
+  ['gold', 292, 15, '%'],
+  ['goldMult', 282, 16, 'x'],
+  ['xp', 491, 0, 'x'],
+  ['frag', 541, 1, 'x'],
+  ['xpChance', 551, 2, '%'],
+  ['xpMod', 531, 3, 'x'],
+  ['lootChance', 561, 4, '%'],
+  ['lootMod', 541, 5, 'x'],
+  ['speedChance', 571, 6, '%'],
+  ['speedGain', 561, 7, ''],
+  ['refundChance', 591, 9, '%'],
+  ['refundGain', 581, 10, ''],
+  ['gleam', 621, 11, '%'],
+  ['gleamMult', 611, 12, 'x'],
+]
+const rowTop = (top, row) => top + Math.round(row * 24.1)
+function locate(gray) {
+  // Look for the repeated text bands and quiet line breaks. Then confirm
+  // both columns with the expected separator dots, independent of the values.
+  const h = gray.length / width,
+    lines = new Float32Array(h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 58; x < 328; x++) if (gray[y * width + x] > 170) lines[y]++
+  }
+  let best = 0,
+    start = -1
+  for (let y = 4; y < h - 404; y++) {
+    let score = 0
+    for (let r = 0; r < 17; r++) {
+      const t = rowTop(y, r)
+      if (lines[t + 1] > 8 && lines[t + 12] > 8 && lines[t - 3] < 5 && lines[t + 16] < 5) score++
+    }
+    if (score > best) {
+      best = score
+      start = y
+    }
+  }
+  if (best < 13) return null
+  let count = 0
+  for (const [key, x, row] of rows) {
+    if (key === 'speedGain' || key === 'refundGain') continue
+    const pos = rowTop(start, row) * width + x - 20
+    let bright = 0
+    for (let y = 1; y <= 14; y++)
+      for (let dx = -3; dx <= 3; dx++) if (gray[pos + y * width + dx] > 159) bright++
+    if (bright > 0 && bright < 24) count++
+  }
+  return count < 15 ? null : start
+}
+function digit(gray, cx, top) {
+  const px = new Float32Array(170),
+    scores = new Map()
+  let light = 0
+  for (let y = 0; y < 16; y++)
+    for (let x = -4; x <= 4; x++) light += gray[(top + y) * width + cx + x] > 155
+  if (light === 0) return ''
+  if (light < 11) {
+    let mark = 0
+    for (let y = 11; y < 16; y++)
+      for (let x = -3; x <= 2; x++) mark += gray[(top + y) * width + cx + x] > 155
+    return mark && light - mark <= 1 ? '.' : '?'
+  }
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      let n = 0
+      for (let y = -1; y < 16; y++)
+        for (let x = -5; x < 5; x++) {
+          const v = gray[(top + dy + y) * width + cx + x + dx]
+          px[n++] = Math.max(0, Math.min(1, (v - 112) / 112))
+        }
+      for (const [k, template] of patterns) {
+        if (k === '.') continue
+        let error = 0
+        for (let i = 0; i < 170; i++) error += (template[i] - px[i]) ** 2
+        scores.set(k, Math.min(error, scores.get(k) ?? Infinity))
+      }
+    }
+  const [a, b] = [...scores].sort((u, v) => u[1] - v[1])
+  // Six has no upper-right stroke. Avoid resolving other near-ties.
+  if (a[0] === '6' && b[0] === '8' && a[1] < 11) {
+    const stroke = [3, 4].some((y) => [1, 2, 3].some((x) => gray[(top + y) * width + cx + x] > 160))
+    if (!stroke) return '6'
+  }
+  if (a[1] > 15 || b[1] - a[1] < 1.1) return '?'
+  return a[0]
+}
+
+export function scanPanel(gray) {
+  const start = locate(gray)
+  if (start === null)
+    throw Error(
+      'No stats panel found. Use a full-width English stats screenshot or enter values below.',
+    )
+  const data = {}
+  for (const [key, x, row, suffix] of rows) {
+    const top = rowTop(start, row)
+    let value = '',
+      end = false
+    for (let j = 0; j < 9; j++) {
+      const ch = digit(gray, Math.round(x + 9.9 * j), top)
+      if (ch === suffix) {
+        end = true
+        break
+      }
+      if (!ch || ch === '?' || ch === 'x' || ch === '%') break
+      value += ch
+    }
+    if (!end || !/^\d+(\.\d{1,2})?$/.test(value)) continue
+    if (!suffix && value.includes('.')) continue
+    if ((key === 'level' || key === 'record') && (+value < 1 || +value > 999)) continue
+    data[key] = Number(value)
+  }
+  if (Object.keys(data).length < 7)
+    throw Error('Too few clear values. Use a sharper screenshot or enter them below.')
+  return data
+}
+
+export async function readPanel(file) {
+  if (file.size > 12e6) throw Error('Choose a screenshot under 12 MB.')
+  const image = await createImageBitmap(file)
+  try {
+    const height = Math.round((width * image.height) / image.width)
+    if (height < 410 || height > 2600) throw Error('Use a full-width portrait screenshot.')
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, 0, 0, width, height)
+    const pixels = ctx.getImageData(0, 0, width, height).data
+    const gray = new Uint8Array(width * height)
+    for (let i = 0; i < gray.length; i++)
+      gray[i] = Math.round(
+        0.299 * pixels[4 * i] + 0.587 * pixels[4 * i + 1] + 0.114 * pixels[4 * i + 2],
+      )
+    return scanPanel(gray)
+  } finally {
+    image.close()
+  }
+}

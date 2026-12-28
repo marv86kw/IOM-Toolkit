@@ -134,7 +134,7 @@ export function player(p, stats = p.stats) {
     refundChance: H[3] + H[14] + F[24] + F[44] + H[40] + H[50] + 0.002 * Luck + B.myth3 + B.div4,
     refundGain: even((3 + F[43] + H[23] + even(B.div3)) * mods),
     gleam: p.asc === 2 ? F[19] + B.myth1 + B.div2 : 0,
-    gleamMult: (3 + F[46]) * (1 + B.dirt4),
+    gleamMult: 3 * (1 + F[46]) * (1 + B.dirt4),
     instant: 0.03 * x.avada + F[39] + F[50] + B.myth4,
     duration: 5 + 5 * x.avada,
     flurryGain: 5 + F[22],

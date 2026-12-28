@@ -116,6 +116,12 @@ export function validate(p) {
   for (const obj of [p.up, p.cards, p.ext]) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Incomplete game profile.')
   }
+  if (
+    p.pending !== undefined &&
+    (!Array.isArray(p.pending) ||
+      !p.pending.every((k) => Number.isInteger(k) && Object.hasOwn(upgrades, k)))
+  )
+    throw Error('Invalid review list.')
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
   numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
@@ -201,6 +207,27 @@ export function parseSave(text, prior) {
     throw Error('Invalid JSON. Paste the complete export.')
   }
   if (!d || typeof d !== 'object') throw Error('Expected a JSON object.')
+  // A progress update changes only supplied game values. It can carry a
+  // confirmed allocation without wiping a player's local cards or speed pool.
+  if (d.format === 'iom-tools/progress-1') {
+    const p = prior && prior.source !== 'Example' ? structuredClone(prior) : blank()
+    const q = d.profile
+    if (!q?.up || typeof q.up !== 'object' || Array.isArray(q.up))
+      throw Error('Missing upgrade levels.')
+    for (const key of ['asc', 'level', 'record', 'stats']) p[key] = q[key]
+    p.up = q.up
+    p.pending = q.pending ?? []
+    p.from = []
+    for (const key of Object.keys(external))
+      if (Object.hasOwn(q.ext ?? {}, key)) {
+        p.ext[key] = q.ext[key]
+        p.from.push(key)
+      }
+    if (p.from.some((k) => components.includes(k)) && !p.from.includes('infernalMulti'))
+      p.ext.infernalMulti = 0
+    p.source = 'Progress'
+    return validate(p)
+  }
   if (d.format === 'iom-tools/1') {
     const q = d.profile,
       p = blank()
@@ -208,6 +235,7 @@ export function parseSave(text, prior) {
     for (const key of ['asc', 'level', 'speed', 'record', 'stats', 'up', 'cards']) p[key] = q[key]
     for (const key of Object.keys(p.ext)) p.ext[key] = q.ext[key] ?? p.ext[key]
     p.source = 'Backup'
+    p.pending = q.pending ?? []
     return validate(p)
   }
   if (d.stats && !Array.isArray(d.stats)) return importStats(d, prior)
