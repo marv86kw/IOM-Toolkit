@@ -81,6 +81,10 @@ Game stats exports through v2.2.66 can provide Obelisk, two idols, two pet ranks
 
 The first stats import starts with blank Archaeology fields if the example is still active. Subsequent stats imports update only the values they contain and retain the manual profile. A complete backup replaces it. Some legacy Archaeology profiles with settings and base_stats are supported. Verify them in My Game. The app never uploads a save or writes to the game.
 
+### Obelisk rewards in v0.1.0
+
+Ascension I and II require at least OB66. Higher levels stay unchanged. If the tool raised your level, switching back to no Ascension restores the earlier level unless you edited it. In **My Game → Account bonuses → Obelisk, pets & skills**, Auto counts eligible rewards once. OB38 multiplies Fragment Gain by 1.05 and OB66 adds two percentage points to Loot Mod Chance. The game export omits reward claims. Choose **Unclaimed** to exclude a reward, or **Claimed** to confirm it. A choice cannot unlock a reward below its threshold. Founder Lounge is separate. The temporary OB47 boost and Diggy passive are excluded pending measurement.
+
 ## Ticks and efficiency
 
 One timed attack costs one tick. The simulation counts ticks before resolving crosshair damage. Simultaneous Quake effects add no extra tick. Flurry and the speed pool shorten the elapsed time of a tick. Planner charges the expected ticks for whole digs, updates rates at each step and displays rounded cumulative counts.
@@ -152,6 +156,8 @@ A candidate is recommended only when the paired change exceeds an approximate 95
 - `tables.js`, `random.js` and `engine.js` define floor data, seeded rolls and the combat loop.
 - `search.js` and `worker.js` handle ranking, progress and comparison. The UI uses `app.js` and `editor.js`.
 - `oracle.json` contains six reference profiles and 30 Python runs each. Each row stores the highest floor, elapsed seconds, XP, fragments by rarity and block counts by ID. Tests use exact floors, times and counts and floating-point tolerances for XP and fragments.
+
+Two older reference profiles combine Ascension with OB0. Their expected values are preserved by explicitly disabling the two rewards in those parity tests. Separate regression tests check that importing those profiles with default claims now matches OB66.
 
 The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed +63% on 3× gives 4.89×. The earlier additive formula yielded 3.63×. The Python fixtures use this one correction, with the reference property evaluated as `3 * (1 + F46) * (1 + infernal_dirt4)`. This changed rewards in 59 of the 180 runs. All floors, times and block counts stayed the same.
 

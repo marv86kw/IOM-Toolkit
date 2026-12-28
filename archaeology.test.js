@@ -13,7 +13,13 @@ const sum = (values) => values.reduce((a, b) => a + b, 0)
 
 for (const [i, { profile, runs }] of cases.entries()) {
   test('Python reference ' + i + ' · all metrics for seeds 0–29', () => {
-    const run = prepare(validate(profile))
+    // These older no-reward controls used an impossible OB0 with Ascension.
+    // Model that same reward state explicitly and keep all reference outputs intact.
+    const control =
+      profile.asc && profile.ext.obelisk < 66
+        ? { ...profile, ext: { ...profile.ext, ob38Claim: 2, ob66Claim: 2 } }
+        : profile
+    const run = prepare(validate(control))
     assert.equal(runs.length, 30)
     for (const [seed, [floor, seconds, xp, frags, counts]] of runs.entries()) {
       const actual = run(seed)
@@ -67,14 +73,17 @@ test('Game JSON never imports main mining level or carries over example stats', 
   assert.deepEqual(first.from, ['obelisk'])
   const game = { ...demo(), source: 'Manual' }
   const next = parseSave(JSON.stringify({ stats: s }), game)
-  assert.equal(next.ext.obelisk, 62)
+  assert.equal(first.ext.obelisk, 62)
+  assert.equal(next.ext.obelisk, 66)
+  assert.equal(next.priorObelisk, 62)
   assert.equal(next.ext.chests, game.ext.chests)
   assert.equal(next.record, game.record)
   assert.deepEqual(next.stats, game.stats)
   assert.deepEqual(next.cards, game.cards)
   assert.deepEqual(next.up, game.up)
   assert.ok(!('experience_multi' in next.ext))
-  assert.equal(game.ext.obelisk, 0)
+  assert.equal(game.ext.obelisk, 66)
+  assert.equal(game.priorObelisk, undefined)
 })
 
 test('Array slots, tribute, W4 and external infernal multiplier are applied once', () => {
@@ -229,7 +238,69 @@ test('Each goal searches in four stages, is repeatable and verifies fresh seeds'
     assert.equal(r.pick.score, measure(profile, r.pick.stats, goal, 300407, 120).score)
     validate({ ...profile, stats: r.pick.stats })
   }
-  assert.throws(() =>
-    optimize({ goal: { kind: 'block', index: 26 }, profile, mode: 'quick', seed: 1 }),
-  )
+  assert.throws(() => optimize({ goal: { kind: 'block', index: 26 }, profile, mode: 'quick', seed: 1 }))
+})
+
+for (const asc of [1, 2]) {
+  test('Ascension ' + asc + ' keeps the OB66 floor in legacy saves and direct simulations', () => {
+    const original = cases[asc * 2].profile
+    const corrected = validate(original)
+    assert.equal(original.ext.obelisk, 0)
+    assert.equal(corrected.ext.obelisk, 66)
+    assert.equal(corrected.ext.founder, 0)
+    const at66 = structuredClone(original)
+    at66.ext.obelisk = 66
+    const fromOld = prepare(original),
+      explicit = prepare(at66)
+    for (let seed = 0; seed < 30; seed++) assert.deepEqual(fromOld(seed), explicit(seed))
+    const profile = parseSave(
+      JSON.stringify({
+        settings: {
+          asc1_unlocked: true,
+          asc2_unlocked: asc === 2,
+          arch_level: 73,
+          current_max_floor: 81,
+        },
+        base_stats: {},
+        external_levels: { 28: 12 },
+      }),
+    )
+    assert.equal(profile.asc, asc)
+    assert.equal(profile.ext.obelisk, 66)
+    const normal = validate({ ...blank(), asc })
+    assert.equal(player(normal).frag, 1.05)
+    assert.equal(player(normal).lootChance, 0.02)
+    assert.deepEqual(validate(normal), normal)
+  })
+}
+
+test('Claim settings require eligibility, survive backups and never grant Founder benefits', () => {
+  const p = blank()
+  Object.assign(p.ext, { ob38Claim: 1, ob66Claim: 1, obelisk: 37 })
+  assert.equal(player(p).frag, 1)
+  assert.equal(player(p).lootChance, 0)
+  p.asc = 2
+  p.ext.ob38Claim = 2
+  const copy = parseSave(JSON.stringify({ format: 'iom-tools/1', profile: validate(p) }))
+  assert.equal(player(copy).frag, 1)
+  assert.equal(player(copy).lootChance, 0.02)
+  assert.equal(copy.ext.founder, 0)
+  const reverted = validate({ ...copy, asc: 0 })
+  assert.equal(reverted.ext.obelisk, 37)
+  assert.equal(reverted.priorObelisk, undefined)
+  const updated = parseSave('{"stats":{"obelisk_level":72}}', copy)
+  assert.equal(updated.ext.obelisk, 72)
+  assert.equal(updated.priorObelisk, undefined)
+  assert.equal(updated.ext.ob38Claim, 2)
+  Object.assign(updated.ext, { ob38Claim: 1, ob66Claim: 2 })
+  assert.equal(player(updated).frag, 1.05)
+  assert.equal(player(updated).lootChance, 0)
+  for (const [key, value] of [
+    ['ob38Claim', 3],
+    ['ob66Claim', 1.5],
+    ['obelisk', -1],
+    ['obelisk', 1.5],
+  ])
+    assert.throws(() => validate({ ...updated, ext: { ...updated.ext, [key]: value } }))
+  assert.equal(demo().ext.obelisk, 66)
 })

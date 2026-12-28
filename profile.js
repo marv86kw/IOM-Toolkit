@@ -1,10 +1,12 @@
 import { blockIDs, keys, upgrades } from './tables.js'
-import { budget, caps, upCap } from './player.js'
+import { budget, caps, upCap, obeliskMinimum } from './player.js'
 
 // [display name, maximum, minimum, simulator row]. A missing value is never
 // inferred from a similar-sounding mining stat.
 export const external = {
   obelisk: ['Obelisk level', 999, 0, 28],
+  ob38Claim: ['OB38 · +5% fragments', 2, 0],
+  ob66Claim: ['OB66 · +2 pp loot mod chance', 2, 0],
   founder: ['Founder Lounge', 13, 0, 29],
   axolotl: ['Axolotl quest rank', 11, -1, 5],
   dino: ['Dino quest rank', 11, -1, 6],
@@ -93,6 +95,7 @@ export function demo() {
     },
   })
   Object.assign(p.ext, {
+    obelisk: 66,
     hestia: 30,
     axolotl: 10,
     dino: 9,
@@ -112,10 +115,22 @@ function numeric(v, name, min, max, integer = true) {
     throw Error(name + ' must be ' + min + '–' + max + (integer ? ' (whole numbers).' : '.'))
   return v
 }
+// Remember the original value so trying an ascension and switching back
+// cannot permanently grant rewards to a lower-level account.
+export function withObelisk(p) {
+  const min = obeliskMinimum(p.asc)
+  const level = p.ext.obelisk
+  if (Number.isInteger(level) && level >= 0 && level < min)
+    return { ...p, priorObelisk: level, ext: { ...p.ext, obelisk: min } }
+  if (p.priorObelisk === undefined || (min && level === min)) return p
+  const { priorObelisk, ...rest } = p
+  if (!min && level === obeliskMinimum(1)) rest.ext = { ...p.ext, obelisk: priorObelisk }
+  return rest
+}
+
 export function validate(p) {
   for (const obj of [p.up, p.cards, p.ext]) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj))
-      throw Error('Incomplete game profile.')
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Incomplete game profile.')
   }
   if (
     p.pending !== undefined &&
@@ -132,6 +147,10 @@ export function validate(p) {
       ))
   )
     throw Error('Expected six fragment balances.')
+  if (p.priorObelisk !== undefined) numeric(p.priorObelisk, 'Previous Obelisk', 0, 65)
+  // Profiles saved before v0.1.0 had no claim settings.
+  if (!Object.hasOwn(p.ext, 'ob38Claim') || !Object.hasOwn(p.ext, 'ob66Claim'))
+    p = { ...p, ext: { ob38Claim: 0, ob66Claim: 0, ...p.ext } }
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
   numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
@@ -160,7 +179,7 @@ export function validate(p) {
   }
   if (Object.values(p.cards).filter((x) => x === 4).length > p.ext.totalInf)
     throw Error('Total infernal cards must include your Archaeology cards.')
-  return p
+  return withObelisk(p)
 }
 
 function importStats(data, prior) {
@@ -185,6 +204,7 @@ function importStats(data, prior) {
     fields.push(k)
   }
   const enabled = (n) => Number(n > 0)
+  if (s.obelisk_level !== undefined) delete p.priorObelisk
   take('obelisk', s.obelisk_level)
   take('hestia', s.idols_array?.[24])
   take('hades', s.idols_array?.[34])
@@ -222,8 +242,7 @@ export function parseSave(text, prior) {
   if (d.format === 'iom-tools/progress-1') {
     const p = prior && prior.source !== 'Example' ? structuredClone(prior) : blank()
     const q = d.profile
-    if (!q?.up || typeof q.up !== 'object' || Array.isArray(q.up))
-      throw Error('Missing upgrade levels.')
+    if (!q?.up || typeof q.up !== 'object' || Array.isArray(q.up)) throw Error('Missing upgrade levels.')
     for (const key of ['asc', 'level', 'record', 'stats']) p[key] = q[key]
     p.up = q.up
     p.pending = q.pending ?? []
@@ -233,6 +252,7 @@ export function parseSave(text, prior) {
         p.ext[key] = q.ext[key]
         p.from.push(key)
       }
+    if (p.from.includes('obelisk')) delete p.priorObelisk
     if (p.from.some((k) => components.includes(k)) && !p.from.includes('infernalMulti'))
       p.ext.infernalMulti = 0
     p.source = 'Progress'
@@ -244,6 +264,7 @@ export function parseSave(text, prior) {
     if (!q?.ext) throw Error('Incomplete backup.')
     for (const key of ['asc', 'level', 'speed', 'record', 'stats', 'up', 'cards']) p[key] = q[key]
     for (const key of Object.keys(p.ext)) p.ext[key] = q.ext[key] ?? p.ext[key]
+    if (q.priorObelisk !== undefined) p.priorObelisk = q.priorObelisk
     if (q.fragments !== undefined) p.fragments = q.fragments
     p.source = 'Backup'
     p.pending = q.pending ?? []

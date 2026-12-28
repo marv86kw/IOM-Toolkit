@@ -28,6 +28,31 @@ footer.community-footer {
 .community-footer a:hover {
   color: var(--gold);
 }
+.community-footer .version {
+  color: #c5c8df;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 0;
+  padding: 0 4px;
+  min-height: 38px;
+}
+.community-footer .version:hover,
+#releaseBox h3 {
+  color: var(--gold);
+}
+#releaseBox {
+  color: #e3e5f2;
+  font-size: 14px;
+  line-height: 1.55;
+}
+#releaseBox ul {
+  margin: 0;
+  padding-left: 18px;
+}
+#releaseBox li + li {
+  margin-top: 9px;
+}
 .community-footer #feedback {
   display: inline-flex;
   align-items: center;
@@ -53,20 +78,20 @@ footer.community-footer {
 .note-head {
   justify-content: space-between;
 }
-#feedbackBox {
+:is(#feedbackBox, #releaseBox) {
   width: min(462px, 94vw);
   padding: 18px 22px 22px;
   background: #1c1e2a;
   border: 1px solid #424656;
   border-radius: 16px;
 }
-#feedbackBox .note-head h2 {
+:is(#feedbackBox, #releaseBox) .note-head h2 {
   font-size: 21px;
   margin: 0;
   color: var(--text);
   letter-spacing: -0.5px;
 }
-#feedbackBox .note-head button {
+:is(#feedbackBox, #releaseBox) .note-head button {
   background: #292c3b;
   font-size: 24px;
   color: #e9e9f7;
@@ -287,7 +312,7 @@ footer.community-footer {
     width: auto;
     margin: 0;
   }
-  #feedbackBox {
+  :is(#feedbackBox, #releaseBox) {
     padding: 15px;
   }
   .note-kinds span {

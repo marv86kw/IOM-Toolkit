@@ -181,3 +181,15 @@ test('No invalid targets, unavailable upgrades, bad balances or excess XP', () =
   ])
     assert.throws(() => plan({ ...base, ...fields }))
 })
+
+test('The planner applies the Ascension minimum with and without Founder Lounge', () => {
+  for (const asc of [1, 2]) {
+    for (const founder of [0, 8]) {
+      const p = { ...fresh(), asc }
+      p.ext.founder = founder
+      const original = income(p, 42, 20)
+      p.ext.obelisk = 66
+      assert.deepEqual(income(p, 42, 20), original)
+    }
+  }
+})

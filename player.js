@@ -47,7 +47,21 @@ export function infernal(p) {
   return (1 + 0.04 * own + 0.002 * x.totalInf) * extra
 }
 
+export const obeliskMinimum = (asc) => (asc > 0 ? 66 : 0)
+
+// A game export gives the level, but omits claim history. In Auto mode
+// assume eligible rewards were claimed. Explicitly unclaimed always wins.
+export function obeliskRewards(p) {
+  const level = Math.max(obeliskMinimum(p.asc), p.ext.obelisk)
+  return {
+    level,
+    fragment: level >= 38 && p.ext.ob38Claim !== 2,
+    loot: level >= 66 && p.ext.ob66Claim !== 2,
+  }
+}
+
 export function player(p, stats = p.stats) {
+  const ob = obeliskRewards(p)
   const [Str, Agi, Per, Int, Luck, Div, Corr] = stats
   const F = new Float64Array(56),
     H = new Float64Array(56)
@@ -90,12 +104,8 @@ export function player(p, stats = p.stats) {
   let frag = 1 + F[5] + H[21] + Per * 0.04
   frag *= (1 + (p.asc ? x.hestia * 0.0001 : 0)) * (1 + (1 + x.axolotl) * 0.03) * (1 + fish)
   frag *=
-    (p.up[42] ? 1.25 : 1) *
-    (x.archBundle ? 1.25 : 1) *
-    (x.dc14 ? 1.1 : 1) *
-    (1 + B.dirt3) *
-    (1 + B.leg1)
-  frag *= (x.obelisk >= 38 ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
+    (p.up[42] ? 1.25 : 1) * (x.archBundle ? 1.25 : 1) * (x.dc14 ? 1.1 : 1) * (1 + B.dirt3) * (1 + B.leg1)
+  frag *= (ob.fragment ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
   const cooldown = [1, 0.97, 0.94, 0.9, 1 - x.abilityPct / 100][x.ability]
   const adjust = (seconds) => Math.round((seconds - 10 * x.avada) * cooldown)
   return {
@@ -123,7 +133,7 @@ export function player(p, stats = p.stats) {
       F[24] +
       F[44] +
       0.02 * x.ascBundle +
-      (x.obelisk >= 66 ? 0.02 : 0) +
+      (ob.loot ? 0.02 : 0) +
       (0.003 + F[33]) * Per +
       0.002 * Luck +
       B.myth2 +

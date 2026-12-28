@@ -1,10 +1,9 @@
 import { inputTiles, cardReview } from './intake.js'
-import { parseSave } from './profile.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades } from './tables.js'
-import { external, components, validate, blank, demo } from './profile.js'
-import { budget, caps, upCap } from './player.js'
+import { external, components, validate, blank, demo, parseSave, withObelisk } from './profile.js'
+import { budget, caps, upCap, obeliskMinimum } from './player.js'
 
 const levels = ['None', 'Standard', 'Gilded', 'Polychrome', 'Infernal']
 const mainKeys = ['level', 'record', 'asc', 'speed']
@@ -167,6 +166,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
   }
   function render() {
+    p = withObelisk(p)
     const open = new Set(
       [...form.querySelectorAll('details[open]')].map((t) => t.querySelector('summary').textContent),
     )
@@ -177,6 +177,18 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           const [name, max, min] = external[k],
             val = p.ext[k],
             tag = p.from.includes(k)
+          if (k === 'obelisk')
+            return field(
+              'ext.' + k,
+              name,
+              val,
+              max,
+              obeliskMinimum(p.asc),
+              '1',
+              tag && p.priorObelisk === undefined,
+            )
+          if (k === 'ob38Claim' || k === 'ob66Claim')
+            return select('ext.' + k, name, val, ['Auto', 'Claimed', 'Unclaimed'])
           if (k === 'ability') return select('ext.' + k, name, val, levels, tag)
           if (max === 1) return select('ext.' + k, name, val, ['Off', 'On'], tag)
           if (k === 'dino') return field('ext.' + k, 'Dino rank · idol caps', val, max, min, '1', tag)
@@ -262,8 +274,10 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '−1 means locked for pet ranks.</p>' +
       group(
         'Obelisk, pets & skills',
-        extFields(['obelisk', 'founder', 'axolotl', 'dino', 'bonker', 'avada', 'geoduck', 'chests']),
-        !!p.from.length,
+        extFields(['obelisk', 'founder', 'ob38Claim', 'ob66Claim']) +
+          '<p class="sub wide" id="obNote"></p>' +
+          extFields(['axolotl', 'dino', 'bonker', 'avada', 'geoduck', 'chests']),
+        !!p.from.length || !!p.asc,
       ) +
       group('Bundles & challenges', extFields(['archBundle', 'ascBundle', 'dc14', 'dc17'])) +
       group(
@@ -434,6 +448,15 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     const el = form.querySelector('#used')
     el.textContent = used + ' / ' + budget(p)
     el.className = used > budget(p) ? 'bad' : 'sub'
+    for (const threshold of [38, 66]) {
+      const choice = form.elements['ext.ob' + threshold + 'Claim']
+      choice.disabled = !(p.ext.obelisk >= threshold)
+      choice.options[0].textContent = choice.disabled ? 'Locked' : 'Auto · on'
+      choice.value = choice.disabled ? '0' : String(p.ext['ob' + threshold + 'Claim'])
+    }
+    form.querySelector('#obNote').textContent =
+      (p.asc ? 'Ascension I and II require OB66 or higher. ' : '') +
+      'Auto assumes unlocked rewards are claimed.'
   }
   form.oninput = (event) => {
     const el = event.target
@@ -449,6 +472,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       header(p)
     }
     if (part === 'ext') {
+      if (k === 'obelisk') delete p.priorObelisk
       const stale = [k]
       if (components.includes(k)) {
         p.ext.infernalMulti = 0
@@ -462,6 +486,18 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     update()
   }
   form.onchange = (e) => {
+    if (
+      e.target.name === 'ext.obelisk' &&
+      p.asc &&
+      e.target.validity.rangeUnderflow &&
+      p.ext.obelisk >= 0 &&
+      Number.isInteger(p.ext.obelisk)
+    ) {
+      p = withObelisk(p)
+      e.target.value = p.ext.obelisk
+      update()
+      notify('Ascension I and II require at least OB66.')
+    }
     if (!e.target.validity.valid) return
     if (e.target.name.startsWith('up.')) {
       // Leave an edited row in place until the user next filters.

@@ -44,7 +44,7 @@ export function displayStat(a, key, rage = false) {
 }
 
 export function infer(profile, observed, { rage = false, known = {} } = {}) {
-  const p = structuredClone(profile)
+  let p = structuredClone(profile)
   const rows = available(p)
   const domains = {}
   p.up = {}
@@ -57,7 +57,7 @@ export function infer(profile, observed, { rage = false, known = {} } = {}) {
     } else domains[k] = Array.from({ length: high + 1 }, (_, i) => i)
     p.up[k] = domains[k].at(-1)
   }
-  validate(p)
+  p = validate(p)
   // Allocations constrain bonus points and stat-cap unlocks, even if
   // the player still has unspent points.
   for (const k of [12, 45])

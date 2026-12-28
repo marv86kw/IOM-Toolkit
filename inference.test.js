@@ -102,10 +102,28 @@ test('Incomplete progress updates preserve cards, pool and manual bonuses withou
   const p = parseSave(payload, prior)
   assert.deepEqual(p.cards, prior.cards)
   assert.equal(p.ext.founder, 9)
-  assert.equal(p.ext.obelisk, 54)
+  assert.equal(p.ext.obelisk, 66)
+  assert.equal(p.priorObelisk, 54)
   assert.equal(p.speed, prior.speed)
   assert.deepEqual(p.pending, [8])
   assert.deepEqual(parseSave(payload, demo()).cards, {})
   const restored = parseSave(JSON.stringify({ format: 'iom-tools/1', profile: p }))
   assert.deepEqual(restored.pending, [8])
+})
+
+test('Stat inference uses the same rewards when switching ascension in the scan form', () => {
+  const observed = { frag: 1.05, lootChance: 2 }
+  for (const asc of [1, 2]) {
+    const p = { ...blank(), asc }
+    assert.deepEqual(infer(p, observed).conflicts, [])
+    p.ext.ob38Claim = 2
+    p.ext.ob66Claim = 2
+    assert.deepEqual(infer(p, { frag: 1, lootChance: 0 }).conflicts, [])
+    p.ext.ob38Claim = 0
+    p.ext.ob66Claim = 0
+    p.ext.obelisk = 66
+    p.asc = 0
+    p.priorObelisk = 0
+    assert.deepEqual(infer(p, { frag: 1, lootChance: 0 }).conflicts, [])
+  }
 })

@@ -9,6 +9,51 @@ function pageName() {
 const feedback = document.getElementById('feedback')
 if (feedback) feedback.onclick = openFeedback
 
+// Newest first. This is the toolkit version, separate from a player's game export.
+const releases = [
+  {
+    version: 'v0.1.0',
+    date: '29 Dec 2026',
+    changes: [
+      'Ascension I and II now use at least Obelisk 66, including older saves and imported builds.',
+      'Mark OB38 and OB66 rewards as unclaimed in My Game to exclude them from predictions.',
+    ],
+  },
+]
+
+if (feedback) {
+  const version = document.createElement('button')
+  version.type = 'button'
+  version.className = 'version'
+  version.textContent = releases[0].version
+  version.title = "What's new in IOM Tools"
+  version.setAttribute('aria-haspopup', 'dialog')
+  feedback.closest('footer').querySelector('a').after(version)
+  version.onclick = () => {
+    const dialog = document.createElement('dialog')
+    dialog.id = 'releaseBox'
+    dialog.setAttribute('aria-labelledby', 'releaseTitle')
+    dialog.innerHTML = `
+      <div class="note-head"><h2 id="releaseTitle">What’s new</h2>
+      <button type="button" aria-label="Close release notes">×</button></div>`
+    for (const item of releases) {
+      const label = document.createElement('h3')
+      label.textContent = item.version + ' · ' + item.date
+      const list = document.createElement('ul')
+      for (const change of item.changes) {
+        const li = document.createElement('li')
+        li.textContent = change
+        list.append(li)
+      }
+      dialog.append(label, list)
+    }
+    document.body.append(dialog)
+    dialog.querySelector('button').onclick = () => dialog.close()
+    dialog.onclose = () => dialog.remove()
+    dialog.showModal()
+  }
+}
+
 function openFeedback() {
   const area = pageName()
   const dialog = document.createElement('dialog')

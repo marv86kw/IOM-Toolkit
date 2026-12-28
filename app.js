@@ -249,6 +249,9 @@ $('import').onclick = () => {
           '</div><p>' +
           msg +
           '</p>' +
+          (next.priorObelisk !== undefined
+            ? '<p class="sub">Ascension raises OB' + next.priorObelisk + ' to OB66. Check reward claims in My Game.</p>'
+            : '') +
           (next.adjusted ? '<p class="sub">' + next.adjusted + ' upgrade values capped.</p>' : '') +
           '<button class="primary full" id="accept">' +
           (partial ? 'Review in My Game' : 'Use this build') +
