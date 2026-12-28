@@ -7,10 +7,13 @@ import {join} from 'node:path'
 import {openDatabase} from './local-db.js'
 import {sample} from './pilot-data.js'
 import {contribution} from './submission.js'
+import {toolkitVersion} from './community-rules.js'
 test('standalone Pages worker handles submissions and falls back to static assets', async t=>{
   const dir=mkdtempSync(join(tmpdir(),'iom-beta-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   execFileSync(process.execPath,['release.mjs',dir+'/build'])
+  for (const [file,asset] of [['index.html','app.js'],['app.js','worker.js'],['setup.js','community-rules.js'],['admin.html','admin.css']])
+    assert.ok(readFileSync(dir+'/build/'+file,'utf8').includes(asset+'?v='+toolkitVersion))
   const src=readFileSync(dir+'/build/_worker.js')
   const {default:worker}=await import('data:text/javascript;base64,'+src.toString('base64'))
   const env={...openDatabase(), ASSETS:{fetch:()=>new Response('assets')}}
@@ -26,6 +29,12 @@ test('standalone Pages worker handles submissions and falls back to static asset
       message:'Test the release bundle',discord:'test_handle',publish:true,
     })})
   assert.equal((await worker.fetch(sendNote,env)).status,202)
+  const vote = new Request(origin+'/api/import-rating',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json'}, body:JSON.stringify({
+      format:'iom-rating/1',id:crypto.randomUUID(),consent:true,vote:1,reason:null,
+      source:'full',inferred:43,confirmed:8,pending:0,
+    })})
+  assert.equal((await worker.fetch(vote,env)).status,202)
   const names = async()=> (await worker.fetch(new Request(origin+'/api/credits'),env)).json()
   assert.deepEqual(await names(),{credits:[]})
   env.sql.exec("UPDATE feedback SET status='reviewed', credit_approved=1")

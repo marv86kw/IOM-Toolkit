@@ -141,3 +141,59 @@ test('feedback volume limit counts new messages but permits a retry', async () =
   assert.equal((await api(db, 'feedback', note())).status, 429)
   assert.equal((await api(db, 'feedback', first)).status, 202)
 })
+
+const rating = (changes = {}) => ({
+  format: 'iom-rating/1',
+  id: crypto.randomUUID(),
+  consent: true,
+  source: 'full',
+  vote: 1,
+  reason: null,
+  inferred: 43,
+  confirmed: 8,
+  pending: 0,
+  ...changes,
+})
+
+test('Import votes require a tap, store only allowed fields and never duplicate on retries or corrections', async () => {
+  const db = openDatabase()
+  const url = 'import-rating'
+  const data = rating({ screen: 'private', profile: 'private', discord: 'private', version: 'private' })
+  assert.equal((await api(db, url)).status, 405)
+  assert.equal((await api(db, url, data, 'https://other.invalid')).status, 403)
+  for (const bad of [
+    { consent: false },
+    { vote: 0 },
+    { source: 'unknown' },
+    { id: 'other' },
+    { reason: 'upgrades' },
+    { vote: -1, reason: 'other' },
+    { confirmed: -1 },
+    { pending: 1 },
+    { pending: 0.5 },
+    { inferred: 0, confirmed: 0 },
+  ]) {
+    assert.equal((await api(db, url, { ...data, ...bad })).status, 400)
+  }
+  for (const vote of [data, data, { ...data, vote: -1, reason: 'cards' }]) {
+    assert.equal((await api(db, url, vote)).status, 202)
+  }
+  const rows = db.sql.prepare('SELECT * FROM import_ratings').all()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].vote, -1)
+  assert.equal(rows[0].reason, 'cards')
+  assert.ok(!JSON.stringify(rows).includes('private'))
+  assert.equal(db.sql.prepare('SELECT count(*) AS n FROM feedback').get().n, 0)
+})
+
+test('A previous database upgrades in place and rating limits do not block retries', async () => {
+  const db = openDatabase()
+  await api(db, 'feedback', note())
+  db.sql.exec('DROP TABLE import_ratings')
+  const first = rating()
+  assert.equal((await api(db, 'import-rating', first)).status, 202)
+  for (let i = 1; i < 60; i++) assert.equal((await api(db, 'import-rating', rating())).status, 202)
+  assert.equal((await api(db, 'import-rating', rating())).status, 429)
+  assert.equal((await api(db, 'import-rating', { ...first, vote: -1 })).status, 202)
+  assert.equal(db.sql.prepare('SELECT count(*) AS n FROM feedback').get().n, 1)
+})

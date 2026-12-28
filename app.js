@@ -3,11 +3,9 @@ import { unit as objectiveName, target, iterations, maxSimulations } from './sco
 import { getPreferences, advanced } from './settings.js'
 import { projections } from './projections.js'
 import { planner } from './plan-view.js'
-import { external, parseSave } from './profile.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
 import { editor } from './editor.js'
-import { jsonBox } from './intake.js'
 import { icon, symbol } from './icons.js'
 import { keys, names, ores, blockIDs } from './tables.js'
 
@@ -21,7 +19,7 @@ function blockLabel(i) {
   return ores[i % 7] + ' T' + tier(i) + ' · F' + first + (isFinite(last) ? '–' + last : '+')
 }
 let notice
-const { profile, saved: loaded, key: storage, seed, previous } = await loadProfile(notify)
+const { profile, saved: loaded, key: storage } = await loadProfile(notify)
 let p = profile,
   saved = loaded,
   worker = null,
@@ -29,7 +27,6 @@ let p = profile,
   timer,
   mode = 'normal',
   kind = 'push',
-  draft,
   preferences = getPreferences()
 const goal = { frag: 0, block: 12 }
 const historyByGoal = new Map()
@@ -64,7 +61,9 @@ function go(section) {
 function header(profile = p) {
   const badge = profile.source
   $('hero').innerHTML =
-    '<div class="heroTitle"><h1>Archaeology</h1><span class="badge"></span></div>' +
+    '<div class="heroTitle"><h1>' +
+    (location.hash === '#game' ? 'My Game' : 'Archaeology') +
+    '</h1><span class="badge"></span></div>' +
     '<div class="heroMeta"><span>Level <b>' +
     profile.level +
     '</b></span><span>Floor <b>' +
@@ -111,10 +110,10 @@ function edit(initial) {
     go('optimizer')
     if (saved) notify('Saved on this device')
   }
-  draft = editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
+  editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
 }
 let exitPlanner
-function route(imported) {
+function route() {
   exitPlanner?.()
   exitPlanner = null
   const planning = location.hash === '#planner'
@@ -127,8 +126,7 @@ function route(imported) {
   $('planner').hidden = !planning
   $('optimizer').hidden = game || planning
   $('game').hidden = !game
-  draft = null
-  if (game) edit(imported || p)
+  if (game) edit(p)
   else if (planning) {
     exitPlanner = planner($('planner'), p, {
       kind,
@@ -166,131 +164,11 @@ $('about').onclick = () =>
     '<p>Floor push maximizes the average floor reached before stamina runs out. Farming divides total rewards by ticks or Archaeology minutes, including failed digs. Each timed swing is one tick. Extra Quake and crosshair damage cost no extra ticks. Efficiency scores weighted fragments. Advanced changes the weights and yield unit.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
   )
 $('import').onclick = () => {
-  modal(
-    'Import JSON',
-    '<p class="sub">Export stats in the game, then paste from your clipboard.</p>' +
-      jsonBox('paste') +
-      '<p class="bad" role="alert" id="fail"></p>' +
-      '<button class="primary full" id="review" disabled>Review import</button>' +
-      '<label class="drop" id="drop">' +
-      icon('upload') +
-      'Open a backup or JSON file<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label>' +
-      '<p class="sub">Game JSON adds bonuses. Add stats and cards in My Game, or restore a full IOM Tools backup.</p>' +
-      (seed
-        ? '<button class="outlined restore" id="restoreSeed">Starting build · Lv ' +
-          seed.level +
-          ' · F' +
-          seed.record +
-          '</button>'
-        : '') +
-      (previous
-        ? '<button class="outlined restore" id="restorePrevious">Previous device build · Lv ' +
-          previous.level +
-          ' · F' +
-          previous.record +
-          '</button>'
-        : ''),
-  )
-  $('paste').oninput = () => {
-    $('fail').textContent = ''
-    $('review').disabled = !$('paste').value.trim()
-  }
-  async function load(file) {
-    if (!file) return
-    try {
-      if (file.size > 5e6) throw Error('Choose a file under 5 MB.')
-      $('paste').value = await file.text()
-      $('paste').oninput()
-      review()
-    } catch (e) {
-      $('fail').textContent = e.message
-    }
-  }
-  function review() {
-    try {
-      if ($('paste').value.length > 5e6) throw Error('Use a stats export under 5 MB.')
-      const next = parseSave($('paste').value, draft ? draft.current() : p)
-      const progress = next.source === 'Progress'
-      const partial = progress || next.from.length > 0
-      const msg = progress
-        ? 'Update points, upgrades and included bonuses. Your own cards, speed pool and other settings stay in place.'
-        : partial
-          ? next.from.length +
-            ' account value' +
-            (next.from.length === 1 ? '' : 's') +
-            ' found. Check your Arch level, record, upgrades and cards.'
-          : 'Replace the current profile with this build?'
-      const highlights = ['obelisk', 'hestia', 'hades', ...next.from]
-        .filter((k, i, a) => next.from.includes(k) && a.indexOf(k) === i)
-        .slice(0, 3)
-      modal(
-        'Review import',
-        '<div class="summary">' +
-          (partial && !progress
-            ? highlights
-                .map(
-                  (k) =>
-                    '<span>' +
-                    external[k][0].replace(' level', '').replace(' idol', '') +
-                    ' ' +
-                    next.ext[k] +
-                    '</span>',
-                )
-                .join('')
-            : '<b>Level ' +
-              next.level +
-              '</b><span>Floor ' +
-              next.record +
-              '</span><span>Ascension ' +
-              next.asc +
-              '</span><span>Speed ' +
-              number(next.speed) +
-              '</span>') +
-          '</div><p>' +
-          msg +
-          '</p>' +
-          (next.priorObelisk !== undefined
-            ? '<p class="sub">Ascension raises OB' + next.priorObelisk + ' to OB66. Check reward claims in My Game.</p>'
-            : '') +
-          (next.adjusted ? '<p class="sub">' + next.adjusted + ' upgrade values capped.</p>' : '') +
-          '<button class="primary full" id="accept">' +
-          (partial ? 'Review in My Game' : 'Use this build') +
-          '</button>',
-      )
-      $('accept').onclick = () => {
-        $('dialog').close()
-        if (partial) {
-          if (worker) stop()
-          if (draft) draft.importBonuses(next)
-          else {
-            history.replaceState(null, '', '#game')
-            route(next)
-          }
-          $('game').querySelector('h2').textContent = 'My Game · ' + next.source
-        } else {
-          persist(next)
-          go('optimizer')
-        }
-      }
-    } catch (e) {
-      $('fail').textContent = e.message
-    }
-  }
-  for (const [id, data] of [
-    ['restoreSeed', seed],
-    ['restorePrevious', previous],
-  ])
-    if (data)
-      $(id).onclick = () => {
-        $('paste').value = JSON.stringify({ format: 'iom-tools/1', profile: data })
-        review()
-      }
-  $('review').onclick = review
-  $('file').onchange = (e) => load(e.target.files[0])
-  $('drop').ondragover = (e) => e.preventDefault()
-  $('drop').ondrop = (e) => {
-    e.preventDefault()
-    load(e.dataTransfer.files[0])
+  // Keep any unfinished paste, corrections and screenshots in this draft.
+  if (location.hash !== '#game') go('game')
+  else {
+    $('importTitleMain').scrollIntoView({ block: 'start' })
+    $('importTitleMain').focus({ preventScroll: true })
   }
 }
 function controls() {

@@ -1,3 +1,4 @@
+import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
 import { available, infer, readings } from './infer.js'
 import { names, upgrades } from './tables.js'
@@ -104,7 +105,86 @@ function levels(title, ids, p) {
   )
 }
 
-export function setup(initial, modal, apply, scan = null, save = null) {
+// Nothing is sent until a player taps a thumb. Back and retry reuse this ID.
+function ratingPanel() {
+  const panel = document.createElement('div')
+  panel.className = 'rate-import'
+  const thumb = `<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none"
+    stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3 10h4v11H3zM7 10l4-5 1-3c3 0 3 2 2 7h5a2 2 0 0 1 2 2.4l-1.6 7A3 3 0 0 1 16.5 21H7"/></svg>`
+  panel.innerHTML = `<div class="rating-row"><b>Did the upgrades match?</b>
+    <button type="button" aria-label="Thumbs up" title="Yes" aria-pressed="false">${thumb}</button>
+    <button type="button" aria-label="Thumbs down" title="No" aria-pressed="false">${thumb}</button>
+    </div>
+    <div class="rating-options" hidden><span>What was off? Optional</span>
+      ${Object.entries(ratingReasons)
+        .map(
+          ([key, title]) =>
+            `<button type="button" data-reason="${key}" aria-pressed="false">${title}</button>`,
+        )
+        .join('')}
+    </div>
+    <small>Shares your vote, optional reason, input method and upgrade counts.</small>
+    <small role="status"></small>`
+  const [up, down] = panel.querySelectorAll('.rating-row button')
+  const options = panel.querySelector('.rating-options')
+  const status = panel.querySelector('[role=status]')
+  let id,
+    counts,
+    sent,
+    sending = false
+
+  function paint() {
+    up.setAttribute('aria-pressed', String(sent?.vote === 1))
+    down.setAttribute('aria-pressed', String(sent?.vote === -1))
+    options.hidden = sent?.vote !== -1
+    for (const el of options.querySelectorAll('button'))
+      el.setAttribute('aria-pressed', String(sent?.reason === el.dataset.reason))
+  }
+
+  async function send(vote, reason = null) {
+    if (sending) return
+    sending = true
+    for (const el of panel.querySelectorAll('button')) el.disabled = true
+    status.textContent = 'Sending…'
+    try {
+      id ??= crypto.randomUUID()
+      const payload = { format: 'iom-rating/1', id, consent: true, vote, reason, ...counts }
+      const response = await fetch('/api/import-rating', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'omit',
+        body: JSON.stringify(payload),
+        redirect: 'error',
+        keepalive: true,
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!response.ok || !(await response.json()).received) throw Error()
+      sent = payload
+      paint()
+      status.textContent = 'Thanks for rating this import.'
+    } catch {
+      status.textContent = 'Rating not sent. Tap again to retry.'
+    } finally {
+      sending = false
+      for (const el of panel.querySelectorAll('button')) el.disabled = false
+    }
+  }
+  up.onclick = () => send(1)
+  down.onclick = () => send(-1)
+  for (const el of options.querySelectorAll('button')) el.onclick = () => send(-1, el.dataset.reason)
+  return (result, source) => {
+    counts = {
+      source,
+      inferred: result.inferred.length,
+      confirmed: result.confirmed.length,
+      pending: result.pending.length,
+    }
+    return panel
+  }
+}
+
+export function setup(initial, modal, apply, scan = null, save = null, fullImport = false) {
   const base = initial.source === 'Example' ? blank() : structuredClone(initial)
   modal(
     'Review stats',
@@ -119,7 +199,7 @@ export function setup(initial, modal, apply, scan = null, save = null) {
         <label>Ascension<select name="asc"><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label>
         ${field('speed', 'Speed pool', base.speed, Number.MAX_SAFE_INTEGER)}
       </div>
-      <div class="head"><h3>Stat points</h3><span class="sub" id="allocation"></span></div>
+      <div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span class="sub" id="allocation"></span></div>
       <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i], 55)).join('')}</div>
       ${check('rage', 'Enrage active in screenshot')}
       ${Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
@@ -152,6 +232,7 @@ export function setup(initial, modal, apply, scan = null, save = null) {
   const title = dialog.querySelector('h2')
   title.id = 'importTitle'
   title.tabIndex = -1
+  const rating = ratingPanel()
   const skipped = new Set()
   const answers = {}
   let step, report, current, conflicts, retryFrom
@@ -201,14 +282,30 @@ export function setup(initial, modal, apply, scan = null, save = null) {
     })
     $('allocation').textContent = used + ' assigned'
   }
+  function markManual(k) {
+    const badge = document.createElement('small')
+    badge.className = 'fill-label'
+    badge.textContent = 'Manual fill'
+    el(k).closest('label').querySelector('span').append(' ', badge)
+  }
   function showScan(data) {
     for (const k of Object.keys(readings)) el(k).value = data[k] ?? ''
     for (const k of ['level', 'record']) if (data[k]) el(k).value = data[k]
-    $('scanStatus').textContent = Object.keys(data).length + ' of 27 values read'
+    $('scanStatus').textContent =
+      Object.values(data).filter(Number.isFinite).length + ' of 27 values read'
     $('scanStatus').className = 'sub good'
-    $('observed').open = false
+    const missing = Object.keys(readings).filter(
+      (k) => data[k] == null && (el('asc').value === '2' || !k.startsWith('gleam')),
+    )
+    for (const badge of form.querySelectorAll('.inputs .fill-label')) badge.remove()
+    for (const k of [...missing, 'level', 'record']) if (data[k] == null) markManual(k)
+    if (missing.length || !data.level || !data.record) $('scanStatus').className = 'sub'
+    $('observed').open = missing.length > 0
+    $('observed').querySelector('summary').textContent =
+      'Miner stats' + (missing.length ? ' · ' + missing.length + ' unread' : '')
   }
   el('asc').value = base.asc
+  let scanned = !!scan
   for (const name of ['record', 'level', 'speed', 'founder', 'chests', ...names.map((_, i) => 'pt' + i)])
     el(name).required = true
   if (scan) showScan(scan)
@@ -224,6 +321,7 @@ export function setup(initial, modal, apply, scan = null, save = null) {
     $('calculate').disabled = e.target.disabled = true
     try {
       showScan(await readPanel(file))
+      scanned = true
       for (const id of Object.keys(answers)) delete answers[id]
     } catch (err) {
       error(err.message)
@@ -312,6 +410,7 @@ export function setup(initial, modal, apply, scan = null, save = null) {
       levels('Confirmed upgrades', confirmed, current) +
       levels('Inferred upgrades', inferred, current) +
       '<button type="button" class="quiet" id="editDraft">Edit in My Game</button>'
+    $('editDraft').before(rating(result, scanned ? (fullImport ? 'full' : 'partial') : 'manual'))
     $('editDraft').onclick = () => accept(false)
     $('applyLevels').textContent = save
       ? pending.length

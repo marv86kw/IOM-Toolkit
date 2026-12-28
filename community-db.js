@@ -1,5 +1,6 @@
 import { windowKey } from './submission.js'
-// Server only. Two additive, repeatable table definitions for existing beta databases.
+import { toolkitVersion } from './community-rules.js'
+// Server only. Additive, repeatable table definitions for existing beta databases.
 // The normal samples table and its aggregate counters are unchanged.
 const communitySchema = [
   `CREATE TABLE IF NOT EXISTS feedback (
@@ -19,6 +20,18 @@ const communitySchema = [
     discord TEXT NOT NULL,
     credit_approved INTEGER NOT NULL DEFAULT 0 CHECK(credit_approved IN (0,1))
   )`,
+  `CREATE TABLE IF NOT EXISTS import_ratings (
+    id TEXT PRIMARY KEY,
+    submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    version TEXT NOT NULL,
+    source TEXT NOT NULL,
+    vote INTEGER NOT NULL CHECK(vote IN (-1,1)),
+    reason TEXT,
+    inferred INTEGER NOT NULL,
+    confirmed INTEGER NOT NULL,
+    pending INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS rating_time ON import_ratings(submitted_at)',
   'CREATE INDEX IF NOT EXISTS feedback_time ON feedback(submitted_at)',
 ]
 
@@ -27,7 +40,8 @@ export async function withCommunity(db, execute) {
   try {
     return await execute()
   } catch (error) {
-    if (!/no such table: (?:main\.)?(feedback|sample_credits)\b/i.test(error.message)) throw error
+    if (!/no such table: (?:main\.)?(feedback|sample_credits|import_ratings)\b/i.test(error.message))
+      throw error
     await db.batch(communitySchema.map((sql) => db.prepare(sql)))
     return execute()
   }
@@ -88,4 +102,36 @@ export async function recordSamples(db, payload, credit) {
     )
   }
   await db.batch(statements)
+}
+
+// One row per review. A retry, corrected vote or optional reason updates that row.
+export async function recordRating(db, r) {
+  const result = await db
+    .prepare(
+      `
+    INSERT INTO import_ratings(id,version,source,vote,reason,inferred,confirmed,pending)
+    SELECT ?,?,?,?,?,?,?,? WHERE
+      EXISTS(SELECT 1 FROM import_ratings WHERE id=?) OR
+      (SELECT count(*) FROM import_ratings WHERE submitted_at >= datetime('now','-60 seconds')) < 60
+    ON CONFLICT(id) DO UPDATE SET vote=excluded.vote,reason=excluded.reason,
+      source=excluded.source,inferred=excluded.inferred,confirmed=excluded.confirmed,pending=excluded.pending
+    RETURNING vote`,
+    )
+    .bind(r.id, toolkitVersion, r.source, r.vote, r.reason, r.inferred, r.confirmed, r.pending, r.id)
+    .all()
+  return result.results.length > 0
+}
+
+export async function ratingSummary(db) {
+  const { results } = await db
+    .prepare(
+      `
+    SELECT version,source,count(*) AS votes,sum(vote=1) AS positive,
+      sum(inferred) AS inferred,sum(confirmed) AS confirmed,sum(pending) AS pending,
+      sum(reason='stats') AS stats,sum(reason='cards') AS cards,
+      sum(reason='bonuses') AS bonuses,sum(reason='upgrades') AS upgrades,sum(reason='flow') AS flow
+    FROM import_ratings GROUP BY version,source ORDER BY max(submitted_at) DESC,source`,
+    )
+    .all()
+  return results
 }

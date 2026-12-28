@@ -44,3 +44,32 @@ export function cleanFeedback(data) {
     publish: data.publish,
   }
 }
+
+// Ratings use a new random ID for each wizard, never a player or device ID.
+export const toolkitVersion = 'v0.1.3'
+export const ratingReasons = {
+  stats: 'Stat readings',
+  cards: 'Block cards',
+  bonuses: 'Missing bonuses',
+  upgrades: 'Upgrade levels',
+  flow: 'Confusing steps',
+}
+
+export function cleanRating(data) {
+  const { id, vote, reason, source, inferred, confirmed, pending } = data
+  if (
+    typeof id !== 'string' ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) ||
+    ![1, -1].includes(vote) ||
+    !['full', 'partial', 'manual'].includes(source) ||
+    !(
+      reason === null ||
+      (vote === -1 && typeof reason === 'string' && Object.hasOwn(ratingReasons, reason))
+    ) ||
+    ![inferred, confirmed, pending].every((n) => Number.isInteger(n) && n >= 0) ||
+    inferred + confirmed + pending < 1 ||
+    inferred + confirmed + pending > 51
+  )
+    throw Error('Invalid import rating.')
+  return { id, vote, reason, source, inferred, confirmed, pending }
+}

@@ -1,3 +1,4 @@
+import { ratingReasons } from './community-rules.js'
 import { labels, measures, imported } from './pilot-data.js'
 import { demo } from './profile.js'
 import { buildFor, metrics } from './accuracy.js'
@@ -40,6 +41,59 @@ let token = '',
   busy = false,
   practice = false
 let inbox = { feedback: [], samples: [] }
+const ratings = make('section', '', 'import-ratings')
+$('queue').prepend(ratings)
+
+function showRatings(rows) {
+  ratings.replaceChildren()
+  if (!rows) {
+    ratings.append(make('p', 'Import ratings unavailable. Refresh to retry.'))
+    return
+  }
+  const n = rows.reduce((sum, r) => sum + r.votes, 0)
+  const good = rows.reduce((sum, r) => sum + r.positive, 0)
+  const panel = make('details')
+  panel.append(
+    make(
+      'summary',
+      n
+        ? 'Import ratings · ' +
+            good +
+            ' up · ' +
+            (n - good) +
+            ' down · ' +
+            percent((100 * good) / n) +
+            ' positive'
+        : 'Import ratings · No votes yet',
+    ),
+  )
+  const names = { full: 'JSON + both images', partial: 'Stats image', manual: 'Manual' }
+  if (n) {
+    panel.append(
+      table(
+        ['Release', 'Input', 'Up', 'Down', 'Positive', 'Inferred', 'Confirmed', 'Pending'],
+        rows.map((r) => [
+          r.version,
+          names[r.source],
+          r.positive,
+          r.votes - r.positive,
+          percent((100 * r.positive) / r.votes),
+          r.inferred,
+          r.confirmed,
+          r.pending,
+        ]),
+      ),
+    )
+    const reasons = Object.entries(ratingReasons)
+      .map(([key, title]) => [title, rows.reduce((sum, r) => sum + (r[key] || 0), 0)])
+      .filter(([, count]) => count)
+      .sort((a, b) => b[1] - a[1])
+    if (reasons.length)
+      panel.append(make('p', reasons.map(([title, count]) => title + ' · ' + count).join('   /   ')))
+    panel.append(make('p', 'Votes reflect player opinion. Upgrade counts cover rated imports only.'))
+  } else panel.append(make('p', 'Players can rate their results on the final review screen.'))
+  ratings.append(panel)
+}
 const pages = {
   feedback: 'Feedback',
   samples: 'Test data',
@@ -93,6 +147,7 @@ function lock() {
   $('tools').hidden = $('desk').hidden = true
   $('gate').hidden = false
   for (const id of ['list', 'results', 'version', 'filter']) $(id).replaceChildren()
+  ratings.replaceChildren()
   $('key').value = ''
   $('unlock').disabled = false
   $('refresh').disabled = false
@@ -178,9 +233,14 @@ async function load() {
   $('refresh').disabled = true
   notice('Loading private records…')
   try {
-    const [feedback, samples] = await Promise.all([fetchRows('feedback'), fetchRows('samples')])
+    const [feedback, samples, summary] = await Promise.all([
+      fetchRows('feedback'),
+      fetchRows('samples'),
+      api('ratings', {}).catch(() => null),
+    ])
     if (rev !== revision) return
     inbox = { feedback, samples }
+    showRatings(summary?.rows)
     notice('')
     $('desk').hidden = false
     const before = $('version').value
@@ -231,6 +291,7 @@ function select(page, preserve = false) {
     $(id).textContent = (id === 'credits' ? 'Credits' : name) + (count ? ' · ' + count : '')
     $(id).setAttribute('aria-pressed', String(id === tab))
   }
+  ratings.hidden = tab !== 'feedback'
   $('lab').hidden = tab !== 'models'
   $('queue').hidden = tab === 'models'
   if (tab === 'models') {

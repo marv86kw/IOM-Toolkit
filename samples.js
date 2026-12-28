@@ -1,7 +1,13 @@
 import { ownerRoute } from './owner-api.js'
 import { contribution } from './submission.js'
-import { cleanFeedback, publicCredit } from './community-rules.js'
-import { listCredits, recordFeedback, recordSamples, withCommunity } from './community-db.js'
+import { cleanFeedback, publicCredit, cleanRating } from './community-rules.js'
+import {
+  listCredits,
+  recordFeedback,
+  recordSamples,
+  recordRating,
+  withCommunity,
+} from './community-db.js'
 
 const reply = (data, status = 200) =>
   Response.json(data, {
@@ -18,9 +24,10 @@ export async function onRequest({ request, env }) {
   const path = url.pathname
   if (path.startsWith('/api/admin/')) return ownerRoute(request, env.DB)
   const feedback = path === '/api/feedback'
+  const rating = path === '/api/import-rating'
   const credits = path === '/api/credits'
-  if (!credits && !feedback && path !== '/api/samples') return reply({}, 404)
-  if ((feedback && request.method !== 'POST') || (credits && request.method !== 'GET'))
+  if (!credits && !feedback && !rating && path !== '/api/samples') return reply({}, 404)
+  if (((feedback || rating) && request.method !== 'POST') || (credits && request.method !== 'GET'))
     return reply({}, 405)
   const db = env.DB
   if (!db) return unavailable()
@@ -38,7 +45,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return reply({}, 405)
   if (request.headers.get('origin') !== url.origin) return reply({}, 403)
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply({}, 415)
-  const limit = feedback ? 6144 : 32768
+  const limit = rating ? 1024 : feedback ? 6144 : 32768
   if (+request.headers.get('content-length') > limit) return reply({}, 413)
   let payload, credit
   try {
@@ -58,7 +65,10 @@ export async function onRequest({ request, env }) {
     }
     const data = JSON.parse(text + decoder.decode())
     if (data.consent !== true) return reply({}, 400)
-    if (feedback) {
+    if (rating) {
+      if (data.format !== 'iom-rating/1') return reply({}, 400)
+      payload = cleanRating(data)
+    } else if (feedback) {
       if (data.format !== 'iom-feedback/1') return reply({}, 400)
       payload = cleanFeedback(data)
     } else {
@@ -70,8 +80,9 @@ export async function onRequest({ request, env }) {
     return reply({ error: 'Check the submission and try again.' }, 400)
   }
   try {
-    if (feedback) {
-      const saved = await withCommunity(db, () => recordFeedback(db, payload))
+    if (feedback || rating) {
+      const record = rating ? recordRating : recordFeedback
+      const saved = await withCommunity(db, () => record(db, payload))
       if (!saved) return reply({ error: 'Please try again in a minute.' }, 429)
     } else if (credit) {
       await withCommunity(db, () => recordSamples(db, payload, credit))

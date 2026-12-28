@@ -50,7 +50,10 @@ const group = (title, body, open = false) =>
   body +
   '</div></details>'
 export function editor(form, initial, save, restore, exportData, notify, modal, header) {
-  let p = structuredClone(initial)
+  // Never mix demonstration bonuses into a player's first import.
+  let p = initial.source === 'Example' ? blank() : structuredClone(initial)
+  const existing = initial.source !== 'Example'
+  let receivedJSON = false
   let filter = ''
   let manual = false,
     stats = null,
@@ -69,6 +72,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
   function readFile(key, value) {
     if (key === 'json') {
       const next = parseSave(value, p)
+      form.querySelector('#gamePaste').value = ''
       if (next.source === 'Backup' || next.source === 'Archaeology') {
         modal(
           'Use this build?',
@@ -85,12 +89,14 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         document.getElementById('takeBackup').onclick = () => {
           document.getElementById('dialog').close()
           stats = null
+          receivedJSON = false
           scannedCards = false
           reviewedStats = false
           updateDraft(next)
         }
         return
       }
+      receivedJSON = true
       reviewedStats = false
       updateDraft(next)
     } else if (key === 'stats') {
@@ -107,7 +113,6 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
   function updateDraft(next) {
     p = next
     filter = ''
-    header(p)
     render()
   }
   function reviewCards(scan) {
@@ -167,6 +172,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
   }
   function render() {
     p = withObelisk(p)
+    header(p)
+    const pendingPaste = form.querySelector('#gamePaste')?.value || ''
     const open = new Set(
       [...form.querySelectorAll('details[open]')].map((t) => t.querySelector('summary').textContent),
     )
@@ -203,6 +210,28 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           )
         })
         .join('')
+    // Expose missing inputs on partial exports. Keep imported values editable.
+    const other = [
+      'axolotl',
+      'dino',
+      'bonker',
+      'avada',
+      'infernalMulti',
+      'lynx',
+      'kromak',
+      'gilded',
+      'quest22',
+    ]
+    const missing = other.filter((k) => !p.from.includes(k))
+    const imported = other.filter((k) => p.from.includes(k))
+    const toggle = (k) =>
+      '<label class="toggle"><input type="checkbox" name="ext.' +
+      k +
+      '" ' +
+      (p.ext[k] ? 'checked' : '') +
+      '>' +
+      external[k][0] +
+      '</label>'
     const cards = [1, 2, 3, 4]
       .filter((t) => t < 4 || p.asc === 2)
       .map((t) =>
@@ -228,29 +257,59 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         .map((i) => field('up.' + i, upgrades[i][0] + ' · ' + upCap(p, i), p.up[i] || 0, upCap(p, i)))
         .join('')
     form.innerHTML =
-      '<section class="panel edit">' +
-      '<div class="head"><h2>My Game</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
-      '<h3 class="intake-lead">Import game data</h3>' +
+      '<section class="panel edit import-panel">' +
+      '<div class="head"><h2 id="importTitleMain" tabindex="-1">Import game data</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
+      '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div>' +
+      '<div class="inputs basics">' +
+      extFields(['founder', 'chests', 'totalInf']) +
+      select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
+      field('speed', 'Speed pool', p.speed, Number.MAX_SAFE_INTEGER) +
+      extFields(['ability', 'abilityPct']) +
+      '</div><div class="bonus-options">' +
+      ['archBundle', 'ascBundle', 'dc14', 'dc17'].map(toggle).join('') +
+      diggyFields(p.ext, 'ext.') +
+      '</div></div>' +
+      '<div class="manual-entry"><h3>Idols &amp; Obelisk</h3><div class="inputs basics">' +
+      extFields(['hestia', 'hades', 'obelisk', 'ob38Claim', 'ob66Claim', 'geoduck']) +
+      '</div><p class="sub" id="obNote"></p></div>' +
+      (missing.length
+        ? '<div class="manual-entry"><div class="head"><h3>Other bonuses</h3><span class="fill-label">Manual fill</span></div><div class="inputs basics">' +
+          extFields(missing) +
+          '</div>' +
+          (missing.some((k) => k === 'axolotl' || k === 'dino')
+            ? '<p class="sub bonus-tip">−1 means locked for pet ranks.</p>'
+            : '') +
+          (missing.includes('infernalMulti')
+            ? '<p class="sub bonus-tip">0 uses the calculated infernal multiplier.</p>'
+            : '') +
+          '</div>'
+        : '') +
+      (imported.length
+        ? group(
+            'From JSON · ' + imported.length,
+            extFields(imported) +
+              (imported.includes('infernalMulti')
+                ? '<p class="sub wide">The imported infernal multiplier includes external bonuses. Use 0 for automatic.</p>'
+                : ''),
+          )
+        : '') +
       '<div class="draft-actions"><button type="button" id="openFields" class="outlined" ' +
       (manual ? 'hidden' : '') +
       '>' +
-      (p.source === 'Example' ? 'Enter manually' : 'Edit manually') +
+      (existing || stats || receivedJSON || scannedCards ? 'Edit manually' : 'Enter manually') +
       '</button>' +
       '<button type="button" class="quiet" id="readStats">' +
       (stats ? (reviewedStats ? 'Recheck stats' : 'Review stats →') : 'Find upgrades manually') +
       '</button></div>' +
-      '<p class="intake-lead" id="draftTip"></p>' +
-      '<div id="gameFields" ' +
+      '<p class="intake-lead" id="draftTip"></p></section>' +
+      '<section class="panel edit" id="gameFields" ' +
       (manual ? '' : 'hidden') +
-      '>' +
-      '<div class="inputs">' +
-      select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
+      '><h2>Build &amp; upgrades</h2><div class="inputs">' +
       field('level', 'Arch level', p.level, 999, 1) +
       field('record', 'Highest Arch floor', p.record, 999, 1) +
-      field('speed', 'Speed pool', p.speed, Number.MAX_SAFE_INTEGER) +
       '</div>' +
-      '<div class="head"><h3>Stat points</h3><span id="used"></span></div>' +
+      '<div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span id="used"></span></div>' +
       '<div class="inputs points">' +
       names.map((k, i) => (cap[i] ? field('stats.' + i, k, p.stats[i], cap[i]) : '')).join('') +
       '</div>' +
@@ -264,45 +323,29 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '<p id="noUpgrades" class="sub" hidden>No matching upgrades</p></div>' +
       '<h3>Block cards</h3>' +
       cards +
-      '<h3>Account bonuses</h3>' +
-      '<p class="sub">' +
-      (p.from.length ? p.from.length + ' imported · ' : '') +
-      '−1 means locked for pet ranks.</p>' +
-      group(
-        'Obelisk, pets & skills',
-        extFields(['obelisk', 'founder', 'ob38Claim', 'ob66Claim']) +
-          '<p class="sub wide" id="obNote"></p>' +
-          extFields(['axolotl', 'dino', 'bonker', 'avada', 'geoduck', 'chests']),
-        !!p.from.length || !!p.asc,
-      ) +
-      group('Arcanist', diggyFields(p.ext, 'ext.'), !!p.ext.diggyUnlocked) +
-      group('Bundles & challenges', extFields(['archBundle', 'ascBundle', 'dc14', 'dc17'])) +
-      group(
-        'Idols, cards & world bonuses',
-        extFields([
-          'ability',
-          'abilityPct',
-          'totalInf',
-          'infernalMulti',
-          'hestia',
-          'hades',
-          'lynx',
-          'kromak',
-          'gilded',
-          'quest22',
-        ]) +
-          '<p class="sub wide">An imported infernal multiplier already includes external bonuses. Edit a component to recalculate it. Use 0 for automatic.</p>',
-      ) +
-      '</div><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
+      '</section><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
       (p.source === 'Example' && !manual ? 'hidden' : '') +
-      '>Save game</button></div></section>'
+      '>Save game</button></div>'
     bindDiggy(form, (values) => Object.assign(p.ext, values))
+    const mark = (name, text, style = 'fill-label') => {
+      const badge = document.createElement('small')
+      badge.className = style
+      badge.textContent = text
+      form.elements[name].closest('label').querySelector('span').append(' ', badge)
+    }
+    for (const k of ['hestia', 'hades', 'obelisk', 'geoduck'])
+      if (!p.from.includes(k)) mark('ext.' + k, 'Manual fill')
+    for (const k of ['ob38Claim', 'ob66Claim']) mark('ext.' + k, 'Manual fill')
+    for (const k of ['level', 'record']) {
+      if (stats?.[k]) mark(k, 'Scan', 'imported')
+      else mark(k, 'Manual fill')
+    }
     const backup = p.source === 'Backup' || p.source === 'Archaeology'
     form.querySelector('#readStats').hidden = !manual && !stats
-    form.querySelector('.bottom').hidden = !manual && !backup
-    form.querySelector('#backup').hidden = p.source === 'Example' && !manual
+    form.querySelector('.bottom').hidden = !manual && !backup && !existing
+    form.querySelector('#backup').hidden = !existing && !manual && !backup
     const tip = form.querySelector('#draftTip')
-    tip.textContent = backup ? 'Backup loaded' : p.source === 'Example' ? 'Processed on this device' : ''
+    tip.textContent = backup ? 'Backup loaded' : ''
     tip.hidden = !tip.textContent
     const reviewLink = document.querySelector('#hero .review-link')
     if (reviewLink)
@@ -311,7 +354,6 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         form.querySelector('#filter').scrollIntoView({ block: 'center' })
       }
     form.querySelector('#openFields').onclick = () => {
-      if (p.source === 'Example') updateDraft(blank())
       showFields()
     }
     inputTiles(
@@ -335,6 +377,11 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           el.disabled = busy
       },
     )
+    if (pendingPaste) {
+      const paste = form.querySelector('#gamePaste')
+      paste.value = pendingPaste
+      paste.dispatchEvent(new Event('input'))
+    }
     if (stats && !reviewedStats) form.querySelector('#readStats').className = 'primary'
     for (const el of form.querySelectorAll('details'))
       if (open.has(el.querySelector('summary').textContent)) el.open = true
@@ -350,7 +397,19 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       showUpgrades()
     }
     search.oninput = () => showUpgrades()
-    form.querySelector('#readStats').onclick = () =>
+    form.querySelector('#readStats').onclick = () => {
+      if (form.querySelector('#gamePaste').value.trim()) {
+        notify('Use the pasted JSON or clear it before reviewing stats.')
+        form.querySelector('#gamePaste').focus()
+        return
+      }
+      const invalid = form.querySelector('.import-panel :invalid')
+      if (invalid) {
+        const details = invalid.closest('details')
+        if (details) details.open = true
+        invalid.reportValidity()
+        return
+      }
       setup(
         p,
         modal,
@@ -363,25 +422,27 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         },
         stats,
         save,
+        receivedJSON && scannedCards,
       )
+    }
     form.querySelector('#cancel').onclick = restore
     form.querySelector('#fresh').onclick = () => {
+      form.querySelector('#gamePaste').value = ''
       stats = null
-      scannedCards = reviewedStats = false
+      receivedJSON = scannedCards = reviewedStats = false
       manual = true
       p = blank()
       filter = ''
-      header(p)
       render()
       window.scrollTo(0, 0)
     }
     form.querySelector('#example').onclick = () => {
+      form.querySelector('#gamePaste').value = ''
       stats = null
-      scannedCards = reviewedStats = false
+      receivedJSON = scannedCards = reviewedStats = false
       manual = true
       p = demo()
       filter = ''
-      header(p)
       render()
       window.scrollTo(0, 0)
     }
@@ -398,7 +459,6 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       p.pending = []
       filter = 'all'
       render()
-      header(p)
       notify('Maxed for this level and ascension. Save to keep changes.')
     }
     showUpgrades()
@@ -437,6 +497,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.querySelector('#noUpgrades').hidden = visible > 0
   }
   function update() {
+    const cooldown = form.elements['ext.abilityPct']
+    cooldown.closest('label').hidden = cooldown.disabled = p.ext.ability !== 4
     const used = p.stats.reduce((a, b) => a + b, 0)
     const el = form.querySelector('#used')
     el.textContent = used + ' / ' + budget(p)
@@ -444,6 +506,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     for (const threshold of [38, 66]) {
       const choice = form.elements['ext.ob' + threshold + 'Claim']
       choice.disabled = !(p.ext.obelisk >= threshold)
+      choice.closest('label').querySelector('.fill-label').hidden = choice.disabled
       choice.options[0].textContent = choice.disabled ? 'Locked' : 'Auto · on'
       choice.value = choice.disabled ? '0' : String(p.ext['ob' + threshold + 'Claim'])
     }
@@ -456,13 +519,21 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     if (!el.name) return
     if (p.source === 'Example') p.source = 'Manual'
     const [part, k] = el.name.split('.')
-    const value = el.value === '' ? NaN : Number(el.value)
+    const value = el.type === 'checkbox' ? Number(el.checked) : el.value === '' ? NaN : Number(el.value)
     if (mainKeys.includes(part)) p[part] = value
     else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy')) p[part][k] = value
     if (part === 'up' && el.validity.valid && p.pending?.includes(Number(k))) {
       p.pending = p.pending.filter((id) => id !== Number(k))
       el.closest('label').classList.remove('pending')
       header(p)
+    }
+    if (part === 'ext' || part === 'asc' || part === 'speed') {
+      reviewedStats = false
+      if (stats) {
+        const review = form.querySelector('#readStats')
+        review.className = 'primary'
+        review.textContent = 'Review stats →'
+      }
     }
     if (part === 'ext') {
       if (k === 'obelisk') delete p.priorObelisk
@@ -474,7 +545,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       }
       p.from = p.from.filter((x) => !stale.includes(x))
       for (const key of stale)
-        form.elements['ext.' + key]?.closest('label').querySelector('small')?.remove()
+        form.elements['ext.' + key]?.closest('label').querySelector('small.imported')?.remove()
     }
     update()
   }
@@ -552,6 +623,11 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
   form.onsubmit = (e) => {
     e.preventDefault()
     try {
+      if (form.querySelector('#gamePaste').value.trim()) {
+        notify('Use the pasted JSON or clear it before saving.')
+        form.querySelector('#gamePaste').focus()
+        return
+      }
       const invalid = form.querySelector(':invalid')
       if (invalid) {
         showFields()
@@ -577,11 +653,4 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
   }
   render()
-  return {
-    current: () => p,
-    importBonuses(next) {
-      reviewedStats = false
-      updateDraft(next)
-    },
-  }
 }

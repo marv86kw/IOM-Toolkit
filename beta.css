@@ -13,7 +13,6 @@ a.start-profile {font-size:14px;font-weight:630;color:var(--gold);width:fit-cont
 dialog:has(#verifyGrid){width:min(700px,96%)}
 #cardHint {margin:10px 0}
 #readStats.primary {padding:9px 14px}
-#paste {margin:12px 0}
 #game .bottom {gap:14px}
 @media(max-width:600px){
  #game .bottom {gap:10px}
@@ -24,8 +23,6 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
  dialog:has(#verifyGrid){padding-inline:13px}
 }
 #game .draft-actions {justify-content:flex-start;gap:12px}
-#game .edit:has(.bottom[hidden]) {padding-bottom:9px}
-#game #readStats.primary {order:-1}
 #game .edit:has(#backup[hidden]) .head {min-height:28px}
 #game .edit:has(#backup[hidden]) .draft-actions {margin:14px 0 5px}
 @media(max-width:540px){
@@ -35,3 +32,65 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
  #game .draft-actions {gap:7px}
  #game .draft-actions button {width:100%;min-height:41px}
 }
+
+#game {max-width:920px;margin:auto}
+#game .edit {padding-bottom:20px}
+#gameFields {padding-top:22px}
+#game .bottom {margin:16px auto 0;padding:12px 16px;border-radius:12px;z-index:1}
+#importTitleMain {scroll-margin-top:28px;outline:none}
+#game .manual-entry {border-top:1px solid var(--line);padding:18px 0 9px;margin-top:18px}
+#game .manual-entry h3 {margin:0;font-size:1rem}
+#game .manual-entry .head {min-height:0;flex-wrap:wrap;gap:4px 8px}
+#game .manual-entry .head .sub {font-size:.8rem}
+#game .basics {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}
+#game .basics label {min-width:0}
+#game .basics span {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#game .basics .imported {letter-spacing:.03em;font-size:10px;font-weight:700;line-height:1.5}
+#game .bonus-options {margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
+#game .bonus-options .toggle {display:flex;align-items:center;cursor:pointer;gap:9px;font-size:.91rem;min-height:30px}
+#game .bonus-options input[type=checkbox] {width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:var(--gold)}
+#game #obNote {margin-top:14px;font-size:.81rem}
+#game .draft-actions {border-top:1px solid var(--line);padding-top:18px}
+#game #readStats.primary {margin-left:auto;order:1}
+@media(min-width:780px) and (max-width:945px){.header{gap:18px}nav a svg,#import svg {display:none}.logo{gap:6px}#import{padding-inline:11px}}
+@media(max-width:620px){
+ #game .basics {grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ #game .basics label {font-size:.82rem}
+ #game .basics input,#game .basics select {padding-left:8px;padding-right:5px}
+ #game .basics select {padding-right:22px;background-position:right 7px center}
+ #game .bonus-options {grid-template-columns:1fr;gap:4px}
+ #game .bonus-options .toggle {min-height:34px}
+ #game .bottom {padding:9px 6px}
+ #game .head h2 {font-size:1.08rem}
+ #game .head #backup {font-size:12px}
+ #game #readStats.primary {order:-1}
+ #game .manual-entry .head {display:block}
+}
+@media(max-width:380px){
+ .logo .betaLabel,#import svg {display:none}
+ .header #import{padding:0 10px}
+}
+.fill-label {display:inline-block;color:#ffca7c;background:#362d22;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:550;line-height:1.25;vertical-align:middle;white-space:nowrap}
+#game .bonus-tip {margin-top:10px}
+#setup #observed .inputs label:has(.fill-label) {order:-1}
+#setup #observed .inputs label:has(.fill-label) input {border-color:#977343}
+#game .import-panel .head {align-items:center}
+#game .import-panel .manual-entry .head {display:flex}
+#setup .head h3 small {margin-left:4px}
+@media(max-width:390px){#setup .head h3 small {display:block;width:fit-content;margin:3px 0 0}}
+
+.rate-import {margin:16px 0 10px;padding:12px 14px;background:var(--inset);border-radius:10px}
+.rate-import .rating-row {display:flex;align-items:center;gap:7px}
+.rate-import b {margin-right:auto;font-size:.93rem;font-weight:600}
+.rate-import button {border:1px solid #42485c;background:var(--panel);color:var(--soft);border-radius:9px}
+.rating-row button {flex:none;width:42px;height:42px}
+.rating-row button:last-child svg {transform:rotate(180deg)}
+.rate-import button:hover {border-color:currentColor}
+.rate-import button[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:#382d21}
+.rating-row button:first-of-type[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#17332d}
+.rate-import small {display:block;color:var(--gray);margin-top:6px;font-size:.78rem}
+.rate-import [role=status] {color:var(--gold)}
+.rate-import [role=status]:empty {display:none}
+.rating-options{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.rating-options span{width:100%;font-size:.84rem;color:var(--soft)}
+.rating-options button {min-height:36px;padding:6px 10px;font-size:.82rem}

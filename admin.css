@@ -393,3 +393,8 @@ tbody tr:last-child td {
 .trend i:hover {
   opacity: 1;
 }
+
+.import-ratings {margin:16px 0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 15px}
+.import-ratings summary {cursor:pointer;color:var(--mint);font-weight:600}
+.import-ratings p {color:var(--mute);margin:10px 0 0;font-size:13px}
+.import-ratings .scroll {margin:10px 0}

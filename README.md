@@ -37,9 +37,13 @@ Compare like builds with the same game version, automation and manual play condi
 UPDATE samples SET status='accepted' WHERE rowid=? AND status='pending';
 ```
 
+### Import ratings
+
+On the last review screen, a player can tap a thumb and optionally choose one reason for a negative rating. The rating endpoint receives a random ID for this review, the vote, optional reason, input method, and counts of inferred, confirmed and pending upgrades. D1 adds the server release and time. Changing the rating updates the same row. No screenshots, game values, save files or usernames are included. The owner dashboard shows aggregate results by release and input method under Feedback. These voluntary reports can help prioritize investigations. They do not train the solver or establish accuracy.
+
 ### Feedback and credits
 
-Use the owner workspace at `/admin`. The private D1 console is a fallback for manual review. There is no public inbox, Discord bot, email alert or automatic issue creation. The first use of the community endpoints installs the two additive tables in `community-db.js` if missing. Existing samples stay unchanged. Never commit database exports or private messages to the repository.
+Use the owner workspace at `/admin`. The private D1 console is a fallback for manual review. There is no public inbox, Discord bot, email alert or automatic issue creation. The first use of the community endpoints installs the additive tables in `community-db.js` if missing. Existing samples stay unchanged. Never commit database exports or private messages to the repository.
 
 The form accepts up to 800 characters and records the selected type, page, timestamp and optional Discord name. The random message ID prevents duplicate retries. The inbox accepts up to 30 new messages per minute across the site. This is a small-beta limit, not a replacement for abuse monitoring.
 
@@ -73,7 +77,7 @@ The simulator includes adapted MIT-licensed work. See NOTICE.txt.
 
 ## Bring your own build
 
-1. Choose **Import JSON**. Select a stats export, paste JSON, or load an IOM Tools backup. Review the detected fields.
+1. Choose **Import my stats**. My Game opens with the JSON paste box, miner stats and block cards. You can also choose an IOM Tools backup.
 2. In **My Game**, set the Archaeology level, highest floor, ascension, speed pool, current allocation, upgrades, cards and missing bonuses. Choose **Save game**. The profile stays in this browser on this device. **Export JSON** creates a portable backup.
 3. Choose an objective and search depth. Only fragments and cards require a selection. Compare the candidate with your current allocation. **Use build** changes the local profile only. You can undo that change immediately.
 
@@ -83,9 +87,9 @@ The first stats import starts with blank Archaeology fields if the example is st
 
 ### Obelisk rewards in v0.1.0
 
-Ascension I and II require at least OB66. Higher levels stay unchanged. If the tool raised your level, switching back to no Ascension restores the earlier level unless you edited it. In **My Game → Account bonuses → Obelisk, pets & skills**, Auto counts eligible rewards once. OB38 multiplies Fragment Gain by 1.05 and OB66 adds two percentage points to Loot Mod Chance. The game export omits reward claims. Choose **Unclaimed** to exclude a reward, or **Claimed** to confirm it. A choice cannot unlock a reward below its threshold. Founder Lounge is separate. The temporary OB47 boost is excluded pending measurement.
+Ascension I and II require at least OB66. Higher levels stay unchanged. If the tool raised your level, switching back to no Ascension restores the earlier level unless you edited it. In **My Game → Idols & Obelisk**, Auto counts eligible rewards once. OB38 multiplies Fragment Gain by 1.05 and OB66 adds two percentage points to Loot Mod Chance. The game export omits reward claims. Choose **Unclaimed** to exclude a reward, or **Claimed** to confirm it. A choice cannot unlock a reward below its threshold. Founder Lounge is separate. The temporary OB47 boost is excluded pending measurement.
 
-**Diggy Diggy Hole** is off for new and older builds until checked in **My Game → Account bonuses → Arcanist** or **Review stats → Fragment bonuses**. The game export does not provide verified spell fields. A refresh keeps your manual entries. Backups and test data carry the unlock, spell level and potency rank. The passive multiplies total Fragment Gain once by `1 + 0.15 × (1 + 0.05 × level) × (1 + 0.05 × rank)` before final stat rounding. Level 10 and rank 5 give +28.125%. The [community Arcanist planner](https://github.com/OrionAF/iom-arcanist-optimizer/blob/main/src/calc/constants.ts) supplies the base and provisional input limits (50 and 10). The active pickaxe effect, casting and spell progression are outside the Archaeology model.
+**Diggy Diggy Hole** is off for new and older builds until checked in **My Game → Account bonuses** or **Review stats → Fragment bonuses**. The game export does not provide verified spell fields. A refresh keeps your manual entries. Backups and test data carry the unlock, spell level and potency rank. The passive multiplies total Fragment Gain once by `1 + 0.15 × (1 + 0.05 × level) × (1 + 0.05 × rank)` before final stat rounding. Level 10 and rank 5 give +28.125%. The [community Arcanist planner](https://github.com/OrionAF/iom-arcanist-optimizer/blob/main/src/calc/constants.ts) supplies the base and provisional input limits (50 and 10). The active pickaxe effect, casting and spell progression are outside the Archaeology model.
 
 ## Ticks and efficiency
 
@@ -119,7 +123,7 @@ The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.n
 
 ## Finding upgrade levels
 
-In **My Game**, paste your game JSON and add your miner stats and card screenshots. Select **Review stats**. You can also start from **Enter manually**. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
+In **My Game**, paste your game JSON and add your miner stats and card screenshots. Check **Manual fill** and select **Review stats**. Hestia and Hades are read from the game export when available. Unread fields are highlighted separately from zero values. You can also start from **Enter manually**. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
 
 The local reader matches numeric glyphs and separators on the miner stats and Digsite screens. It reads card border colors in the fixed Archaeology grid. You can correct the grades or restore a backup. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. Images stay on the device. Test data holds the two Digsite images for review until the sample is saved, removed or reset.
 

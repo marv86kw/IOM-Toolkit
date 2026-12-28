@@ -179,3 +179,33 @@ test('Holdout uses strictly earlier days and other builds only. Drift handles ti
   assert.equal(drift(rows.slice(1)), null)
   assert.equal(drift(rows).shifts[2].d, 1)
 })
+
+test('Only an unlocked owner sees aggregate import feedback, split by input source', async () => {
+  const { login, send, submit } = await setup()
+  assert.equal((await send('ratings')).status, 401)
+  await login()
+  assert.deepEqual(await (await send('ratings')).json(), { rows: [] })
+  for (const source of ['full', 'manual', 'full']) {
+    const data = {
+      format: 'iom-rating/1',
+      id: crypto.randomUUID(),
+      source,
+      vote: -1,
+      reason: 'upgrades',
+      inferred: 40,
+      confirmed: 4,
+      pending: 7,
+    }
+    await submit('import-rating', data)
+  }
+  const { rows } = await (await send('ratings')).json()
+  const full = rows.find((r) => r.source === 'full')
+  assert.equal(rows.length, 2)
+  assert.equal(full.votes, 2)
+  assert.equal(full.positive, 0)
+  assert.equal(full.upgrades, 2)
+  assert.equal(full.inferred, 80)
+  assert.ok(!('id' in full))
+  await send('lock')
+  assert.equal((await send('ratings')).status, 401)
+})

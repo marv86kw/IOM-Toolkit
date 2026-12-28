@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync,existsSync} from 'node:fs'
+import { toolkitVersion } from './community-rules.js'
 const out = process.argv[2] || 'release'
 if(existsSync(out)) throw new Error('Choose an empty, new destination')
 mkdirSync(out,{recursive:true})
@@ -8,7 +9,12 @@ for (const file of files.split(' ')) {
   const path=file
   const content=readFileSync(path,'utf8')
   if(/owner-profile|chatgpt\.site|saudkw|10006095|data:image\/(?:png|jpeg|webp)|\/workspace\//i.test(content)) throw new Error('Unexpected content in '+file)
-  copyFileSync(path,out+'/'+file)
+  // Refresh the whole module graph together when the beta version changes.
+  if (/\.(html|js)$/.test(file)) {
+    const tagged = content.replace(/(['"])(\.?\/[a-z0-9-]+\.(?:js|css))\1/gi,
+      (_, quote, asset) => quote + asset + '?v=' + toolkitVersion + quote)
+    writeFileSync(out+'/'+file,tagged)
+  } else copyFileSync(path,out+'/'+file)
 }
 // Source labels in the bundled Worker preserve the same output as the standalone beta.
 // This project only uses named local imports. Flatten our fixed list for Pages.

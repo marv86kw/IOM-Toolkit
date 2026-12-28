@@ -1,4 +1,4 @@
-import { withCommunity } from './community-db.js'
+import { withCommunity, ratingSummary } from './community-db.js'
 // Public verification key only. Replace to rotate and invalidate existing sessions.
 const ownerPublic = {
   kty: 'EC',
@@ -185,6 +185,8 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
       return secureResponse({ locked: true })
     }
 
+    if (action === 'ratings')
+      return secureResponse({ rows: await withCommunity(db, () => ratingSummary(db)) })
     if (!Object.hasOwn(reviewStates, data.kind)) return secureResponse({}, 400)
     if (action === 'list') return await withCommunity(db, () => ownerList(db, data.kind, data.cursor))
     if (action === 'review') return await withCommunity(db, () => moderateOwner(db, data.kind, data))

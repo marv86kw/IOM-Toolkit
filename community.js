@@ -1,4 +1,4 @@
-import { cleanFeedback, discordName, feedbackLimit } from './community-rules.js'
+import { cleanFeedback, discordName, feedbackLimit, toolkitVersion } from './community-rules.js'
 
 function pageName() {
   if (document.getElementById('captures')) return 'Test data'
@@ -11,6 +11,14 @@ if (feedback) feedback.onclick = openFeedback
 
 // Newest first. This is the toolkit version, separate from a player's game export.
 const releases = [
+  {
+    version: toolkitVersion,
+    date: '29 Dec 2026',
+    changes: [
+      'Import my stats opens My Game. Manual fill highlights missing bonuses and unread stats.',
+      'Rate the suggested upgrades at the end of the import wizard.',
+    ],
+  },
   {
     version: 'v0.1.2',
     date: '29 Dec 2026',
