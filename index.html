@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101119" />
+    <title>Archaeology · IOM Tools</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23ffc567' d='M16 1 24 10 27 30H5L8 10Z'/%3E%3Cpath fill='%23a65619' d='M16 1v25l11 4-3-20Z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <div class="wrap header">
+        <a class="logo" href="#optimizer" aria-label="IOM Tools home"
+          ><svg width="33" height="38" viewBox="0 0 36 40">
+            <path d="M18 1 27 10 30 31 18 35 6 31 9 10Z" fill="#ffcc70" />
+            <path d="M18 1 27 10 30 31 18 35Z" fill="#c17b35" />
+            <path d="M9 10 18 1 27 10 18 14Z" fill="#ffe6a8" />
+            <path d="M4 33 18 37 32 33" stroke="#ffc566" stroke-width="3" fill="none" />
+            <path fill="#56391d" d="M12 15 14 16 13 25 11 24Z" /></svg
+          ><strong>IOM <span>Tools</span></strong></a
+        >
+        <nav>
+          <a href="#optimizer" id="navOpt"><i data-icon="pick"></i>Archaeology</a
+          ><a href="#game" id="navGame"><i data-icon="user"></i>My Game</a>
+        </nav>
+        <button class="outlined" id="import"><i data-icon="upload"></i>Import JSON</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="hero"></div>
+      <div id="optimizer">
+        <section class="panel" id="controls">
+          <h2>Optimize build</h2>
+          <div class="modes" id="modes"></div>
+          <div id="target"></div>
+          <fieldset class="depth">
+            <legend>Search depth</legend>
+            <div class="tabs" id="depth">
+              <button data-mode="quick">Quick</button
+              ><button data-mode="normal" aria-pressed="true">Balanced</button
+              ><button data-mode="deep">Deep</button>
+            </div>
+          </fieldset>
+          <button class="primary full" id="run"><i data-icon="play"></i>Find best build</button>
+        </section>
+        <section id="out" class="panel"></section>
+      </div>
+      <form id="game" hidden></form>
+      <footer><span>Archaeology · V1</span><button id="about">Model &amp; credits</button></footer>
+    </main>
+    <dialog id="dialog"><section id="sheet"></section></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
