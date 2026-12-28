@@ -74,7 +74,7 @@ export function measure(p, stats, goal, seed, n, retain = false) {
     const r = run((seed + i) >>> 0)
     const value =
       goal.kind === 'push'
-        ? Number(r.floor >= goal.floor)
+        ? r.floor
         : goal.kind === 'xp'
           ? r.xp
           : goal.kind === 'frag'
@@ -91,7 +91,7 @@ export function measure(p, stats, goal, seed, n, retain = false) {
     xp += r.xp
     peak = Math.max(peak, r.floor)
   }
-  const score = goal.kind === 'push' ? total / n : (60 * total) / seconds
+  const score = goal.kind === 'push' ? floors / n : (60 * total) / seconds
   return {
     stats,
     score,
@@ -105,7 +105,7 @@ export function measure(p, stats, goal, seed, n, retain = false) {
   }
 }
 
-// Paired differences for hit rates, or linearized ratios of totals for farming.
+// Paired differences in floor reached, or linearized ratios of totals for farming.
 // Only the winner and the current build see these fresh seeds.
 export function compare(current, pick, kind) {
   const n = pick.n,
@@ -116,15 +116,16 @@ export function compare(current, pick, kind) {
   let ss = 0
   for (let i = 0; i < n; i++) ss += (residual(pick, i) - residual(current, i)) ** 2
   const margin = 1.96 * Math.sqrt(ss / (n * (n - 1)))
-  const enough = kind === 'push' ? Math.round(delta * n) >= 5 : pick.units.filter(Boolean).length >= 5
+  const enough =
+    kind === 'push'
+      ? pick.units.filter((floor, i) => floor > current.units[i]).length >= 5
+      : pick.units.filter(Boolean).length >= 5
   return { delta, margin, better: delta > margin && enough }
 }
 export function optimize({ profile: p, goal, mode, seed }, notify = () => {}) {
   validate(p)
   if (!['push', 'xp', 'frag', 'block'].includes(goal.kind) || !Object.hasOwn(modes, mode))
     throw Error('Invalid search')
-  if (goal.kind === 'push' && (!Number.isInteger(goal.floor) || goal.floor < 1 || goal.floor > 999))
-    throw Error('Choose floor 1–999.')
   if (
     goal.kind === 'frag' &&
     (!Number.isInteger(goal.index) || goal.index < 1 || goal.index > (p.asc ? 6 : 5))

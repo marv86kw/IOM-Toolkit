@@ -293,8 +293,6 @@ fieldset {
   margin: 20px 0 24px;
 }
 .tabs,
-.step,
-.fixed,
 input,
 select,
 textarea {
@@ -303,17 +301,10 @@ textarea {
   border-radius: 9px;
   min-height: 46px;
 }
-.tabs,
-.step,
-.fixed {
+.tabs {
   display: flex;
   align-items: center;
-}
-.tabs,
-.step {
   justify-content: space-between;
-}
-.tabs {
   padding: 4px;
   gap: 3px;
 }
@@ -329,37 +320,10 @@ textarea {
   box-shadow: 0 1px 3px #03030355;
   color: white;
 }
-.step button {
-  font-size: 1.44rem;
-  font-weight: 450;
-  min-width: 48px;
-  color: var(--soft);
-}
-.step button:hover {
-  color: var(--gold);
-}
 #target label,
 legend {
   display: block;
   margin-bottom: 9px;
-}
-.step input {
-  border: 0;
-  min-height: 40px;
-  text-align: center;
-  font-size: 1.1rem;
-  font-weight: 640;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-.step input::-webkit-inner-spin-button,
-.step input::-webkit-outer-spin-button {
-  appearance: none;
-}
-.fixed {
-  gap: 10px;
-  padding: 0 13px;
-  color: var(--gray);
 }
 input,
 select,
@@ -1025,9 +989,6 @@ textarea {
   .bottom {
     display: grid;
     grid-template-columns: 1fr 1fr;
-  }
-  .step input {
-    font-size: 1rem;
   }
   .key {
     gap: 14px;

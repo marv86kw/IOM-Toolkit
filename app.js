@@ -26,13 +26,12 @@ let p = demo(),
   kind = 'push',
   draft,
   preview
-let goal = { floor: 83, frag: 5, block: 12 }
+const goal = { frag: 5, block: 12 }
 try {
   const local = localStorage.getItem(storage)
   if (local) {
     p = validate(JSON.parse(local))
     saved = true
-    goal.floor = Math.min(999, p.record + 1)
   }
 } catch {
   notify('Saved data unavailable. Using an example.')
@@ -52,7 +51,6 @@ function persist(next) {
     saved = false
     notify('Storage unavailable. Export JSON before closing.')
   }
-  goal.floor = Math.min(999, p.record + 1)
 }
 function go(section) {
   if (location.hash === '#' + section) route()
@@ -127,7 +125,7 @@ function modal(title, body) {
 $('about').onclick = () =>
   modal(
     'Model & credits',
-    '<p>Push measures the chance of entering a floor before stamina runs out. Farming divides total rewards by total Archaeology minutes, including failed runs.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
+    '<p>Floor push maximizes the average floor reached before stamina runs out. XP maximizes experience per Archaeology minute. Farming divides total rewards by total Archaeology minutes, including failed runs.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
   )
 $('import').onclick = () => {
   modal(
@@ -230,13 +228,6 @@ function controls() {
     )
     .join('')
   let html = ''
-  if (kind === 'push')
-    html =
-      '<label for="floor">Target floor</label><div class="step"><button id="down" aria-label="Lower floor">−</button><input id="floor" type="number" inputmode="numeric" min="1" max="999" value="' +
-      goal.floor +
-      '"><button id="up" aria-label="Raise floor">+</button></div>'
-  if (kind === 'xp')
-    html = '<label>Target</label><div class="fixed">' + icon('clock') + 'XP per Arch minute</div>'
   if (['frag', 'block'].includes(kind)) {
     const block = kind === 'block'
     const options = (block ? blockIDs : ores)
@@ -264,22 +255,8 @@ function controls() {
       '</select>'
   }
   if (kind === 'block') html += '<p class="sub">Target blocks mined per Arch minute</p>'
+  $('target').hidden = !html
   $('target').innerHTML = html
-  if ($('floor')) {
-    $('floor').oninput = () => {
-      goal.floor = Number($('floor').value)
-      idle()
-    }
-    for (const [id, d] of [
-      ['up', 1],
-      ['down', -1],
-    ])
-      $(id).onclick = () => {
-        goal.floor = Math.min(999, Math.max(1, Math.round(goal.floor || 0) + d))
-        $('floor').value = goal.floor
-        idle()
-      }
-  }
   if ($('choice'))
     $('choice').onchange = (e) => {
       goal[kind] = Number(e.target.value)
@@ -302,14 +279,14 @@ $('depth').onclick = (e) => {
 }
 const unit = () =>
   kind === 'push'
-    ? 'Reach F' + goal.floor
+    ? 'Avg. floor'
     : kind === 'xp'
       ? 'XP / min'
       : kind === 'frag'
         ? ores[goal.frag] + ' / min'
         : ores[goal.block % 7] + ' T' + tier(goal.block) + ' blocks/min'
 function value(v) {
-  return kind === 'push' ? number(v * 100, 1) + '%' : number(v, v < 0.01 ? 5 : v < 10 ? 3 : 1)
+  return kind === 'push' ? number(v, 2) : number(v, v < 0.01 ? 5 : v < 10 ? 3 : 1)
 }
 function bars(stats, compare = false) {
   const cap = caps(p)
@@ -434,26 +411,22 @@ function results(r) {
   const a = r.current,
     b = r.pick,
     changed = b.stats.some((v, i) => v !== p.stats[i])
-  const change = (v) => (kind === 'push' ? number(100 * v, 1) + ' pp' : value(v) + ' / min')
+  const change = (v) => (kind === 'push' ? number(v, 2) + ' floors' : value(v) + ' / min')
   const duration = ((performance.now() - started) / 1000).toFixed(1)
   const none = Math.max(a.score, b.score) === 0
   const title = none
-    ? kind === 'push'
-      ? 'Floor not reached'
-      : 'No yield observed'
+    ? 'No yield observed'
     : r.better
       ? 'Recommended build'
       : 'Keep current build'
   const delta =
     kind === 'push'
-      ? number(r.delta * 100, 1) + ' pp'
+      ? number(r.delta, 2)
       : a.score
         ? number((100 * r.delta) / a.score, 1) + '%'
         : ''
   const msg = none
-    ? kind === 'push'
-      ? 'Try a lower floor or a deeper search.'
-      : 'Try a different target or a deeper search.'
+    ? 'No matching rewards in the verification runs.'
     : !changed
       ? 'Current split ranked first.'
       : !r.better
@@ -539,10 +512,8 @@ function results(r) {
   }
   if ($('use'))
     $('use').onclick = () => {
-      const old = p,
-        target = goal.floor
+      const old = p
       persist({ ...p, source: p.source === 'Example' ? 'Manual' : p.source, stats: b.stats })
-      goal.floor = target
       header()
       controls()
       idle()
@@ -552,7 +523,6 @@ function results(r) {
       )
       $('undo').onclick = () => {
         persist(old)
-        goal.floor = target
         header()
         controls()
         idle()
@@ -562,10 +532,6 @@ function results(r) {
 $('run').onclick = () => {
   if (worker) {
     stop()
-    return
-  }
-  if (kind === 'push' && (!goal.floor || !$('floor').reportValidity())) {
-    notify('Choose floor 1–999.')
     return
   }
   try {
@@ -596,7 +562,7 @@ $('run').onclick = () => {
     if (window.innerWidth < 780) $('run').scrollIntoView({ block: 'start', behavior: 'smooth' })
     worker.postMessage({
       profile: p,
-      goal: { kind, floor: goal.floor, index: goal[kind] },
+      goal: Object.hasOwn(goal, kind) ? { kind, index: goal[kind] } : { kind },
       mode,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     })

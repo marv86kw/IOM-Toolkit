@@ -162,13 +162,13 @@ test('All generated splits respect caps, point budgets and unlocks', () => {
   }
 })
 
-test('Four objectives score actual rewards over total time, with failures included', () => {
+test('Push scores mean depth per run and farming scores rewards per minute', () => {
   const p = demo(),
     run = prepare(p),
     rows = Array.from({ length: 15 }, (_, i) => run(i))
   const minutes = sum(rows.map((r) => r.seconds)) / 60
   const targets = [
-    [{ kind: 'push', floor: 83 }, rows.filter((r) => r.floor >= 83).length / rows.length],
+    [{ kind: 'push' }, sum(rows.map((r) => r.floor)) / rows.length],
     [{ kind: 'xp' }, sum(rows.map((r) => r.xp)) / minutes],
     [{ kind: 'frag', index: 5 }, sum(rows.map((r) => r.frags[5])) / minutes],
     [{ kind: 'block', index: 12 }, sum(rows.map((r) => r.counts[12])) / minutes],
@@ -179,17 +179,34 @@ test('Four objectives score actual rewards over total time, with failures includ
   }
 })
 
-test('A paired tie or sparse outcome cannot recommend a change', () => {
-  const a = { n: 20, units: Array(20).fill(0), score: 0 }
+test('Floor push averages every run, including shallow runs, without a cutoff', () => {
+  const { profile, runs } = cases[2]
+  const floors = runs.map(([floor]) => floor)
+  const expected = sum(floors) / floors.length
+  assert.ok(expected < Math.max(...floors))
+  for (const goal of [{ kind: 'push' }, { kind: 'push', floor: 999 }]) {
+    const r = measure(profile, profile.stats, goal, 0, floors.length, true)
+    assert.deepEqual(r.units, floors)
+    assert.equal(r.score, expected)
+    assert.equal(r.score, r.avg)
+    assert.equal(r.peak, Math.max(...floors))
+  }
+})
+
+test('Push comparisons reward consistent extra depth and reject ties or isolated peaks', () => {
+  const result = (units) => ({ n: units.length, units, score: sum(units) / units.length })
+  const a = result(Array(20).fill(80))
+  const sparse = result(a.units.map((v, i) => v + (i < 4 ? 3 : 0)))
+  const steady = result(a.units.map((v) => v + 2))
   assert.equal(compare(a, a, 'push').better, false)
-  const b = { ...a, units: a.units.map((_, i) => Number(i < 4)), score: 0.2 }
-  assert.equal(compare(a, b, 'push').better, false)
+  assert.equal(compare(a, sparse, 'push').better, false)
+  assert.deepEqual(compare(a, steady, 'push'), { delta: 2, margin: 0, better: true })
 })
 
 test('Each goal searches in four stages, is repeatable and verifies fresh seeds', () => {
   const profile = cases[1].profile
   for (const goal of [
-    { kind: 'push', floor: 24 },
+    { kind: 'push' },
     { kind: 'xp' },
     { kind: 'frag', index: 1 },
     { kind: 'block', index: 1 },
@@ -201,6 +218,14 @@ test('Each goal searches in four stages, is repeatable and verifies fresh seeds'
     assert.deepEqual([...new Set(frames.map((x) => x.stage))], [0, 1, 2, 3])
     assert.equal(frames.at(-1).runs, r.runs)
     assert.equal(r.current.n, 120)
+    if (goal.kind === 'push' || goal.kind === 'xp') {
+      const metric = goal.kind === 'push' ? 'avg' : 'xp'
+      for (const row of [r.current, r.pick, ...r.shortlist]) assert.equal(row.score, row[metric])
+      for (const frame of frames) {
+        if (frame.leader) assert.equal(frame.leader.score, frame.leader[metric])
+      }
+      assert.equal(r.shortlist[0][metric], Math.max(...r.shortlist.map((row) => row[metric])))
+    }
     assert.equal(r.pick.score, measure(profile, r.pick.stats, goal, 300407, 120).score)
     validate({ ...profile, stats: r.pick.stats })
   }
