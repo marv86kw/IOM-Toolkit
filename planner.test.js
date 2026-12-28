@@ -193,3 +193,16 @@ test('The planner applies the Ascension minimum with and without Founder Lounge'
     }
   }
 })
+
+test('Diggy changes projected fragment income without affecting floors, XP or ticks', () => {
+  const p = { ...fresh(), asc: 2, level: 65, stats: [30, 20, 0, 0, 0, 0, 0] }
+  const goal = { kind: 'frag', index: 1 }
+  const before = income(p, 43, 40, goal)
+  Object.assign(p.ext, { diggyUnlocked: 1, diggyLevel: 10, diggyPotency: 5 })
+  const after = income(p, 43, 40, goal)
+  assert.ok(before.score > 0 && after.score > before.score)
+  assert.deepEqual(after.floors, before.floors)
+  assert.equal(after.xp, before.xp)
+  assert.equal(after.ticks, before.ticks)
+  assert.equal(after.score, measure(p, p.stats, goal, 43, 40).score)
+})

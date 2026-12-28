@@ -8,6 +8,9 @@ export const external = {
   ob38Claim: ['OB38 · +5% fragments', 2, 0],
   ob66Claim: ['OB66 · +2 pp loot mod chance', 2, 0],
   founder: ['Founder Lounge', 13, 0, 29],
+  diggyUnlocked: ['Diggy Diggy Hole unlocked', 1, 0],
+  diggyLevel: ['Spell level', 50, 0],
+  diggyPotency: ['Potency rank', 10, 0],
   axolotl: ['Axolotl quest rank', 11, -1, 5],
   dino: ['Dino quest rank', 11, -1, 6],
   geoduck: ['Geoduck tribute', 1, 0],
@@ -30,6 +33,9 @@ export const external = {
   dc17: ['Divine Challenge 17', 1, 0, 27],
 }
 export const components = ['hades', 'lynx', 'kromak', 'gilded', 'quest22', 'dc17']
+export const diggyKeys = ['diggyUnlocked', 'diggyLevel', 'diggyPotency']
+const legacyDefaults = { ob38Claim: 0, ob66Claim: 0, diggyUnlocked: 0, diggyLevel: 0, diggyPotency: 0 }
+
 export function blank() {
   return {
     level: 1,
@@ -148,9 +154,9 @@ export function validate(p) {
   )
     throw Error('Expected six fragment balances.')
   if (p.priorObelisk !== undefined) numeric(p.priorObelisk, 'Previous Obelisk', 0, 65)
-  // Profiles saved before v0.1.0 had no claim settings.
-  if (!Object.hasOwn(p.ext, 'ob38Claim') || !Object.hasOwn(p.ext, 'ob66Claim'))
-    p = { ...p, ext: { ob38Claim: 0, ob66Claim: 0, ...p.ext } }
+  // Preserve older builds without assuming an Arcanist unlock.
+  if (Object.keys(legacyDefaults).some((k) => !Object.hasOwn(p.ext, k)))
+    p = { ...p, ext: { ...legacyDefaults, ...p.ext } }
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
   numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
@@ -302,6 +308,7 @@ export function parseSave(text, prior) {
     geoduck: 'Geoduck Unlocked',
   }
   for (const [k, [name, , , row]] of Object.entries(external)) {
+    if (diggyKeys.includes(k)) continue
     const v = raw[row] ?? legacy[aliases[k] ?? name] ?? legacy[name.replace('idol', 'Idol')]
     if (v !== undefined) p.ext[k] = Number(v)
   }

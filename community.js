@@ -12,6 +12,13 @@ if (feedback) feedback.onclick = openFeedback
 // Newest first. This is the toolkit version, separate from a player's game export.
 const releases = [
   {
+    version: 'v0.1.2',
+    date: '29 Dec 2026',
+    changes: [
+      'Diggy Diggy Hole now boosts Fragment Gain. Set your spell level and potency rank in Fragment bonuses or My Game → Arcanist.',
+    ],
+  },
+  {
     version: 'v0.1.1',
     date: '29 Dec 2026',
     changes: [

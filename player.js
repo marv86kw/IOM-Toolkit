@@ -47,6 +47,13 @@ export function infernal(p) {
   return (1 + 0.04 * own + 0.002 * x.totalInf) * extra
 }
 
+// Diggy Diggy Hole is passive once unlocked. Keep full precision through
+// the other fragment multipliers and round only the final player stat.
+export function diggyPassive(x) {
+  if (!x.diggyUnlocked) return 0
+  return 0.15 * (1 + x.diggyLevel * 0.05) * (1 + x.diggyPotency * 0.05)
+}
+
 export const obeliskMinimum = (asc) => (asc > 0 ? 66 : 0)
 
 // A game export gives the level, but omits claim history. In Auto mode
@@ -106,6 +113,7 @@ export function player(p, stats = p.stats) {
   frag *=
     (p.up[42] ? 1.25 : 1) * (x.archBundle ? 1.25 : 1) * (x.dc14 ? 1.1 : 1) * (1 + B.dirt3) * (1 + B.leg1)
   frag *= (ob.fragment ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
+  frag *= 1 + diggyPassive(x)
   const cooldown = [1, 0.97, 0.94, 0.9, 1 - x.abilityPct / 100][x.ability]
   const adjust = (seconds) => Math.round((seconds - 10 * x.avada) * cooldown)
   return {

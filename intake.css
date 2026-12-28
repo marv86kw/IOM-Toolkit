@@ -428,3 +428,52 @@ dialog.shot-guide {
     min-height: 38px;
   }
 }
+
+.diggy .toggle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 0.94rem;
+  cursor: pointer;
+  color: var(--text);
+}
+.diggy .toggle input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.diggy-ranks {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px 12px;
+  max-width: 360px;
+  margin-top: 12px;
+}
+.diggy-ranks label {
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.diggy-ranks input {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.diggy-ranks output {
+  grid-column: 1/-1;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--mint);
+}
+#extra .diggy {
+  margin-top: 14px;
+}

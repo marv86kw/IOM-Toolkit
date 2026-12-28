@@ -1,7 +1,7 @@
 // The network payload is smaller than a local report. Keep raw screenshots,
 // file names, full saves, and unrelated game counters off the wire.
 import { number, labels, contextLabels, sample, imported, version } from './pilot-data.js'
-import { external } from './profile.js'
+import { external, diggyKeys } from './profile.js'
 import { blockIDs } from './tables.js'
 
 function check(flag) {
@@ -69,7 +69,9 @@ function setup(p) {
   } else if (b) {
     check(b.kind === 'game')
     const bonuses = fields(b.bonuses,Object.keys(external),(v,k) =>
-      Number.isFinite(v) && v >= external[k][2] && v <= external[k][1])
+      Number.isFinite(v) && (!diggyKeys.includes(k) || Number.isInteger(v)) &&
+      v >= external[k][2] && v <= external[k][1])
+    if (bonuses.diggyUnlocked) check(diggyKeys.every(k => Object.hasOwn(bonuses,k)))
     out.base = { kind:'game', bonuses }
   }
   return out

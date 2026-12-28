@@ -64,3 +64,16 @@ test('stats and cards keep corrected and scanned fields separate',()=>{
   assert.deepEqual(data.profile.screen,{crit:16})
   assert.deepEqual(data.profile.cards,cards)
 })
+test('Diggy levels survive reviewed game and backup submissions as numbers only',()=>{
+  const spell={diggyUnlocked:1,diggyLevel:10,diggyPotency:5}
+  const partial = {kind:'game',bonuses:{diggyUnlocked:1}}
+  assert.throws(()=>contribution({...profile,base:partial},[window1()]))
+  for(const source of [backup,{kind:'game',bonuses:{}}]){
+    const base=structuredClone(source)
+    Object.assign(base.bonuses,spell)
+    const data=contribution({...profile,base},[window1()])
+    for(const [key,value] of Object.entries(spell)) assert.equal(data.profile.base.bonuses[key],value)
+    base.bonuses.diggyLevel=1.1
+    assert.throws(()=>contribution({...profile,base},[window1()]))
+  }
+})

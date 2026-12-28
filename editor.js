@@ -1,4 +1,4 @@
-import { inputTiles, cardReview } from './intake.js'
+import { inputTiles, cardReview, diggyFields, bindDiggy } from './intake.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades } from './tables.js'
@@ -275,6 +275,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           extFields(['axolotl', 'dino', 'bonker', 'avada', 'geoduck', 'chests']),
         !!p.from.length || !!p.asc,
       ) +
+      group('Arcanist', diggyFields(p.ext, 'ext.'), !!p.ext.diggyUnlocked) +
       group('Bundles & challenges', extFields(['archBundle', 'ascBundle', 'dc14', 'dc17'])) +
       group(
         'Idols, cards & world bonuses',
@@ -295,6 +296,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '</div><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
       (p.source === 'Example' && !manual ? 'hidden' : '') +
       '>Save game</button></div></section>'
+    bindDiggy(form, (values) => Object.assign(p.ext, values))
     const backup = p.source === 'Backup' || p.source === 'Archaeology'
     form.querySelector('#readStats').hidden = !manual && !stats
     form.querySelector('.bottom').hidden = !manual && !backup
@@ -456,7 +458,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     const [part, k] = el.name.split('.')
     const value = el.value === '' ? NaN : Number(el.value)
     if (mainKeys.includes(part)) p[part] = value
-    else if (['ext', 'stats', 'cards', 'up'].includes(part)) p[part][k] = value
+    else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy')) p[part][k] = value
     if (part === 'up' && el.validity.valid && p.pending?.includes(Number(k))) {
       p.pending = p.pending.filter((id) => id !== Number(k))
       el.closest('label').classList.remove('pending')

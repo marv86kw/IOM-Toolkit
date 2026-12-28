@@ -83,7 +83,9 @@ The first stats import starts with blank Archaeology fields if the example is st
 
 ### Obelisk rewards in v0.1.0
 
-Ascension I and II require at least OB66. Higher levels stay unchanged. If the tool raised your level, switching back to no Ascension restores the earlier level unless you edited it. In **My Game → Account bonuses → Obelisk, pets & skills**, Auto counts eligible rewards once. OB38 multiplies Fragment Gain by 1.05 and OB66 adds two percentage points to Loot Mod Chance. The game export omits reward claims. Choose **Unclaimed** to exclude a reward, or **Claimed** to confirm it. A choice cannot unlock a reward below its threshold. Founder Lounge is separate. The temporary OB47 boost and Diggy passive are excluded pending measurement.
+Ascension I and II require at least OB66. Higher levels stay unchanged. If the tool raised your level, switching back to no Ascension restores the earlier level unless you edited it. In **My Game → Account bonuses → Obelisk, pets & skills**, Auto counts eligible rewards once. OB38 multiplies Fragment Gain by 1.05 and OB66 adds two percentage points to Loot Mod Chance. The game export omits reward claims. Choose **Unclaimed** to exclude a reward, or **Claimed** to confirm it. A choice cannot unlock a reward below its threshold. Founder Lounge is separate. The temporary OB47 boost is excluded pending measurement.
+
+**Diggy Diggy Hole** is off for new and older builds until checked in **My Game → Account bonuses → Arcanist** or **Review stats → Fragment bonuses**. The game export does not provide verified spell fields. A refresh keeps your manual entries. Backups and test data carry the unlock, spell level and potency rank. The passive multiplies total Fragment Gain once by `1 + 0.15 × (1 + 0.05 × level) × (1 + 0.05 × rank)` before final stat rounding. Level 10 and rank 5 give +28.125%. The [community Arcanist planner](https://github.com/OrionAF/iom-arcanist-optimizer/blob/main/src/calc/constants.ts) supplies the base and provisional input limits (50 and 10). The active pickaxe effect, casting and spell progression are outside the Archaeology model.
 
 ## Ticks and efficiency
 
@@ -123,7 +125,7 @@ The local reader matches numeric glyphs and separators on the miner stats and Di
 
 The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. A single candidate depends on correct readings and bonuses. The solver does not prove that all upgrades are jointly feasible.
 
-**Calculate upgrades** opens the review. An unmatched reading stays visible. For Fragment Gain, check Founder Lounge, Mythic chests, the Archaeology bundle, Divine Challenge 14 and Geoduck. You can explicitly exclude a reading for this calculation. Back on the stats step it is included again. The review shows inferred, confirmed and outstanding levels separately. **Review build** recalculates with the confirmed levels. Pending upgrades retain their previous values or zero. **Edit in My Game** returns to the draft. The final save writes the build to local storage.
+**Calculate upgrades** opens the review. An unmatched reading stays visible. For Fragment Gain, check Founder Lounge, Mythic chests, the Archaeology bundle, Divine Challenge 14, Geoduck and Diggy Diggy Hole. You can explicitly exclude a reading for this calculation. Back on the stats step it is included again. The review shows inferred, confirmed and outstanding levels separately. **Review build** recalculates with the confirmed levels. Pending upgrades retain their previous values or zero. **Edit in My Game** returns to the draft. The final save writes the build to local storage.
 
 An `iom-tools/progress-1` update carries a profile with level, ascension, record, stat points, upgrades and selected account fields. Review it before saving. It preserves your existing card table, speed pool and omitted account fields. Full backups still replace the profile.
 
@@ -163,7 +165,7 @@ The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed
 
 Resource labels use system-font initials and color, with no game sprites.
 
-The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.
+The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. The Diggy stacking rule is community confirmed. Its exact in-game rounding still needs a paired measurement. Use the tool as an estimate.
 
 ## Owner workspace
 

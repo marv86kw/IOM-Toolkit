@@ -1,7 +1,8 @@
 import { readPanel } from './scan.js'
 import { available, infer, readings } from './infer.js'
 import { names, upgrades } from './tables.js'
-import { blank, validate } from './profile.js'
+import { blank, validate, diggyKeys } from './profile.js'
+import { diggyFields, bindDiggy } from './intake.js'
 import { upCap } from './player.js'
 
 const field = (name, label, v, max = 1e9, step = 1, min = 0) =>
@@ -30,7 +31,7 @@ const check = (name, title, value) =>
   title +
   '</label>'
 
-const accountKeys = ['founder', 'chests', 'geoduck', 'archBundle', 'dc14']
+const accountKeys = ['founder', 'chests', 'geoduck', 'archBundle', 'dc14', ...diggyKeys]
 function fragmentFields(x) {
   return `<details id="bonusFields"><summary>Fragment bonuses</summary>
     <div class="inputs">
@@ -40,6 +41,7 @@ function fragmentFields(x) {
     ${check('archBundle', 'Archaeology bundle', x.archBundle)}
     ${check('dc14', 'Divine Challenge 14', x.dc14)}
     ${check('geoduck', 'Geoduck tribute', x.geoduck)}
+    ${diggyFields(x)}
   </details>`
 }
 
@@ -143,6 +145,7 @@ export function setup(initial, modal, apply, scan = null, save = null) {
   </form>`,
   )
   const form = document.getElementById('setup')
+  bindDiggy(form)
   const dialog = form.closest('dialog')
   const $ = (id) => form.querySelector('#' + id)
   const el = (name) => form.elements.namedItem(name)

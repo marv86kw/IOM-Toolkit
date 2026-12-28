@@ -165,3 +165,14 @@ test('Inferred, confirmed and pending levels count each active upgrade once', ()
   assert.deepEqual(p, original)
   assert.equal(reviewLevels(p, { damage: 14 }, { answers: { 9: 3 } }).draft, undefined)
 })
+
+test('Entering the Diggy level and potency resolves a fragment mismatch without discarding the reading', () => {
+  const p = { ...blank(), asc: 2, level: 80, stats: [0, 0, 20, 0, 0, 0, 0] }
+  const answers = Object.fromEntries(available(p).map((id) => [id, 0]))
+  const observed = { frag: 2.42 }
+  assert.deepEqual(reviewLevels(p, observed, { answers }).conflicts, ['frag'])
+  Object.assign(p.ext, { diggyUnlocked: 1, diggyLevel: 10, diggyPotency: 5 })
+  const after = reviewLevels(p, observed, { answers })
+  assert.deepEqual(after.conflicts, [])
+  assert.equal(player(after.draft).frag, 2.42)
+})

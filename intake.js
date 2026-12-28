@@ -1,6 +1,49 @@
 // Shared input controls. Files stay in the tab and examples load only on request.
 import { slots, grades, pixels, statsFrom, cardsFrom } from './pilot-read.js'
 import { ores } from './tables.js'
+import { external } from './profile.js'
+import { diggyPassive } from './player.js'
+
+// Shared by the import wizard, manual editor and test data review.
+export function diggyFields(x, prefix = '') {
+  const rank = (key) => {
+    const [title, limit] = external[key]
+    return `<label><span>${title}</span>
+      <input type="number" name="${prefix + key}" inputmode="numeric" required min="0" max="${limit}"
+        step="1" value="${Number(x[key] ?? 0)}"></label>`
+  }
+  return `<div class="diggy wide">
+    <label class="toggle"><input type="checkbox" name="${prefix}diggyUnlocked" ${x.diggyUnlocked ? 'checked' : ''}>Diggy Diggy Hole unlocked</label>
+    <div class="diggy-ranks" hidden>
+      ${rank('diggyLevel')}${rank('diggyPotency')}
+      <output class="wide" aria-live="polite"></output>
+    </div>
+  </div>`
+}
+
+export function bindDiggy(root, onChange) {
+  const box = root.querySelector('.diggy')
+  const ranks = box.querySelector('.diggy-ranks')
+  const [unlocked, level, potency] = box.querySelectorAll('input')
+  function refresh(event) {
+    ranks.hidden = !unlocked.checked
+    for (const input of [level, potency]) {
+      if (ranks.hidden && !input.validity.valid) input.value = 0
+      input.disabled = ranks.hidden
+    }
+    const x = {
+      diggyUnlocked: Number(unlocked.checked),
+      diggyLevel: level.valueAsNumber,
+      diggyPotency: potency.valueAsNumber,
+    }
+    const valid = level.validity.valid && potency.validity.valid
+    const percent = +(100 * diggyPassive(x)).toFixed(4)
+    ranks.querySelector('output').textContent = valid ? 'Fragment gain +' + percent + '%' : '—'
+    if (event && onChange) onChange(x)
+  }
+  box.oninput = refresh
+  refresh()
+}
 
 const tips = {
   json: [

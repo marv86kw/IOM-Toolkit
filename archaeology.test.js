@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { blank, demo, validate, parseSave } from './profile.js'
-import { budget, caps, infernal, player } from './player.js'
+import { budget, caps, infernal, player, diggyPassive } from './player.js'
 import { blockIDs } from './tables.js'
 import { blockRange, prepare } from './engine.js'
 import { compare, generate, measure, optimize } from './search.js'
@@ -303,4 +303,53 @@ test('Claim settings require eligibility, survive backups and never grant Founde
   ])
     assert.throws(() => validate({ ...updated, ext: { ...updated.ext, [key]: value } }))
   assert.equal(demo().ext.obelisk, 66)
+})
+
+test('Diggy unlock, spell level and potency multiply once, before rounding', () => {
+  for (const perception of [0, 10, 20]) {
+    const p = { ...blank(), asc: 2, level: 90, stats: [0, 0, perception, 0, 0, 0, 0] }
+    Object.assign(p.ext, { founder: 9, archBundle: 1, dc14: 1, chests: 120, geoduck: 1 })
+    const baseline = player(p)
+    for (const [level, potency, bonus] of [
+      [0, 0, 0.15],
+      [10, 0, 0.225],
+      [0, 5, 0.1875],
+      [10, 5, 0.28125],
+      [50, 10, 0.7875],
+    ]) {
+      Object.assign(p.ext, { diggyUnlocked: 1, diggyLevel: level, diggyPotency: potency })
+      close(diggyPassive(p.ext), bonus)
+      const base = (1 + 0.04 * perception) * 1.3 * 1.25 * 1.1 * 1.05 * 1.0675
+      assert.deepEqual(player(p), { ...baseline, frag: +(base * (1 + bonus)).toFixed(2) })
+      p.ext.diggyUnlocked = 0
+      assert.deepEqual(player(p), baseline)
+    }
+  }
+})
+
+test('Old saves stay locked. Current saves retain Diggy through game refreshes and backups', () => {
+  const p = blank()
+  const initial = player(p)
+  for (const k of ['diggyUnlocked', 'diggyLevel', 'diggyPotency']) delete p.ext[k]
+  assert.deepEqual(player(p), initial)
+  assert.deepEqual(validate(p).ext, blank().ext)
+  const spell = { diggyUnlocked: 1, diggyLevel: 10, diggyPotency: 5 }
+  Object.assign(p.ext, spell)
+  const restored = parseSave(JSON.stringify({ format: 'iom-tools/1', profile: p }))
+  const refreshed = parseSave(JSON.stringify({ stats: { obelisk_level: 72 } }), restored)
+  for (const [key, value] of Object.entries(spell)) {
+    assert.equal(refreshed.ext[key], value)
+    assert.ok(!refreshed.from.includes(key))
+  }
+  for (const [key, bad] of [
+    ['diggyUnlocked', 2],
+    ['diggyLevel', -1],
+    ['diggyLevel', 51],
+    ['diggyLevel', 0.25],
+    ['diggyPotency', 11],
+    ['diggyPotency', '4'],
+    ['diggyPotency', Infinity],
+  ]) {
+    assert.throws(() => validate({ ...p, ext: { ...p.ext, [key]: bad } }))
+  }
 })

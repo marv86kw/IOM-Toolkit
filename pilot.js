@@ -12,9 +12,10 @@ import {
   stages,
   version,
 } from './pilot-data.js'
-import { inputTiles, helpButton, cardReview, setupPrompt } from './intake.js'
+import { inputTiles, helpButton, cardReview, setupPrompt, diggyFields, bindDiggy } from './intake.js'
 import { readings as statLabels } from './infer.js'
 import { names } from './tables.js'
+import { diggyKeys } from './profile.js'
 import { contribution } from './submission.js'
 import { publicCredit } from './community-rules.js'
 import { key as saveKey } from './saved.js'
@@ -136,7 +137,9 @@ function updateSetup() {
       {
         json: full
           ? 'Backup included'
-          : profile.base && Object.keys(profile.base.bonuses).length + ' bonuses read',
+          : profile.base &&
+            Object.keys(profile.base.bonuses).filter((k) => !diggyKeys.includes(k)).length +
+              ' bonuses read',
         stats: profile.screen
           ? Object.keys(profile.screen).length + ' values read'
           : full && 'In backup',
@@ -162,6 +165,11 @@ function receiveFile(kind, value) {
       return confirmBuild(base)
     }
     if (profile.base?.kind === 'backup') profile = {}
+    // A fresh game export does not contain these manually reviewed spell values.
+    for (const k of diggyKeys) {
+      const value = profile.base?.bonuses[k]
+      if (value !== undefined) base.bonuses[k] = value
+    }
     profile.base = base
     profile.version = base.version ?? profile.version
   } else if (kind === 'stats') {
@@ -618,6 +626,7 @@ function showSetup() {
     <details id="extra"><summary>Build details &amp; stat points</summary>
     <div class="fields"><label>Version<input id="version" placeholder="v2.2.66"></label><label>Arch level<input inputmode="numeric" id="level" placeholder="Optional"></label>
     <label>Ascension<select id="asc"><option value="">Unknown</option><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label></div>
+    ${draft.base ? diggyFields(draft.base.bonuses) : ''}
     <details id="split"><summary>Allocated points <small id="splitNote">Optional</small></summary><div id="points" class="fields"></div></details></details>
     <details><summary>Preview setup data</summary><pre id="included"></pre></details>
     <div class="actions"><button class="outline" id="wipe">Remove setup</button><button class="primary" id="saveSetup">Apply setup</button></div>`,
@@ -627,6 +636,11 @@ function showSetup() {
     $('included').textContent = JSON.stringify(draft, null, 2)
   }
   function render() {
+    if (draft.base)
+      bindDiggy(content, (values) => {
+        Object.assign(draft.base.bonuses, values)
+        preview()
+      })
     $('version').value = draft.version ?? ''
     const locked = draft.base?.kind === 'backup'
     const points = locked ? draft.base.stats : draft.allocation || []
@@ -702,6 +716,12 @@ function showSetup() {
     } else delete draft.allocation
     if (v && !version.test(v)) throw Error('Check the version, for example v2.2.66.')
     if (level && !/^[1-9]\d{0,2}$/.test(level)) throw Error('Enter an Archaeology level from 1 to 999.')
+    const invalidRank = content.querySelector('.diggy input:invalid')
+    if (invalidRank) {
+      $('extra').open = true
+      invalidRank.reportValidity()
+      throw Error('Check the Diggy spell level and potency rank.')
+    }
     for (const e of content.querySelectorAll('[data-stat]'))
       if (!e.checkValidity()) throw Error('Check the stat readings.')
     if (
