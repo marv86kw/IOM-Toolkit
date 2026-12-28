@@ -218,7 +218,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.innerHTML =
       '<section class="panel edit">' +
       '<div class="head"><h2>My Game</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
-      '<p class="intake-lead">Add game JSON and two screenshots, or restore an IOM Tools backup.</p>' +
+      '<p class="intake-lead">Paste your game JSON, then add screenshots of your miner stats and cards. A saved IOM Tools backup covers all three.</p>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
       '<div class="draft-actions"><button type="button" id="openFields" class="outlined" ' +
       (manual ? 'hidden' : '') +

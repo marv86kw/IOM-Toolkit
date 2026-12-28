@@ -7,6 +7,7 @@ import { external, parseSave } from './profile.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
 import { editor } from './editor.js'
+import { jsonBox } from './intake.js'
 import { icon, symbol } from './icons.js'
 import { keys, names, ores, blockIDs } from './tables.js'
 
@@ -167,31 +168,39 @@ $('about').onclick = () =>
 $('import').onclick = () => {
   modal(
     'Import JSON',
-    (seed
-      ? '<button class="outlined restore" id="restoreSeed">Starting build · Lv ' +
-        seed.level +
-        ' · F' +
-        seed.record +
-        '</button>'
-      : '') +
+    '<p class="sub">Export stats in the game, then paste from your clipboard.</p>' +
+      jsonBox('paste') +
+      '<p class="bad" role="alert" id="fail"></p>' +
+      '<button class="primary full" id="review" disabled>Review import</button>' +
+      '<label class="drop" id="drop">' +
+      icon('upload') +
+      'Open a backup or JSON file<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label>' +
+      '<p class="sub">Game JSON adds bonuses. Add stats and cards in My Game, or restore a full IOM Tools backup.</p>' +
+      (seed
+        ? '<button class="outlined restore" id="restoreSeed">Starting build · Lv ' +
+          seed.level +
+          ' · F' +
+          seed.record +
+          '</button>'
+        : '') +
       (previous
         ? '<button class="outlined restore" id="restorePrevious">Previous device build · Lv ' +
           previous.level +
           ' · F' +
           previous.record +
           '</button>'
-        : '') +
-      '<label class="drop" id="drop">' +
-      icon('upload') +
-      'Choose a file<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label>' +
-      '<details><summary>Paste JSON instead</summary><textarea id="paste" aria-label="Paste game JSON" placeholder="Or paste your export here" spellcheck="false"></textarea><button class="primary full" id="review">Review import</button></details>' +
-      '<p class="sub">Game JSON adds bonuses. Add stats and cards in My Game, or restore a full IOM Tools backup.</p><p class="bad" role="alert" id="fail"></p>',
+        : ''),
   )
+  $('paste').oninput = () => {
+    $('fail').textContent = ''
+    $('review').disabled = !$('paste').value.trim()
+  }
   async function load(file) {
     if (!file) return
     try {
       if (file.size > 5e6) throw Error('Choose a file under 5 MB.')
       $('paste').value = await file.text()
+      $('paste').oninput()
       review()
     } catch (e) {
       $('fail').textContent = e.message
@@ -199,6 +208,7 @@ $('import').onclick = () => {
   }
   function review() {
     try {
+      if ($('paste').value.length > 5e6) throw Error('Use a stats export under 5 MB.')
       const next = parseSave($('paste').value, draft ? draft.current() : p)
       const progress = next.source === 'Progress'
       const partial = progress || next.from.length > 0

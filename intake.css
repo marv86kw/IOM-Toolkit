@@ -312,3 +312,119 @@ dialog.shot-guide {
     font-size: 12px;
   }
 }
+.intake-card.json-card {
+  padding: 11px 13px 10px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  border-style: solid;
+  border-color: #43465b;
+}
+.intake-card.json-card.done {
+  border-color: #387463;
+}
+.json-title,
+.json-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.json-title label {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 630;
+  line-height: 1.3;
+  cursor: text;
+}
+.json-title button.shot-help {
+  position: relative;
+  top: 0;
+  right: 0;
+  transform: none;
+}
+.json-card textarea,
+#paste {
+  font:
+    400 16px/1.25 system-ui,
+    sans-serif;
+  background: #0c0e17;
+  border: 1px solid #464960;
+  color: var(--text);
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.json-card textarea {
+  min-height: 56px;
+  height: 58px;
+  display: block;
+}
+.json-card textarea::placeholder,
+#paste::placeholder {
+  color: #aeb2c9;
+  font-size: 14px;
+}
+.json-card textarea:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.json-card textarea[aria-invalid='true'] {
+  border-color: #ffa29c;
+}
+.json-status {
+  color: var(--mint);
+  font-size: 13px;
+}
+.json-status:empty {
+  display: none;
+}
+.json-actions button {
+  min-height: 36px;
+  border: none;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+.json-actions [data-use-json] {
+  background: var(--gold);
+  color: #281806;
+}
+.json-actions [data-use-json]:disabled {
+  background: #303345;
+  color: #bcc0d3;
+  opacity: 1;
+  cursor: default;
+}
+.json-actions [data-pick] {
+  background: transparent;
+  color: var(--gold);
+  padding-inline: 4px;
+}
+.json-actions [data-pick]:hover {
+  text-decoration: underline;
+}
+#dialog #drop {
+  margin: 14px 0 4px;
+  min-height: 46px;
+  font-size: 14px;
+}
+#dialog #fail:empty {
+  display: none;
+}
+@media (max-width: 710px) {
+  .json-title label {
+    font-size: 14px;
+  }
+  .intake-card.json-card {
+    gap: 7px;
+    padding: 9px 11px;
+  }
+  .json-actions button {
+    min-height: 38px;
+  }
+}

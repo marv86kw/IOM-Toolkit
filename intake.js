@@ -5,7 +5,7 @@ import { ores } from './tables.js'
 const tips = {
   json: [
     'Game JSON',
-    'Choose your game stats export for account bonuses. It leaves out your Archaeology build. An IOM Tools backup includes your saved build instead.',
+    'Export your stats in the game. The game copies them to your clipboard. Tap and hold in the text box, choose Paste, then tap Use JSON. On a computer, use Ctrl+V or ⌘V.',
   ],
   stats: [
     'Miner stats',
@@ -25,11 +25,6 @@ const tips = {
   ],
 }
 const sources = {
-  json: [
-    'Game JSON',
-    'Bonuses or full backup',
-    'M14 2H5v20h14V7l-5-5ZM14 2v5h5M10 11l-3 3 3 3m4-6 3 3-3 3',
-  ],
   stats: ['Miner stats', 'Stats screenshot', 'M4 4v16h16M8 16v-5m5 5V5m5 11V8'],
   cards: ['Block cards', 'Cards screenshot', 'M3 3h7v8H3zM14 3h7v8h-7zM3 15h7v6H3zM14 15h7v6h-7z'],
 }
@@ -45,7 +40,7 @@ export function example(key) {
     hint +
     '</p>' +
     (key === 'json'
-      ? '<small>Use the original .json file. You can also enter your build in My Game.</small>'
+      ? '<small>The game export supplies account bonuses. To restore a full IOM Tools backup, choose Open file.</small>'
       : '<img alt="' +
         title +
         ' example from the game" src="./guide-' +
@@ -69,7 +64,7 @@ export function helpButton(key) {
 export function setupPrompt(profile, readerOnly = false) {
   if (readerOnly) return ''
   const full = profile.base?.kind === 'backup'
-  if (!profile.base) return 'Add your game JSON'
+  if (!profile.base) return 'Paste your game JSON'
   if (!full && !profile.screen) return 'Add miner stats'
   if (!full && !profile.cards) return 'Add block cards'
   if ((profile.screen && !profile.checkedStats) || (profile.cards && !profile.verifiedCards))
@@ -82,11 +77,35 @@ if (typeof document !== 'undefined')
     const button = event.target.closest('[data-guide]')
     if (button) example(button.dataset.guide)
   })
+// Only a user paste or an explicitly chosen file supplies JSON. No clipboard permissions.
+export function jsonBox(id) {
+  return (
+    '<textarea id="' +
+    id +
+    '" aria-label="Paste game JSON" placeholder="Paste game JSON here" rows="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>'
+  )
+}
+function jsonCard(ready) {
+  return (
+    '<div class="intake-card json-card' +
+    (ready ? ' done' : '') +
+    '">' +
+    '<div class="json-title"><label for="gamePaste">Game JSON</label>' +
+    helpButton('json') +
+    '</div>' +
+    '<small class="json-status" role="status"></small>' +
+    jsonBox('gamePaste') +
+    '<div class="json-actions"><button type="button" data-use-json disabled>Use JSON</button>' +
+    '<button type="button" data-pick="json">Open file</button></div></div>'
+  )
+}
+
 export function inputTiles(container, status, onFile, busy = () => {}) {
   container.innerHTML =
+    jsonCard(status.json) +
     Object.entries(sources)
       .map(
-        ([key, [title, note, svg]]) =>
+        ([key, [title, , svg]]) =>
           '<div class="intake-card' +
           (status[key] ? ' done' : '') +
           '">' +
@@ -103,21 +122,44 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
           helpButton(key) +
           '</div>',
       )
-      .join('') + '<div role="status" class="intake-msg"></div>'
+      .join('') +
+    '<div role="status" class="intake-msg"></div>'
   const feedback = container.querySelector('.intake-msg')
   const picks = container.querySelectorAll('[data-pick]')
+  const paste = container.querySelector('#gamePaste')
+  const use = container.querySelector('[data-use-json]')
+  const controls = [paste, ...picks]
+  container.querySelector('.json-status').textContent = status.json || ''
+  if (status.json) paste.placeholder = 'Paste new JSON to replace'
   let reading = false
+  function needsConfirmation() {
+    if (!paste.value.trim()) return false
+    feedback.classList.add('problem')
+    feedback.textContent = 'Select Use JSON or clear the text box first.'
+    paste.focus()
+    return true
+  }
+  const sync = () => {
+    use.disabled = reading || !paste.value.trim()
+  }
+  paste.oninput = () => {
+    sync()
+    paste.removeAttribute('aria-invalid')
+    if (!reading) feedback.textContent = ''
+  }
   for (const el of picks) {
     const key = el.dataset.pick
-    const card = el.parentElement
-    el.querySelector('small').textContent = status[key] || sources[key][1]
+    const card = el.closest('.intake-card')
+    if (key !== 'json') el.querySelector('small').textContent = status[key] || sources[key][1]
     const accept =
       key === 'json' ? '.json,.txt,application/json,text/plain' : 'image/jpeg,image/png,image/webp'
     const read = async (file) => {
       if (!file || reading) return
+      if (key !== 'json' && needsConfirmation()) return
       reading = true
       busy(true)
-      for (const item of picks) item.disabled = true
+      sync()
+      for (const item of controls) item.disabled = true
       feedback.textContent = 'Reading on this device…'
       feedback.classList.remove('problem')
       try {
@@ -128,21 +170,26 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
         if (!el.isConnected) return
         feedback.textContent = ''
         await onFile(key, result)
+        if (key === 'json') paste.value = ''
       } catch (err) {
+        if (typeof file === 'string') paste.setAttribute('aria-invalid', 'true')
         feedback.classList.add('problem')
         feedback.textContent =
           err instanceof SyntaxError
-            ? 'Choose the original game JSON or an IOM Tools backup.'
+            ? 'Invalid JSON. Paste the complete stats export from the game.'
             : err.name === 'InvalidStateError'
               ? 'Choose a PNG, JPEG or WebP screenshot.'
               : err.message
       } finally {
         reading = false
-        for (const item of picks) item.disabled = false
+        for (const item of controls) item.disabled = false
+        sync()
         busy(false)
       }
     }
+    if (key === 'json') use.onclick = () => read(paste.value.trim())
     el.onclick = () => {
+      if (key !== 'json' && needsConfirmation()) return
       const file = document.createElement('input')
       file.type = 'file'
       file.accept = accept
@@ -155,6 +202,10 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
     }
     card.ondragleave = () => card.classList.remove('drag')
     card.ondrop = (e) => {
+      if (!e.dataTransfer.files.length) {
+        card.classList.remove('drag')
+        return
+      }
       e.preventDefault()
       card.classList.remove('drag')
       read(e.dataTransfer.files[0])
@@ -162,8 +213,9 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
   }
 }
 async function readJSON(file) {
-  if (file.size > 5e6) throw Error('Choose a JSON file under 5 MB.')
-  return file.text()
+  if ((typeof file === 'string' ? file.length : file.size) > 5e6)
+    throw Error('Use a stats export under 5 MB.')
+  return typeof file === 'string' ? file : file.text()
 }
 
 // Null means the reader was unsure. A confirmed empty slot is zero.

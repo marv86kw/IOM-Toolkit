@@ -8,8 +8,8 @@ const game = JSON.stringify({ version: 'v2.2.66', stats: { obelisk_level: 10 } }
 test('game exports need both screenshots and a review regardless of upload order', () => {
   const base = imported(game)
   const shots = { screen: { level: 10 }, cards: { dirt1: 1 } }
-  assert.equal(setupPrompt({}), 'Add your game JSON')
-  assert.equal(setupPrompt(shots), 'Add your game JSON')
+  assert.equal(setupPrompt({}), 'Paste your game JSON')
+  assert.equal(setupPrompt(shots), 'Paste your game JSON')
   assert.equal(setupPrompt({ base }), 'Add miner stats')
   assert.equal(setupPrompt({ base, screen: shots.screen }), 'Add block cards')
   assert.equal(setupPrompt({ base, ...shots }), 'Review your setup')

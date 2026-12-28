@@ -104,7 +104,7 @@ function updateSetup() {
       ? 'Reader test only. These samples can check readings but cannot validate a build.'
       : full
         ? 'Your saved build includes stats, upgrades and cards. Check it matches your current dig.'
-        : 'Upload your game JSON, miner stats and cards. An IOM Tools backup covers all three.'
+        : 'Paste your game JSON, then add screenshots of your miner stats and cards. A saved IOM Tools backup covers all three.'
   $('useGame').hidden = !saved || locked || full || readerOnly
   $('useGame').textContent = saved ? 'Use My Game · Lv ' + saved.level : 'Use My Game'
   $('skipProfile').hidden = locked || (started && !readerOnly)
@@ -119,7 +119,7 @@ function updateSetup() {
   $('profileLabel').className = need || readerOnly ? 'tag' : 'tag ok'
   $('profileText').textContent = readerOnly
     ? 'No build attached'
-    : (need === 'Review your setup' ? 'Files added' : need) ||
+    : (need === 'Review your setup' ? 'Ready to check' : need) ||
       (profile.level ? 'Arch level ' + profile.level : 'Setup attached')
   $('setup').hidden = readerOnly || !started
   $('setup').className = need === 'Review your setup' ? 'primary' : 'outline'
@@ -757,7 +757,7 @@ $('help').onclick = () =>
   show(
     'How to test',
     `<ol>
-<li>Use My Game or an IOM Tools backup. Otherwise add a game JSON, miner stats and the fixed-order Archaeology card grid. Review the results.</li>
+<li>Use My Game or an IOM Tools backup. Otherwise paste the stats export from your clipboard, then add screenshots of miner stats and the fixed-order Archaeology card grid. Review the results.</li>
 <li>Take a full-width screenshot with Banked Seconds and balances visible. You can start mid-dig.</li>
 <li>Use rabbit mode for about 20,000 banked seconds if available. Avoid upgrades, purchases, build changes and manual taps.</li>
 <li>Stop fast-forward and capture the same screen straight away. Add both images here.</li>
