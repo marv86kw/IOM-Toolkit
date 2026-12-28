@@ -1,5 +1,9 @@
+import { loadProfile } from './saved.js'
+import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
+import { getPreferences, advanced } from './settings.js'
+import { projections } from './projections.js'
 import { planner } from './plan-view.js'
-import { demo, external, parseSave, validate } from './profile.js'
+import { external, parseSave } from './profile.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
 import { editor } from './editor.js'
@@ -8,7 +12,6 @@ import { keys, names, ores, blockIDs } from './tables.js'
 
 const $ = (id) => document.getElementById(id)
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
-const byTime = (n) => number(n, 2) + ' min'
 const label = { push: 'Floor push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards' }
 const colors = ['#ff8a72', '#54d6ac', '#65baff', '#ba97ff', '#f6cd65', '#f598e6', '#a084d6']
 const tier = (i) => 1 + Math.floor(i / 7)
@@ -16,26 +19,25 @@ function blockLabel(i) {
   const [first, last] = blockRange(i, p.asc)
   return ores[i % 7] + ' T' + tier(i) + ' · F' + first + (isFinite(last) ? '–' + last : '+')
 }
-const storage = 'iom-tools:archaeology:v1'
-let p = demo(),
-  saved = false,
+let notice
+const { profile, saved: loaded, key: storage, seed, previous } = await loadProfile(notify)
+let p = profile,
+  saved = loaded,
   worker = null,
   started = 0,
   timer,
-  notice,
   mode = 'normal',
   kind = 'push',
   draft,
-  preview
-const goal = { frag: 5, block: 12 }
-try {
-  const local = localStorage.getItem(storage)
-  if (local) {
-    p = validate(JSON.parse(local))
-    saved = true
-  }
-} catch {
-  notify('Saved data unavailable. Using an example.')
+  preferences = getPreferences()
+const goal = { frag: 0, block: 12 }
+const historyByGoal = new Map()
+const activeGoal = () => target(kind, goal[kind], preferences)
+const resultKey = () => JSON.stringify(activeGoal())
+function showCurrent() {
+  const answer = historyByGoal.get(resultKey())
+  if (answer) results(answer)
+  else idle()
 }
 function notify(text) {
   $('toast').hidden = false
@@ -44,6 +46,7 @@ function notify(text) {
   notice = setTimeout(() => ($('toast').hidden = true), 4600)
 }
 function persist(next) {
+  historyByGoal.clear()
   p = structuredClone(next)
   try {
     localStorage.setItem(storage, JSON.stringify(p))
@@ -119,10 +122,20 @@ function route(imported) {
   draft = null
   if (game) edit(imported || p)
   else if (planning) {
-    exitPlanner = planner($('planner'), p, { kind, goal, label, notify, modal, bars, blockLabel })
+    exitPlanner = planner($('planner'), p, {
+      kind,
+      goal,
+      label,
+      notify,
+      modal,
+      bars,
+      blockLabel,
+      preferences,
+    })
   } else {
     controls()
-    idle()
+    lock(false)
+    showCurrent()
   }
   window.scrollTo(0, 0)
 }
@@ -142,12 +155,26 @@ function modal(title, body) {
 $('about').onclick = () =>
   modal(
     'Model & credits',
-    '<p>Floor push maximizes the average floor reached before stamina runs out. XP maximizes experience per Archaeology minute. Farming divides total rewards by total Archaeology minutes, including failed runs.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
+    '<p>Floor push maximizes the average floor reached before stamina runs out. Farming divides total rewards by ticks or Archaeology minutes, including failed digs. Each timed swing is one tick. Extra Quake and crosshair damage cost no extra ticks. Efficiency scores weighted fragments. Advanced changes the weights and yield unit.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
   )
 $('import').onclick = () => {
   modal(
     'Import JSON',
-    '<label class="drop" id="drop">' +
+    (seed
+      ? '<button class="outlined restore" id="restoreSeed">Starting build · Lv ' +
+        seed.level +
+        ' · F' +
+        seed.record +
+        '</button>'
+      : '') +
+      (previous
+        ? '<button class="outlined restore" id="restorePrevious">Previous device build · Lv ' +
+          previous.level +
+          ' · F' +
+          previous.record +
+          '</button>'
+        : '') +
+      '<label class="drop" id="drop">' +
       icon('upload') +
       'Choose a file<input type="file" id="file" accept=".json,.txt,application/json,text/plain"></label>' +
       '<textarea id="paste" aria-label="Paste game JSON" placeholder="Or paste your export here" spellcheck="false"></textarea>' +
@@ -200,6 +227,8 @@ $('import').onclick = () => {
               next.record +
               '</span><span>Ascension ' +
               next.asc +
+              '</span><span>Speed ' +
+              number(next.speed) +
               '</span>') +
           '</div><p>' +
           msg +
@@ -225,6 +254,15 @@ $('import').onclick = () => {
       $('fail').textContent = e.message
     }
   }
+  for (const [id, data] of [
+    ['restoreSeed', seed],
+    ['restorePrevious', previous],
+  ])
+    if (data)
+      $(id).onclick = () => {
+        $('paste').value = JSON.stringify({ format: 'iom-tools/1', profile: data })
+        review()
+      }
   $('review').onclick = review
   $('file').onchange = (e) => load(e.target.files[0])
   $('drop').ondragover = (e) => e.preventDefault()
@@ -252,9 +290,7 @@ function controls() {
     const block = kind === 'block'
     const options = (block ? blockIDs : ores)
       .map((_, i) => i)
-      .filter((i) =>
-        block ? (p.asc === 2 || i < 21) && (p.asc || i % 7 !== 6) : i > 0 && (p.asc || i < 6),
-      )
+      .filter((i) => (block ? (p.asc === 2 || i < 21) && (p.asc || i % 7 !== 6) : p.asc || i < 6))
     if (!options.includes(goal[kind])) goal[kind] = options[0]
     html =
       '<label for="choice">' +
@@ -268,19 +304,29 @@ function controls() {
             '" ' +
             (goal[kind] === i ? 'selected' : '') +
             '>' +
-            (block ? blockLabel(i) : ores[i]) +
+            (block ? blockLabel(i) : i ? ores[i] : 'Efficiency') +
             '</option>',
         )
         .join('') +
       '</select>'
   }
-  if (kind === 'block') html += '<p class="sub">Target blocks mined per Arch minute</p>'
+  if (kind === 'frag' && goal.frag === 0)
+    html +=
+      '<p class="sub">Weighted fragments ' +
+      (preferences.basis === 'ticks' ? 'per 1,000 ticks' : 'per Arch minute') +
+      '</p>'
+  if (kind === 'block')
+    html +=
+      '<p class="sub">Target blocks ' +
+      (preferences.basis === 'ticks' ? 'per 1,000 ticks' : 'per Arch minute') +
+      '</p>'
   $('target').hidden = !html
   $('target').innerHTML = html
   if ($('choice'))
     $('choice').onchange = (e) => {
       goal[kind] = Number(e.target.value)
-      idle()
+      controls()
+      showCurrent()
     }
 }
 $('modes').onclick = (e) => {
@@ -288,23 +334,36 @@ $('modes').onclick = (e) => {
   if (btn) {
     kind = btn.dataset.kind
     controls()
-    idle()
+    showCurrent()
   }
 }
 $('depth').onclick = (e) => {
   const btn = e.target.closest('button')
   if (!btn) return
   mode = btn.dataset.mode
+  setSamples(iterations[mode])
   for (const b of $('depth').children) b.setAttribute('aria-pressed', b === btn)
 }
-const unit = () =>
-  kind === 'push'
-    ? 'Avg. floor'
-    : kind === 'xp'
-      ? 'XP / min'
-      : kind === 'frag'
-        ? ores[goal.frag] + ' / min'
-        : ores[goal.block % 7] + ' T' + tier(goal.block) + ' blocks/min'
+const unit = () => objectiveName(activeGoal())
+function setSamples(value, typing = false) {
+  if (!typing) $('iterations').value = value
+  if (!(value >= 100 && value <= 20000 && Number.isInteger(value))) {
+    $('samplePlan').textContent = 'Use 100–20,000'
+    return
+  }
+  $('precision').value = value
+  $('samplePlan').textContent = 'Up to ' + number(maxSimulations(mode, value)) + ' simulations'
+}
+$('iterations').oninput = (e) => setSamples(+e.target.value, true)
+$('precision').oninput = (e) => setSamples(+e.target.value)
+setSamples(iterations[mode])
+$('advanced').onclick = () =>
+  advanced(preferences, p.asc, modal, notify, (next) => {
+    preferences = next
+    historyByGoal.clear()
+    controls()
+    idle()
+  })
 function value(v) {
   return kind === 'push' ? number(v, 2) : number(v, v < 0.01 ? 5 : v < 10 ? 3 : 1)
 }
@@ -363,6 +422,11 @@ function idle() {
     budget(p) +
     ' points</span></div>' +
     bars(p.stats) +
+    '<div class="pool"><span>Speed pool <b>' +
+    number(p.speed) +
+    '</b></span><span>Infernal cards <b>' +
+    Object.values(p.cards).filter((v) => v === 4).length +
+    '</b></span></div>' +
     '<a class="planLink" href="#planner">' +
     icon('layers') +
     'Plan upgrades</a>' +
@@ -381,7 +445,7 @@ function stop() {
   worker = null
   clearInterval(timer)
   lock(false)
-  idle()
+  showCurrent()
 }
 function clock() {
   if ($('time')) $('time').textContent = ((performance.now() - started) / 1000).toFixed(1) + ' s'
@@ -397,10 +461,10 @@ function searchView() {
     '<div id="progress"><div></div></div><div class="head"><strong id="stage"></strong><span id="left" class="sub"></span></div>' +
     '<div class="tiles live">' +
     tile('layers', 'Builds', '0') +
-    tile('clock', 'Runs', '0') +
+    tile('clock', 'Simulations', '0') +
     tile('bolt', unit(), '–') +
     '</div>' +
-    '<div class="key"><span>Testing</span><span>Leading</span><span>Earlier</span></div>'
+    '<div class="key"><span>Tested</span><span>Leading</span><span>Earlier</span></div><div class="head simCounts"><span id="simCount"></span><span id="tickCount"></span></div><div id="liveSplit"></div>'
   started = performance.now()
   clock()
   timer = setInterval(clock, 100)
@@ -425,7 +489,30 @@ function progress(r) {
   tiles[2].textContent = r.leader ? value(r.leader.score) : '–'
   $('stage').textContent = steps[r.stage]
   $('left').textContent = r.done + ' / ' + r.active.length + ' builds'
-  $('progress').firstElementChild.style.width = 25 * (r.stage + r.done / r.active.length) + '%'
+  $('simCount').textContent =
+    number(r.stageRuns) + ' / ' + number(r.active.length * r.perBuild) + ' sims'
+  $('tickCount').textContent = number(r.ticks) + ' ticks'
+  if (r.leader) {
+    $('liveSplit').innerHTML =
+      '<h3>Stage leader</h3><div class="miniBars">' +
+      r.leader.stats
+        .map(
+          (n, i) =>
+            '<div style="--bar:' +
+            colors[i] +
+            '"><i style="height:' +
+            Math.round((40 * n) / Math.max(1, caps(p)[i])) +
+            'px"></i><b>' +
+            n +
+            '</b><small>' +
+            keys[i] +
+            '</small></div>',
+        )
+        .join('') +
+      '</div>'
+  }
+  $('progress').firstElementChild.style.width =
+    25 * (r.stage + r.stageRuns / (r.active.length * r.perBuild)) + '%'
   Array.from($('steps').children).forEach(
     (el, i) => (el.className = i === r.stage ? 'here' : i < r.stage ? 'done' : ''),
   )
@@ -434,18 +521,21 @@ function results(r) {
   const a = r.current,
     b = r.pick,
     changed = b.stats.some((v, i) => v !== p.stats[i])
-  const change = (v) => (kind === 'push' ? number(v, 2) + ' floors' : value(v) + ' / min')
-  const duration = ((performance.now() - started) / 1000).toFixed(1)
+  const change = (v) =>
+    kind === 'push'
+      ? number(v, 2) + ' floors'
+      : value(v) + (r.goal.basis === 'ticks' ? ' / 1k ticks' : ' / min')
+  const duration = r.duration
   const none = Math.max(a.score, b.score) === 0
   const title = none ? 'No yield observed' : r.better ? 'Recommended build' : 'Keep current build'
   const delta =
     kind === 'push' ? number(r.delta, 2) : a.score ? number((100 * r.delta) / a.score, 1) + '%' : ''
   const msg = none
-    ? 'No matching rewards in the verification runs.'
+    ? 'No matching rewards in the verification simulations.'
     : !changed
       ? 'Current split ranked first.'
       : !r.better
-        ? 'No clear improvement on fresh runs.'
+        ? 'No clear improvement on fresh simulations.'
         : ''
   $('out').innerHTML =
     '<div class="head"><h2>' +
@@ -471,32 +561,17 @@ function results(r) {
     '<div class="head barTitle"><h3>' +
     (changed ? 'Candidate' : 'Current') +
     ' allocation</h3><span class="sub">' +
-    b.n +
-    ' fresh runs each</span></div>' +
+    number(b.n) +
+    ' iterations each</span></div>' +
     bars(b.stats, true) +
-    '<details><summary>Run comparison</summary><table><thead><tr><th>Metric</th><th>Current</th><th>Candidate</th></tr></thead><tbody>' +
-    [
-      ['Average floor', 'avg'],
-      ['Peak floor', 'peak'],
-      ['XP / min', 'xp'],
-      ['Minutes / run', 'minutes'],
-    ]
-      .map(
-        ([nm, k]) =>
-          '<tr><td>' +
-          nm +
-          '</td><td>' +
-          number(a[k], 2) +
-          '</td><td>' +
-          number(b[k], 2) +
-          '</td></tr>',
-      )
-      .join('') +
-    '</tbody></table><p class="sub">Approx. 95% range for the change &nbsp; ' +
+    '<section id="projected"></section>' +
+    '<details><summary>Search details</summary><p class="sub">Approx. 95% range for the change &nbsp; ' +
     change(r.delta - r.margin) +
     ' to ' +
     change(r.delta + r.margin) +
-    '</p><p class="sub">Seed ' +
+    '</p><p class="sub">' +
+    number(r.ticks) +
+    ' simulated ticks · Seed ' +
     r.seed +
     '</p></details>' +
     '<a class="planLink" href="#planner">' +
@@ -506,11 +581,12 @@ function results(r) {
     r.count +
     ' builds · ' +
     number(r.runs) +
-    ' runs · ' +
+    ' simulations · ' +
     duration +
     ' s</span>' +
     (r.better ? '<button class="primary" id="use">Use build</button>' : '') +
     '</div>'
+  projections($('projected'), p, r, preferences)
   $('copy').onclick = async () => {
     const line =
       'IOM Tools · ' +
@@ -552,6 +628,7 @@ $('run').onclick = () => {
     stop()
     return
   }
+  if (!$('iterations').reportValidity()) return
   try {
     worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
     const current = worker
@@ -567,6 +644,8 @@ $('run').onclick = () => {
       worker = null
       clearInterval(timer)
       lock(false)
+      data.result.duration = ((performance.now() - started) / 1000).toFixed(1)
+      historyByGoal.set(resultKey(), data.result)
       results(data.result)
     }
     worker.onerror = () => {
@@ -580,7 +659,8 @@ $('run').onclick = () => {
     if (window.innerWidth < 780) $('run').scrollIntoView({ block: 'start', behavior: 'smooth' })
     worker.postMessage({
       profile: p,
-      goal: Object.hasOwn(goal, kind) ? { kind, index: goal[kind] } : { kind },
+      goal: activeGoal(),
+      iterations: Number($('iterations').value),
       mode,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     })

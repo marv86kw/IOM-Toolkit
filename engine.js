@@ -12,7 +12,10 @@ const fixed = layouts.map((set) =>
     ]),
   ),
 )
-const chance = Array.from({ length: 151 }, (_, f) => distribution.find(([start]) => f >= start)?.[1])
+const chance = Array.from(
+  { length: 151 },
+  (_, f) => distribution.find(([start]) => f >= start)?.[1],
+)
 
 function tierAt(f, k, asc) {
   const [min, t2, t3, t4] = unlocks[k]
@@ -113,6 +116,7 @@ export function prepare(p, allocation = p.stats) {
     let stamina = a.stamina,
       speed = p.speed,
       seconds = 0,
+      ticks = 0,
       cross = 0,
       floor = 0,
       xp = 0
@@ -166,6 +170,8 @@ export function prepare(p, allocation = p.stats) {
             hit = angry ? a.rageDamage : a.damage
           const dt = (speed > 0 ? 0.5 : 1) * (flurry > 0 ? 0.5 : 1)
           if (speed > 0) speed--
+          // One timed swing spends one tick, even when an auto-tap finishes the block.
+          ticks++
           seconds += dt
           cross += dt
           if (cross >= 3.5) {
@@ -195,6 +201,6 @@ export function prepare(p, allocation = p.stats) {
     }
     if (!Number.isFinite(xp + seconds + stamina) || seconds <= 0)
       throw Error('Invalid run. Check My Game.')
-    return { floor, xp, seconds, counts, frags, speed }
+    return { floor, xp, seconds, counts, frags, speed, ticks }
   }
 }

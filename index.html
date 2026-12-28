@@ -7,6 +7,7 @@
     <title>Archaeology · IOM Tools</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./planner.css" />
+    <link rel="stylesheet" href="./results.css" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23ffc567' d='M16 1 24 10 27 30H5L8 10Z'/%3E%3Cpath fill='%23a65619' d='M16 1v25l11 4-3-20Z'/%3E%3C/svg%3E"
@@ -36,7 +37,10 @@
       <div id="hero"></div>
       <div id="optimizer">
         <section class="panel" id="controls">
-          <h2>Optimize build</h2>
+          <div class="head">
+            <h2>Optimize build</h2>
+            <button class="quiet" id="advanced">Advanced</button>
+          </div>
           <div class="modes" id="modes"></div>
           <div id="target"></div>
           <fieldset class="depth">
@@ -47,6 +51,33 @@
               ><button data-mode="deep">Deep</button>
             </div>
           </fieldset>
+          <div class="accuracy">
+            <div class="head">
+              <label for="iterations">Iterations per final build</label
+              ><input
+                type="number"
+                inputmode="numeric"
+                min="100"
+                max="20000"
+                required
+                step="1"
+                value="1000"
+                id="iterations"
+              />
+            </div>
+            <input
+              type="range"
+              aria-label="Iterations"
+              id="precision"
+              min="100"
+              max="20000"
+              step="1"
+              value="1000"
+            />
+            <div class="head">
+              <small>100</small><small id="samplePlan"></small><small>20,000</small>
+            </div>
+          </div>
           <button class="primary full" id="run"><i data-icon="play"></i>Find best build</button>
         </section>
         <section id="out" class="panel"></section>

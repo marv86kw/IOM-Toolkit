@@ -5,3 +5,6 @@ coverage/
 exportstats*.json
 IOM-Tools*.json
 .env*
+
+# Optional profile for a private deployment only
+owner-profile.json

@@ -1,0 +1,457 @@
+.fragment {
+  display: inline-block;
+  width: 1.32rem;
+  height: 1.32rem;
+  margin-right: 0.32rem;
+  vertical-align: -0.32rem;
+  background: url('./fragments.png') no-repeat;
+  background-size: 700% 100%;
+}
+/* Slots cut from the in-game balance strip. Clip away surrounding UI. */
+.f0 {
+  background-position: 0 50%;
+  clip-path: polygon(19% 11%, 78% 11%, 98% 39%, 55% 98%, 39% 98%, 2% 40%);
+}
+.f1 {
+  background-position: 16.6667% 50%;
+  clip-path: polygon(
+    8% 69%,
+    37% 54%,
+    40% 27%,
+    49% 11%,
+    47% 1%,
+    68% 1%,
+    99% 35%,
+    99% 66%,
+    63% 72%,
+    45% 96%,
+    5% 96%
+  );
+}
+.f2 {
+  background-position: 33.3333% 50%;
+  clip-path: polygon(
+    1% 12%,
+    40% 0,
+    50% 12%,
+    49% 25%,
+    100% 65%,
+    93% 99%,
+    72% 99%,
+    65% 60%,
+    38% 34%,
+    26% 66%,
+    7% 45%
+  );
+}
+.f3 {
+  background-position: 50% 50%;
+  clip-path: polygon(13% 25%, 30% 5%, 60% 4%, 91% 20%, 97% 73%, 84% 96%, 34% 98%, 8% 75%);
+}
+.f4 {
+  background-position: 66.6667% 50%;
+  clip-path: polygon(
+    29% 12%,
+    60% 3%,
+    85% 9%,
+    98% 51%,
+    86% 68%,
+    58% 72%,
+    50% 96%,
+    16% 96%,
+    17% 60%,
+    5% 59%,
+    9% 38%
+  );
+}
+.f5 {
+  background-position: 83.3333% 50%;
+  clip-path: polygon(0 28%, 18% 6%, 77% 0, 98% 23%, 98% 78%, 81% 98%, 19% 98%, 0 72%);
+}
+.f6 {
+  background-position: 100% 50%;
+  clip-path: polygon(
+    4% 29%,
+    22% 8%,
+    43% 2%,
+    46% 15%,
+    67% 2%,
+    86% 11%,
+    94% 71%,
+    78% 94%,
+    36% 98%,
+    9% 82%,
+    1% 60%
+  );
+}
+#controls,
+#out,
+#optimizer > * {
+  min-width: 0;
+}
+#advanced {
+  color: var(--gray);
+  font-size: 0.9rem;
+  gap: 6px;
+}
+#advanced:hover {
+  color: var(--gold);
+}
+#advancedForm {
+  display: grid;
+  gap: 15px;
+}
+#advancedForm input,
+#advancedForm select {
+  margin-top: 5px;
+}
+.weights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+.weights label {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.accuracy {
+  margin: 0 0 22px;
+}
+.accuracy label {
+  color: var(--soft);
+  font-size: 0.96rem;
+  font-weight: 590;
+}
+#iterations {
+  width: 6.2rem;
+  padding: 5px 8px;
+  text-align: center;
+  min-height: 36px;
+  border-radius: 7px;
+}
+#precision {
+  accent-color: var(--gold);
+  min-height: 25px;
+  padding: 0;
+  cursor: pointer;
+  margin: 5px 0 0;
+  background: none;
+  border: none;
+}
+.accuracy small {
+  font-size: 0.8125rem;
+}
+#samplePlan {
+  color: var(--soft);
+}
+.pool,
+.simCounts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: var(--gray);
+  margin-top: 18px;
+}
+.pool {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.pool b {
+  color: var(--text);
+  font-weight: 600;
+  margin-left: 4px;
+}
+.restore {
+  width: 100%;
+}
+#projected {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.resultTiles,
+.combat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 14px;
+  gap: 8px;
+}
+.resultTiles > div {
+  background: var(--inset);
+  padding: 12px 4px;
+  border-radius: 9px;
+  text-align: center;
+}
+.resultTiles strong,
+.combat b {
+  display: block;
+  margin: 3px 0;
+  font-size: 1.17rem;
+  overflow-wrap: anywhere;
+}
+.resultTiles small {
+  font-size: 0.8125rem;
+  display: block;
+  line-height: 1.4;
+}
+.resultTiles small:first-child {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.resultTiles > div:nth-child(2) strong {
+  color: var(--gold);
+}
+.combat {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+}
+.combat b {
+  font-size: 1rem;
+}
+.yieldHead {
+  margin: 22px 0 9px;
+}
+.yieldHead select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 32px 4px 10px;
+  font-size: 0.875rem;
+  background-position: right 10px center;
+}
+.payout {
+  border-spacing: 0;
+  table-layout: auto;
+}
+.payout th {
+  font-weight: 500;
+  color: var(--gray);
+}
+.payout td,
+.payout th {
+  padding: 7px 4px;
+  line-height: 1.35;
+}
+.payout tr td {
+  border-top: 1px solid #ffffff0c;
+}
+.payout td:first-child {
+  color: var(--soft);
+}
+.payout td:nth-child(2) {
+  color: var(--gray);
+}
+.payout tr:last-child td,
+.payout tr:nth-last-child(2) td {
+  font-weight: 590;
+}
+.payout tr.metricPrimary {
+  background: #ffbf6212;
+}
+.payout tr.metricPrimary td:first-child,
+.payout tr.metricPrimary strong {
+  color: var(--gold);
+}
+.payout .gem {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-right: 5px;
+  vertical-align: -0.32rem;
+}
+#out .outcome {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#out .outcome span {
+  font-size: 0.875rem;
+}
+#out .scores b {
+  overflow-wrap: anywhere;
+}
+#matrix i.leader {
+  animation: lead 1.2s ease-in-out infinite alternate;
+}
+@keyframes lead {
+  from {
+    transform: scale(0.93);
+  }
+  to {
+    transform: scale(1.27);
+    box-shadow: 0 0 12px #ffbb56bb;
+  }
+}
+#liveSplit {
+  margin-top: 18px;
+}
+.miniBars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  margin-top: 14px;
+}
+.miniBars > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+.miniBars i {
+  display: block;
+  background: var(--bar);
+  width: 45%;
+  min-height: 2px;
+  border-radius: 4px;
+  margin: 4px;
+  transition: height 0.3s;
+}
+.miniBars b {
+  color: var(--bar);
+}
+.miniBars small {
+  font-size: 0.8125rem;
+}
+#progress div {
+  transition: width 0.16s linear;
+}
+#out .tiles strong,
+#out .scores strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem, 1.6vw, 1.23rem);
+}
+#out .barTitle span {
+  font-size: 0.85rem;
+  text-align: right;
+}
+#pathOut table {
+  width: 100%;
+  border-spacing: 0;
+}
+#pathOut table td,
+#pathOut table th {
+  overflow-wrap: anywhere;
+}
+#pathOut table td:first-child {
+  min-width: 6.3rem;
+}
+#pathOut .planSummary strong {
+  overflow-wrap: anywhere;
+}
+#out .barTitle {
+  gap: 8px;
+}
+@media (max-width: 960px) {
+  .resultTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .resultTiles > div {
+    padding: 8px 3px;
+  }
+  .payout td,
+  .payout th {
+    padding: 7px 1px;
+  }
+  #out .scores > div,
+  #out .tiles > div {
+    min-width: 0;
+    text-align: center;
+  }
+}
+@media (max-width: 520px) {
+  .fragment {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-right: 0.24rem;
+    vertical-align: -0.25rem;
+  }
+  .payout {
+    font-size: 0.875rem;
+  }
+  .payout td,
+  .payout th {
+    letter-spacing: -0.25px;
+    overflow-wrap: anywhere;
+  }
+  .payout td:first-child {
+    max-width: 6rem;
+  }
+  .accuracy {
+    margin-bottom: 16px;
+  }
+  .accuracy .head {
+    gap: 5px;
+  }
+  .yieldHead h3 {
+    font-size: 0.92rem;
+  }
+  #out .scores strong,
+  #out .tiles strong {
+    font-size: 1rem;
+  }
+  #matrix {
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 6px 3px;
+    padding: 14px 10px;
+  }
+  #matrix i {
+    width: 7px;
+    height: 7px;
+  }
+  #out .barTitle span {
+    max-width: 8rem;
+  }
+  .planWallet input {
+    padding: 8px;
+  }
+  #pathOut td,
+  #pathOut th {
+    padding: 6px 2px;
+  }
+  .key {
+    gap: 12px;
+  }
+}
+@media (max-width: 365px) {
+  #out,
+  #controls,
+  #planner .panel {
+    padding: 14px 12px;
+  }
+  .payout,
+  .pool,
+  .simCounts {
+    font-size: 0.8125rem;
+  }
+  #out .scores strong,
+  #out .tiles strong {
+    font-size: 0.92rem;
+  }
+  #out .tabs button {
+    font-size: 0.8rem;
+  }
+  #out .barTitle span {
+    max-width: 6.5rem;
+  }
+  .yieldHead select {
+    padding-left: 7px;
+    font-size: 0.825rem;
+  }
+  #pathOut table td:first-child {
+    min-width: 5.55rem;
+  }
+  #matrix {
+    gap: 5px 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #matrix i.leader {
+    animation: none;
+  }
+  #progress div,
+  .miniBars i,
+  #matrix i {
+    transition: none;
+  }
+}

@@ -1,13 +1,10 @@
+import { objective, samples, modes } from './scoring.js'
 import { prepare } from './engine.js'
 import { caps, budget } from './player.js'
 import { blockIDs } from './tables.js'
 import { validate } from './profile.js'
 
-export const modes = {
-  quick: [56, 4, 4, 36, 9, 5, 28, 120],
-  normal: [136, 7, 6, 84, 16, 8, 64, 360],
-  deep: [300, 12, 10, 160, 32, 12, 120, 900],
-}
+export { modes }
 const sum = (a) => a.reduce((x, y) => x + y, 0)
 const distance = (a, b) => sum(a.map((v, i) => Math.abs(v - b[i]))) / 2
 
@@ -61,47 +58,69 @@ function neighbors(leaders, p, count) {
   return [...list.values()]
 }
 
-export function measure(p, stats, goal, seed, n, retain = false) {
+export function measure(p, stats, goal, seed, n, retain = false, advance) {
   const run = prepare(p, stats),
-    units = [],
-    times = []
+    reward = objective(goal, p.asc)
+  const units = [],
+    times = [],
+    floors = [],
+    loot = Array(7).fill(0)
   let total = 0,
     seconds = 0,
-    floors = 0,
+    ticks = 0,
+    floorSum = 0,
     peak = 0,
-    xp = 0
+    min = Infinity,
+    xp = 0,
+    speed = 0,
+    broken = 0,
+    wins = 0
+  const cadence = Math.max(8, Math.ceil(n / 100))
   for (let i = 0; i < n; i++) {
-    const r = run((seed + i) >>> 0)
-    const value =
-      goal.kind === 'push'
-        ? r.floor
-        : goal.kind === 'xp'
-          ? r.xp
-          : goal.kind === 'frag'
-            ? r.frags[goal.index]
-            : r.counts[goal.index]
+    const r = run((seed + i) >>> 0),
+      value = reward(r)
     if (!Number.isFinite(value)) throw Error('Choose a valid farming target.')
     if (retain) {
       units.push(value)
-      times.push(r.seconds / 60)
+      times.push(goal.basis === 'ticks' ? r.ticks / 1000 : r.seconds / 60)
+      floors.push(r.floor)
     }
     total += value
     seconds += r.seconds
-    floors += r.floor
+    ticks += r.ticks
+    floorSum += r.floor
     xp += r.xp
+    speed += r.speed - p.speed
+    for (let k = 1; k < 7; k++) loot[k] += r.frags[k]
+    for (const count of r.counts) broken += count
+    wins += Number(r.floor > p.record)
     peak = Math.max(peak, r.floor)
+    min = Math.min(min, r.floor)
+    if (advance && i + 1 < n && (i + 1) % cadence === 0) advance(i + 1, ticks)
   }
-  const score = goal.kind === 'push' ? floors / n : (60 * total) / seconds
+  const perTicks = goal.basis === 'ticks'
+  const score =
+    goal.kind === 'push' ? floorSum / n : perTicks ? (1000 * total) / ticks : (60 * total) / seconds
   return {
     stats,
     score,
-    avg: floors / n,
+    avg: floorSum / n,
     peak,
+    min,
+    wins,
     xp: (60 * xp) / seconds,
+    xpPerRun: xp / n,
     minutes: seconds / (60 * n),
+    ticks: ticks / n,
+    totalTicks: ticks,
+    exposure: perTicks ? ticks / (1000 * n) : seconds / (60 * n),
+    loot: loot.map((x) => x / n),
+    speed: speed / n,
+    broken: broken / n,
     n,
     units,
     times,
+    floors,
   }
 }
 
@@ -111,7 +130,9 @@ export function compare(current, pick, kind) {
   const n = pick.n,
     delta = pick.score - current.score
   function residual(x, i) {
-    return kind === 'push' ? x.units[i] - x.score : (x.units[i] - x.score * x.times[i]) / x.minutes
+    return kind === 'push'
+      ? x.units[i] - x.score
+      : (x.units[i] - x.score * x.times[i]) / (x.exposure ?? x.minutes)
   }
   let ss = 0
   for (let i = 0; i < n; i++) ss += (residual(pick, i) - residual(current, i)) ** 2
@@ -122,13 +143,13 @@ export function compare(current, pick, kind) {
       : pick.units.filter(Boolean).length >= 5
   return { delta, margin, better: delta > margin && enough }
 }
-export function optimize({ profile: p, goal, mode, seed }, notify = () => {}) {
+export function optimize({ profile: p, goal, mode, seed, iterations }, notify = () => {}) {
   validate(p)
   if (!['push', 'xp', 'frag', 'block'].includes(goal.kind) || !Object.hasOwn(modes, mode))
     throw Error('Invalid search')
   if (
     goal.kind === 'frag' &&
-    (!Number.isInteger(goal.index) || goal.index < 1 || goal.index > (p.asc ? 6 : 5))
+    (!Number.isInteger(goal.index) || goal.index < 0 || goal.index > (p.asc ? 6 : 5))
   )
     throw Error('Choose a fragment.')
   if (
@@ -139,7 +160,9 @@ export function optimize({ profile: p, goal, mode, seed }, notify = () => {}) {
       (p.asc !== 2 && goal.index >= 21))
   )
     throw Error('Choose an unlocked tier.')
-  const [size, n1, k, local, n2, finalists, n3, n4] = modes[mode]
+  const [size, , k, local, , finalists] = modes[mode]
+  const [n1, n2, n3, n4] =
+    iterations === undefined ? [1, 4, 6, 7].map((i) => modes[mode][i]) : samples(mode, iterations)
   let x = seed >>> 0
   const random = () => (x = (Math.imul(1664525, x) + 1013904223) >>> 0) / 4294967296
   const initial = generate(p, size, random)
@@ -149,28 +172,41 @@ export function optimize({ profile: p, goal, mode, seed }, notify = () => {}) {
       if (!ids.has(key)) ids.set(key, ids.size)
       return ids.get(key)
     }
-  let runs = 0
+  let runs = 0,
+    ticks = 0
   const rank = (a, b) => b.score - a.score || b.avg - a.avg
   function evaluate(group, stage, n, holdout = false) {
     const active = group.map(index),
       rows = []
-    const send = () => {
+    const send = (partial = 0, hitCount = 0) => {
       const scores = rows.slice().sort(rank)
       notify({
         stage,
-        runs,
+        runs: runs + partial,
+        ticks: ticks + hitCount,
+        perBuild: n,
+        stageRuns: rows.length * n + partial,
         active,
         done: rows.length,
         count: ids.size,
-        leader: scores[0],
+        leader: scores[0] && { ...scores[0], units: [], times: [], floors: [] },
         top: scores.slice(0, 5).map((r) => index(r.stats)),
       })
     }
     send()
     for (const stats of group) {
-      const r = measure(p, stats, goal, (seed + stage * 100000) >>> 0, n, holdout)
+      const r = measure(
+        p,
+        stats,
+        goal,
+        (seed + stage * 100000) >>> 0,
+        n,
+        holdout,
+        holdout || n >= 500 ? send : null,
+      )
       rows.push(r)
       runs += n
+      ticks += r.totalTicks
       if (
         rows.length % Math.max(1, Math.floor(group.length / 18)) === 0 ||
         rows.length === group.length
@@ -196,6 +232,7 @@ export function optimize({ profile: p, goal, mode, seed }, notify = () => {}) {
   for (const r of [current, pick]) {
     delete r.units
     delete r.times
+    delete r.floors
   }
-  return { current, pick, ...diff, runs, count: ids.size, shortlist, seed, goal, mode }
+  return { current, pick, ...diff, runs, ticks, count: ids.size, shortlist, seed, goal, mode }
 }

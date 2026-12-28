@@ -30,3 +30,7 @@ const art = {
 }
 export const symbol = (key) =>
   '<svg class="gem" aria-hidden="true" viewBox="0 0 40 40">' + art[key] + '</svg>'
+
+export function fragmentIcon(index) {
+  return '<i aria-hidden="true" class="fragment f' + index + '"></i>'
+}

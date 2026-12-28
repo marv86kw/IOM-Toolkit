@@ -44,14 +44,6 @@
 .planWallet {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.oreDot {
-  background: var(--ore);
-  width: 9px;
-  height: 10px;
-  clip-path: polygon(50% 0, 100% 35%, 52% 100%, 0 35%);
-  display: inline-block;
-  margin-right: 6px;
-}
 #balCount {
   color: var(--gold);
   margin-left: 7px;
@@ -292,9 +284,6 @@
   .purchase strong,
   .stepMain strong {
     font-size: 0.9rem;
-  }
-  #pathOut td .oreDot {
-    display: none;
   }
   #pathOut th,
   #pathOut td {

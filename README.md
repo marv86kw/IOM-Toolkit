@@ -22,6 +22,22 @@ Game stats exports through v2.2.66 can provide Obelisk, two idols, two pet ranks
 
 The first stats import starts with blank Archaeology fields if the example is still active. Subsequent stats imports update only the values they contain and retain the manual profile. A complete backup replaces it. Some legacy Archaeology profiles with settings and base_stats are supported. Verify them in My Game. The app never uploads a save or writes to the game.
 
+## Ticks and efficiency
+
+One timed attack costs one tick. The simulation counts ticks before resolving crosshair damage. Simultaneous Quake effects add no extra tick. Flurry and the speed pool shorten the elapsed time of a tick. Planner charges the expected ticks for whole digs, updates rates at each step and displays rounded cumulative counts.
+
+Farming defaults to yield per 1,000 ticks. **Advanced** can switch the search to Archaeology minutes. Both calculate a ratio of total rewards to total exposure, including failures. Changing the period on the results table only changes the display. A dig is one full stamina cycle. The max floor is the highest one seen in the final sample.
+
+**Fragments** starts on **Efficiency**. The score is the sum of the six fragment quantities multiplied by their respective weights, divided by the chosen exposure. Dirt has zero fragment drops. Balanced uses approximate square roots of tier 1 XP relative to Common, rounded for convenience. These are adjustable preferences, with no claim of in-game exchange value.
+
+| Preset | Common | Rare | Epic | Legendary | Mythic | Divine |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Balanced | 1 | 1.5 | 2.5 | 5 | 7 | 12 |
+| Quantity | 1 | 1 | 1 | 1 | 1 | 1 |
+| Rare focus | 1 | 2 | 4 | 8 | 16 | 32 |
+
+Custom weights are stored locally. At least one available rarity needs positive weight. Only efficiency uses these weights. Completed optimizer results remain in memory by objective when switching screens. Replacing a build or changing simulation settings clears those results.
+
 ## Planner
 
 **Next buys** compares available upgrades for any of the four objectives. **Level path** starts with XP and forecasts the next 1, 3, 5 or 10 levels. Change the objective to plan point spending around another yield. Neither view changes your saved game. The last completed plan is kept locally for the same profile. Copy shares only the plan text.
@@ -53,9 +69,9 @@ An `iom-tools/progress-1` update carries a profile with level, ascension, record
 | Objective | Score |
 | --- | --- |
 | Floor push | Highest average floor reached per run. Peak floor is shown separately. |
-| XP | Total Archaeology XP divided by total simulated minutes |
-| Fragments | Chosen rarity across all block tiers per simulated minute |
-| Cards & shards | Blocks of the exact chosen rarity and tier mined per simulated minute |
+| XP | Total Archaeology XP per selected unit |
+| Fragments | Weighted Efficiency or one rarity across all tiers per selected unit |
+| Cards & shards | Blocks of the exact chosen rarity and tier mined per selected unit |
 
 The last objective measures opportunities for drops, assuming fixed drop odds per eligible block. It makes no prediction about cards or shards awarded. Floor ranges show the first and last possible appearances. Scripted floors can skip a block within a range. Each trial starts at floor 1 with the selected speed pool, runs until stamina is spent and includes time spent on failures. Minutes are Archaeology time. Wall-clock speed, manual resets and long-term evolution of the pool are outside this model.
 
@@ -65,9 +81,11 @@ The worker explores different legal stat allocations, keeps distinct leaders, mo
 
 | Depth | Initial splits, up to | Neighbor group, up to | Fresh trials per build |
 | --- | ---: | ---: | ---: |
-| Quick | 56 | 36 | 120 |
-| Balanced | 136 | 84 | 360 |
-| Deep | 300 | 160 | 900 |
+| Quick | 56 | 36 | 250 |
+| Balanced | 136 | 84 | 1,000 |
+| Deep | 300 | 160 | 4,000 |
+
+The optimizer accepts 100–20,000 iterations per final build. The first three passes scale with this number via `samples` in `scoring.js`. The count displayed in the controls is an upper bound that includes all passes. Fewer unique builds may be available. Planner uses its own short sampling budgets. The worker streams counts from real simulations, including progress within long tests.
 
 A candidate is recommended only when the paired change exceeds an approximate 95% margin and there are at least five paired runs where the candidate goes deeper for push, or five positive farming trials for the candidate. Farming uses a linearized ratio of totals. This is a stochastic search with sampling error. The range is approximate and can be unreliable for sparse observations. A search cannot guarantee the global optimum. The comparison shows the seed for reproducing the search with the same inputs in code.
 
@@ -77,5 +95,7 @@ A candidate is recommended only when the paired change exceeds an approximate 95
 - `oracle.json` contains six reference profiles and 30 Python runs each. Each row stores the highest floor, elapsed seconds, XP, fragments by rarity and block counts by ID. Tests use exact floors, times and counts and floating-point tolerances for XP and fragments.
 
 The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed +63% on 3× gives 4.89×. The earlier additive formula yielded 3.63×. The Python fixtures use this one correction, with the reference property evaluated as `3 * (1 + F46) * (1 + infernal_dirt4)`. This changed rewards in 59 of the 180 runs. All floors, times and block counts stayed the same.
+
+The optional `owner-profile.json` is a deployment-only import for isolated testing. A new snapshot uses its own device slot, with the prior device save available under Import JSON. Never include the file in a shared or public build. The fragment strip contains only the small resource icons from a supplied game screenshot. Game artwork belongs to its respective owners.
 
 The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.

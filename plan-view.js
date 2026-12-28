@@ -1,23 +1,14 @@
-import { icon, symbol } from './icons.js'
+import { target, unit } from './scoring.js'
+import { icon, symbol, fragmentIcon } from './icons.js'
 import { keys, names, upgrades, ores, blockIDs } from './tables.js'
 import { nextBuys, levelXP } from './costs.js'
 
 const currencies = ['Gems', ...ores.slice(1)]
-const colors = ['#71d3ff', '#e3d0ab', '#80c099', '#a697df', '#ffd675', '#fa8297', '#92c6ff']
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
 const amount = (n) => number(n >= 1000 ? Math.ceil(n - 1e-8) : n, 2)
 const price = (t) => amount(t.cost)
 const title = (t) => upgrades[t.id][0] + ' · Lv ' + t.rank
-const dot = (i) => '<i class="oreDot" style="--ore:' + colors[i] + '"></i>'
-const cost = (t) => dot(t.currency) + price(t) + ' ' + currencies[t.currency]
-const unit = (g) =>
-  g.kind === 'push'
-    ? 'Avg. floor'
-    : g.kind === 'xp'
-      ? 'XP/min'
-      : g.kind === 'frag'
-        ? ores[g.index] + '/min'
-        : ores[g.index % 7] + ' T' + (1 + Math.floor(g.index / 7)) + '/min'
+const cost = (t) => fragmentIcon(t.currency) + price(t) + ' ' + currencies[t.currency]
 const time = (m) => {
   if (!Number.isFinite(m)) return 'Unavailable'
   if (!m) return 'Now'
@@ -32,13 +23,21 @@ function improvement(t, goal) {
   const amount = relative ? (100 * t.delta) / t.before : t.delta
   const value = number(amount, Math.abs(amount) < 0.1 ? 3 : 2)
   return (
-    (amount > 0 ? '+' : '') + value + (relative ? '%' : goal.kind === 'push' ? ' floors' : ' / min')
+    (amount > 0 ? '+' : '') +
+    value +
+    (relative
+      ? '%'
+      : goal.kind === 'push'
+        ? ' floors'
+        : goal.basis === 'ticks'
+          ? ' / 1k ticks'
+          : ' / min')
   )
 }
 const opt = (value, title) => '<option value="' + value + '">' + title + '</option>'
 const balance = (i, n) =>
   '<label>' +
-  dot(i) +
+  fragmentIcon(i) +
   (i ? currencies[i] : 'Gem budget') +
   '<input name="cash' +
   i +
@@ -49,7 +48,7 @@ const balance = (i, n) =>
   '"></label>'
 const chip = (label, n) => '<div><small>' + label + '</small><strong>' + n + '</strong></div>'
 const fmtStats = (stats) => stats.map((v, i) => keys[i] + ' ' + v).join(' / ')
-const byProfile = 'iom-tools:plan:v3'
+const byProfile = 'iom-tools:plan:v4'
 let remembered
 function last(profile) {
   try {
@@ -57,8 +56,8 @@ function last(profile) {
     if (saved?.key === JSON.stringify(profile)) return saved
   } catch {}
 }
-function remember(profile, request, answer) {
-  remembered = { key: JSON.stringify(profile), request, answer }
+function remember(profile, request, answer, preferences) {
+  remembered = { key: JSON.stringify(profile), request, answer, preferences }
   try {
     localStorage.setItem(byProfile, JSON.stringify(remembered))
   } catch {}
@@ -97,10 +96,12 @@ function stepsHTML(r) {
         '</span><span class="stepTime">' +
         time(s.minutes) +
         '<small>' +
-        number(s.runs) +
-        ' runs</small></span></summary>' +
+        number(s.ticks) +
+        ' ticks</small></span></summary>' +
         '<div class="stepInfo"><p>' +
-        (s.wait ? 'Farm ' + number(s.wait) + ' runs · ' + time(s.elapsed) : 'Ready from balance') +
+        (s.wait
+          ? 'Farm ' + number(s.stepTicks) + ' ticks · ' + time(s.elapsed)
+          : 'Ready from balance') +
         '</p>' +
         (t
           ? '<p>' +
@@ -146,7 +147,7 @@ function compareHTML(r) {
           '</small>' +
           '<small>' +
           (reachable
-            ? time(t.minutes) + ' · ' + number(t.runs) + ' runs'
+            ? time(t.minutes) + ' · ' + number(t.ticks) + ' ticks'
             : t.currency
               ? 'No drops sampled'
               : 'Over budget') +
@@ -176,20 +177,20 @@ function ratesHTML(r) {
   const a = r.first.rate
   return (
     '<div class="planSummary">' +
-    chip('Run time', time(a.minutes)) +
-    chip('XP / min', number(a.xp / a.minutes, 1)) +
-    chip('Speed / run', (a.speed > 0 ? '+' : '') + number(a.speed)) +
+    chip('Ticks / dig', number(a.ticks)) +
+    chip('XP / 1k ticks', number((1000 * a.xp) / a.ticks, 1)) +
+    chip('Speed / dig', (a.speed > 0 ? '+' : '') + number(a.speed)) +
     '</div>' +
-    '<table><thead><tr><th>Fragments</th><th>Per run</th><th>Per min</th><th>End balance</th></tr></thead><tbody>' +
+    '<table><thead><tr><th>Fragments</th><th>/ 1k ticks</th><th>/ min</th><th>End balance</th></tr></thead><tbody>' +
     a.loot
       .slice(1)
       .map(
         (v, i) =>
           '<tr><td>' +
-          dot(i + 1) +
+          fragmentIcon(i + 1) +
           currencies[i + 1] +
           '</td><td>' +
-          number(v, 3) +
+          number((v * 1000) / a.ticks, 3) +
           '</td><td>' +
           number(v / a.minutes, 3) +
           '</td><td>' +
@@ -199,7 +200,7 @@ function ratesHTML(r) {
       .join('') +
     '</tbody></table><p class="sub">Starting rates · ' +
     a.floors.length +
-    ' runs. End balances include all planned purchases.</p>'
+    ' simulations. End balances include all planned purchases.</p>'
   )
 }
 
@@ -214,6 +215,8 @@ function asText(r) {
         '. ' +
         time(s.minutes) +
         ' · ' +
+        number(s.ticks) +
+        ' ticks · ' +
         (s.item
           ? title(s.item) +
             ' · ' +
@@ -234,13 +237,18 @@ function asText(r) {
     .join('\n')
 }
 
-export function planner(root, p, { kind, goal, label, notify, modal, bars, blockLabel }) {
-  const saved = last(p),
-    settings = saved?.request
+export function planner(
+  root,
+  p,
+  { kind, goal, label, notify, modal, bars, blockLabel, preferences },
+) {
+  const saved = last(p)
+  const settings = saved?.request
   const $ = (id) => root.querySelector('#' + id)
   const buys = nextBuys(p)
   let worker = null,
-    answer = saved?.answer,
+    answer =
+      JSON.stringify(saved?.preferences) === JSON.stringify(preferences) ? saved?.answer : null,
     path = settings?.mode || 'buys',
     focus = settings?.goal.kind || kind
   const bank = settings?.wallet || [0, ...(p.fragments || Array(6).fill(0))]
@@ -293,11 +301,9 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
     if ($('specific').hidden) return
     const options = (isBlock ? blockIDs : ores)
       .map((_, i) => i)
-      .filter((i) =>
-        isBlock ? (p.asc === 2 || i < 21) && (p.asc || i % 7 !== 6) : i > 0 && (p.asc || i < 6),
-      )
+      .filter((i) => (isBlock ? (p.asc === 2 || i < 21) && (p.asc || i % 7 !== 6) : p.asc || i < 6))
     $('planTarget').innerHTML = options
-      .map((i) => opt(i, isBlock ? blockLabel(i) : ores[i]))
+      .map((i) => opt(i, isBlock ? blockLabel(i) : i ? ores[i] : 'Efficiency'))
       .join('')
     $('planTarget').value = options.includes(index) ? index : options[0]
   }
@@ -376,7 +382,7 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
     const wins = r.first.rate.floors.filter((f) => f > p.record).length
     const sample = r.first.rate.floors.length
     const nextLevel = Number.isFinite(r.first.levelRuns)
-      ? time(r.first.levelRuns * r.first.rate.minutes)
+      ? number(r.first.levelRuns * r.first.rate.ticks) + ' ticks'
       : '—'
     const odds =
       '<div class="chances"><span>At current rates · Level ' +
@@ -389,14 +395,14 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
       wins +
       ' / ' +
       sample +
-      ' runs</b></span></div>'
+      ' sims</b></span></div>'
     out.innerHTML =
       '<div class="head"><h2>Upgrade path</h2><button type="button" id="planCopy" class="quiet">' +
       icon('copy') +
       'Copy</button></div>' +
       '<div class="planSummary">' +
       chip('Arch time', r.steps.length ? time(r.minutes) : '—') +
-      chip('Runs', number(r.runs)) +
+      chip('Ticks', number(r.ticks)) +
       chip('End level', r.level) +
       '</div>' +
       '<div id="routeTabs" class="tabs">' +
@@ -421,7 +427,7 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
           '</div>' +
           (r.reason ? '<p class="sub caution">' + r.reason + '</p>' : '') +
           (timeline
-            ? '<p class="sub">Cumulative Arch time and runs · Expand a step for details.</p>'
+            ? '<p class="sub">Cumulative Arch time and ticks · Expand a step for details.</p>'
             : '') +
           (path === 'buys' && r.reason && r.level < 999
             ? '<button type="button" class="outlined" id="oneLevel">Plan the next level</button>'
@@ -429,7 +435,7 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
         : tab === 'Compare'
           ? compareHTML(r)
           : ratesHTML(r)) +
-      '<details class="planHelp"><summary>How estimates work</summary><p>One build earns all currencies together. Upgrades are ranked by estimated gain per wait, with extra trials for leading choices. Only gains that pass a fresh comparison are selected automatically. Level paths use your chosen objective.</p><p>Time uses average full runs. The level ETA uses starting rates. Prices from 1,000 display rounded up. XP follows an estimated level curve. The record advances only after enough projected runs for a conservative 90% chance. Cards, idols and ascension stay fixed.</p><p>Quick search tests a new starting build. New points are tested one at a time. Seed ' +
+      '<details class="planHelp"><summary>How estimates work</summary><p>One build earns all currencies together. Upgrades are ranked by estimated gain per wait, with extra trials for leading choices. Only gains that pass a fresh comparison are selected automatically. Level paths use your chosen objective.</p><p>One tick is one timed attack. Auto-taps and Quake add no ticks. Estimates use averages for full digs. The level ETA uses starting rates. Prices from 1,000 display rounded up. XP follows an estimated level curve. The record advances only after enough projected runs for a conservative 90% chance. Cards, idols and ascension stay fixed.</p><p>Quick search tests a new starting build. New points are tested one at a time. Seed ' +
       r.seed +
       '.</p></details>'
     if ($('oneLevel'))
@@ -503,11 +509,10 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
       else before()
       return
     }
-    const target = { kind: focus }
-    if (!$('specific').hidden) target.index = +$('planTarget').value
+    const planGoal = target(focus, +$('planTarget').value, preferences)
     const request = {
       mode: path,
-      goal: target,
+      goal: planGoal,
       count: +$('span').value,
       wallet: wallet(),
       xp: +$('earned').value,
@@ -535,7 +540,7 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
       out.innerHTML =
         '<h2>Building your path</h2><div class="planLive">' +
         symbol(focus) +
-        '<div><strong role="status" id="phase">Simulating runs</strong><small id="pathCount"></small></div></div><progress aria-label="Plan progress" id="planProgress" max="' +
+        '<div><strong role="status" id="phase">Simulating digs</strong><small id="pathCount"></small></div></div><progress aria-label="Plan progress" id="planProgress" max="' +
         request.count +
         '"></progress><div class="planSteps" id="latest"></div>'
       if (window.innerWidth < 780) btn.scrollIntoView({ block: 'start' })
@@ -552,18 +557,18 @@ export function planner(root, p, { kind, goal, label, notify, modal, bars, block
             (path === 'buys' ? ' purchases' : ' levels') +
             ' · ' +
             (steps || 0) +
-            ' steps'
+            (steps === 1 ? ' step' : ' steps')
           if (done) $('planProgress').value = done
           if (steps)
             $('latest').innerHTML = stepsHTML({
-              goal: target,
+              goal: planGoal,
               steps: data.progress.recent,
               offset: steps - data.progress.recent.length,
             })
           return
         }
         answer = data.result
-        remember(p, request, answer)
+        remember(p, request, answer, preferences)
         ready()
         result()
       }

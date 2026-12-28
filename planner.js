@@ -1,5 +1,4 @@
 // Planning is a forecast on a private copy. Each leg advances every balance together.
-import { prepare } from './engine.js'
 import { nextBuys, levelXP } from './costs.js'
 import { caps, budget } from './player.js'
 import { blockIDs } from './tables.js'
@@ -9,33 +8,9 @@ import { optimize, measure, compare } from './search.js'
 const sum = (list) => list.reduce((a, b) => a + b, 0)
 const trials = 120
 export function income(p, seed, n = trials, goal = { kind: 'push' }) {
-  const run = prepare(p),
-    loot = Array(7).fill(0),
-    floors = []
-  let time = 0,
-    xp = 0,
-    speed = 0,
-    targets = 0
-  for (let i = 0; i < n; i++) {
-    const r = run((seed + i) >>> 0)
-    time += r.seconds
-    xp += r.xp
-    speed += r.speed - p.speed
-    floors.push(r.floor)
-    if (goal.kind === 'block') targets += r.counts[goal.index]
-    if (goal.kind === 'frag') targets += r.frags[goal.index]
-    for (let j = 1; j < 7; j++) loot[j] += r.frags[j]
-  }
-  const score =
-    goal.kind === 'push' ? sum(floors) / n : (60 * (goal.kind === 'xp' ? xp : targets)) / time
-  return {
-    score,
-    minutes: time / (60 * n),
-    xp: xp / n,
-    speed: speed / n,
-    loot: loot.map((x) => x / n),
-    floors,
-  }
+  const result = measure(p, p.stats, goal, seed, n, true)
+  const { score, minutes, ticks, speed, loot, floors, xpPerRun: xp } = result
+  return { score, minutes, ticks, speed, loot, floors, xp }
 }
 
 // Budget a single set of attempts for all intermediate floors. Use the lower
@@ -66,7 +41,7 @@ export function options(p, wallet, rate) {
     const { currency, cost } = item
     const missing = Math.max(0, cost - wallet[currency])
     const runs = runsFor(missing, rate.loot[currency])
-    return { ...item, missing, runs, minutes: runs * rate.minutes }
+    return { ...item, missing, runs, minutes: runs * rate.minutes, ticks: runs * rate.ticks }
   })
 }
 
@@ -138,7 +113,7 @@ function check(p, goal, mode, count, wallet, xp, pin) {
   if (!['push', 'xp', 'frag', 'block'].includes(goal?.kind)) throw Error('Choose a goal.')
   if (
     goal.kind === 'frag' &&
-    (!Number.isInteger(goal.index) || goal.index < 1 || goal.index > (p.asc ? 6 : 5))
+    (!Number.isInteger(goal.index) || goal.index < 0 || goal.index > (p.asc ? 6 : 5))
   )
     throw Error('Choose a fragment.')
   if (
@@ -185,6 +160,7 @@ export function plan(
     steps = []
   let minutes = 0,
     runs = 0,
+    ticks = 0,
     buys = 0,
     currentXP = xp
   const completed = () => (mode === 'buys' ? buys : p.level - profile.level)
@@ -240,6 +216,7 @@ export function plan(
       points = []
     runs += n
     minutes += rate.minutes * n
+    ticks += rate.ticks * n
     currentXP += rate.xp * n
     for (let i = 1; i < 7; i++) bank[i] += rate.loot[i] * n
     p.speed = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.speed + rate.speed * n)))
@@ -270,6 +247,8 @@ export function plan(
       item,
       minutes,
       runs,
+      ticks,
+      stepTicks: rate.ticks * n,
       wait: n,
       elapsed: n * rate.minutes,
       level: p.level,
@@ -291,6 +270,7 @@ export function plan(
     goal,
     minutes,
     runs,
+    ticks,
     buys,
     level: p.level,
     record: p.record,
