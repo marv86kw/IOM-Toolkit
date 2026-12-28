@@ -22,6 +22,20 @@ Game stats exports through v2.2.66 can provide Obelisk, two idols, two pet ranks
 
 The first stats import starts with blank Archaeology fields if the example is still active. Subsequent stats imports update only the values they contain and retain the manual profile. A complete backup replaces it. Some legacy Archaeology profiles with settings and base_stats are supported. Verify them in My Game. The app never uploads a save or writes to the game.
 
+## Planner
+
+**Next buys** compares available upgrades for any of the four objectives. **Level path** starts with XP and forecasts the next 1, 3, 5 or 10 levels. Change the objective to plan point spending around another yield. Neither view changes your saved game. The last completed plan is kept locally for the same profile. Copy shares only the plan text.
+
+- **Current** starts from the saved allocation. **Quick search** tries a new starting build and accepts it only after the optimizer's fresh comparison. Each earned point is tried in every legal stat using 16 common seeds. Points already allocated stay put.
+- **Balances & XP** accepts fragments, XP earned within this level, and an optional gem spending limit. Unspecified values start at zero. Gems have no simulated income. A backup may supply six numeric `profile.fragments` entries in Common through Divine order.
+- **Compare** shows what the next rank costs, its effect, and the wait at initial rates. Select **First** to simulate that buy even if its gain is uncertain. **Income** shows starting yields and projected remaining balances.
+- Each step samples 120 runs at the projected record and speed. The planner estimates whole runs to fund each purchase. All fragment types, XP and speed accrue simultaneously. Level changes, pool exhaustion or purchases trigger another estimate. The route stops after 40 events or, in Next buys, ten projected levels.
+- Candidates are screened on 20 paired runs. Gain divided by (1 + runs needed) favors useful upgrades available sooner. Up to three candidates with nonzero changes plus the player's pinned choice are retested on 120 fresh pairs. Automatic choices must pass the same gain check as the optimizer. These comparisons are estimates and do not establish a globally optimal path.
+- A record change requires a per-run 95% Wilson lower bound of at least 5% and a projected chance of at least 90% over the runs already charged to that step. Reaching one floor covers intermediate floors. New records take effect on the next step. No separate push time is added.
+- The XP curve from the reference Pathfinder is an estimate of 10 × 1.2^(level + 1). Fragment costs use two decimal places and the UI rounds large prices up for display. Times are Archaeology time at average yields, with no guarantee of hitting any specific milestone on schedule. Cards, idols, ascension and other external bonuses are held fixed. Update the profile after changing them.
+
+The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.net/) and the upgrade timeline in [CIFI Toolkit](https://www.cifi-toolkit.com/). The cost tables and XP curve derive from the MIT reference identified in the license notice.
+
 ## Finding upgrade levels
 
 In **My Game**, set cards and account bonuses, then open **Find upgrades from stats**. Read a full-width portrait screenshot of the English two-column stats panel or type any available readings. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.

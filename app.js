@@ -1,3 +1,4 @@
+import { planner } from './plan-view.js'
 import { demo, external, parseSave, validate } from './profile.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
@@ -101,17 +102,25 @@ function edit(initial) {
   }
   draft = editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
 }
+let exitPlanner
 function route(imported) {
+  exitPlanner?.()
+  exitPlanner = null
+  const planning = location.hash === '#planner'
   const game = location.hash === '#game'
   if (worker) stop()
   header()
   $('navGame').classList.toggle('active', game)
-  $('navOpt').classList.toggle('active', !game)
-  $('optimizer').hidden = game
+  $('navOpt').classList.toggle('active', !game && !planning)
+  $('navPlan').classList.toggle('active', planning)
+  $('planner').hidden = !planning
+  $('optimizer').hidden = game || planning
   $('game').hidden = !game
   draft = null
   if (game) edit(imported || p)
-  else {
+  else if (planning) {
+    exitPlanner = planner($('planner'), p, { kind, goal, label, notify, modal, bars, blockLabel })
+  } else {
     controls()
     idle()
   }
@@ -354,6 +363,9 @@ function idle() {
     budget(p) +
     ' points</span></div>' +
     bars(p.stats) +
+    '<a class="planLink" href="#planner">' +
+    icon('layers') +
+    'Plan upgrades</a>' +
     (spent < budget(p) ? '<p class="sub">' + (budget(p) - spent) + ' points unassigned</p>' : '')
 }
 function lock(running) {
@@ -487,6 +499,9 @@ function results(r) {
     '</p><p class="sub">Seed ' +
     r.seed +
     '</p></details>' +
+    '<a class="planLink" href="#planner">' +
+    icon('layers') +
+    'Plan upgrades from saved build</a>' +
     '<div class="head outcome"><span class="sub">' +
     r.count +
     ' builds · ' +

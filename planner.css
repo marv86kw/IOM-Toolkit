@@ -1,0 +1,372 @@
+.planLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gold);
+  margin-top: 18px;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+#planner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
+  gap: 20px;
+  align-items: start;
+}
+#planner .panel,
+#planner fieldset {
+  min-width: 0;
+}
+#planFields {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+}
+#planFields > label,
+.planPair label {
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+#planFields select {
+  margin-top: 6px;
+  font-size: 1rem;
+  font-weight: 450;
+}
+#planFields details {
+  margin: 0;
+}
+.planPair,
+.planWallet {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+}
+.planWallet {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.oreDot {
+  background: var(--ore);
+  width: 9px;
+  height: 10px;
+  clip-path: polygon(50% 0, 100% 35%, 52% 100%, 0 35%);
+  display: inline-block;
+  margin-right: 6px;
+}
+#balCount {
+  color: var(--gold);
+  margin-left: 7px;
+}
+.planNote {
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--gray);
+  margin-top: 12px;
+}
+.planSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0 14px;
+  background: var(--inset);
+  padding: 14px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.planSummary div + div {
+  border-left: 1px solid var(--line);
+}
+.planSummary strong {
+  display: block;
+  font-size: 1.07rem;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.planSummary div:first-child strong {
+  color: var(--gold);
+}
+.purchase,
+.step summary,
+#pinNote,
+.planLive {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.purchase {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.purchase strong,
+.stepMain strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.purchase small,
+.step small,
+.planLive small {
+  display: block;
+  margin-top: 3px;
+}
+.effect,
+.stepTime {
+  margin-left: auto;
+  text-align: right;
+}
+.effect b {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.pin,
+#pinNote button {
+  color: var(--gold);
+  font-size: 0.875rem;
+}
+.pin {
+  padding: 0 11px;
+  border: 1px solid #635036;
+  border-radius: 8px;
+}
+#pinNote {
+  background: var(--inset);
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: 0.875rem;
+  border-radius: 9px;
+}
+#pathOut p.sub,
+.planHelp p,
+#balances p {
+  font-size: 0.875rem;
+  color: var(--gray);
+  margin: 12px 0 4px;
+}
+#pathOut p.caution,
+.caution {
+  color: var(--gold);
+}
+#routeTabs {
+  margin-bottom: 16px;
+}
+#pathOut details {
+  font-size: 0.9rem;
+  margin: 0;
+  padding: 0;
+}
+#pathOut summary {
+  padding: 15px 0;
+}
+#pathOut .openingBuild {
+  border: 0;
+  margin-bottom: 9px;
+}
+#pathOut .openingBuild summary {
+  padding: 2px 0 7px;
+  color: var(--mint);
+}
+#pathOut .openingBuild .bars {
+  margin: 10px 0;
+}
+#pathOut .planHelp {
+  margin-top: 14px;
+}
+.planHelp p:last-child {
+  padding-bottom: 14px;
+}
+.stepN {
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  background: #372f2c;
+  border: 1px solid #705331;
+  font-size: 0.875rem;
+}
+.stepTime {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+.stepTime small {
+  font-weight: 400;
+}
+.step summary:after {
+  content: '+';
+  font-size: 1rem;
+  float: none;
+  flex: none;
+}
+.step[open] summary:after {
+  content: '−';
+}
+.stepInfo {
+  padding: 11px 14px;
+  background: var(--inset);
+  border-radius: 8px;
+  margin-bottom: 14px;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+.planLive {
+  margin-top: 28px;
+}
+#planProgress {
+  height: 8px;
+  width: 100%;
+  accent-color: var(--gold);
+  margin: 20px 0;
+}
+#pathOut th,
+#pathOut td {
+  border-bottom: 1px solid var(--line);
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+#pathOut table {
+  table-layout: fixed;
+}
+#pathOut th:first-child {
+  width: 30%;
+}
+#pathOut .good {
+  color: var(--mint);
+}
+@media (max-width: 1000px) {
+  .header {
+    gap: 18px;
+  }
+  nav {
+    gap: 18px;
+  }
+  #planner {
+    gap: 14px;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+  .purchase,
+  .step summary {
+    gap: 8px;
+  }
+}
+@media (max-width: 779px) {
+  #planner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #planRun {
+    scroll-margin: 12px;
+  }
+  #planFields {
+    gap: 12px;
+    margin: 14px 0;
+  }
+}
+@media (max-width: 490px) {
+  nav {
+    justify-content: space-between;
+    gap: 5px;
+  }
+  nav a {
+    font-size: 0.875rem;
+    gap: 5px;
+  }
+  .planSummary strong {
+    font-size: 0.96rem;
+  }
+  .stepN {
+    width: 24px;
+    height: 24px;
+  }
+  .purchase,
+  .step summary {
+    flex-wrap: wrap;
+  }
+  .stepMain,
+  .purchase > div:first-child {
+    flex: 1;
+    min-width: 115px;
+  }
+  .stepTime {
+    font-size: 0.9rem;
+  }
+  .purchase strong,
+  .stepMain strong {
+    font-size: 0.9rem;
+  }
+  #pathOut td .oreDot {
+    display: none;
+  }
+  #pathOut th,
+  #pathOut td {
+    font-size: 0.82rem;
+  }
+  .effect b {
+    white-space: normal;
+  }
+  .planPair {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  }
+  #planFields select {
+    font-size: 0.94rem;
+  }
+}
+@media (max-width: 390px) {
+  nav a .icon {
+    display: none;
+  }
+  .step summary:after {
+    display: none;
+  }
+  .stepN {
+    display: none;
+  }
+  .planPair {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+    gap: 7px;
+  }
+  .planSummary strong {
+    font-size: 0.9rem;
+  }
+  .planSummary small {
+    font-size: 0.8rem;
+  }
+  #planFields select {
+    padding-left: 8px;
+    padding-right: 25px;
+    background-position: right 8px center;
+  }
+  #pathOut .tabs button {
+    font-size: 0.86rem;
+  }
+}
+.chances {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 15px;
+  font-size: 0.875rem;
+  color: var(--gray);
+}
+.chances b {
+  color: var(--soft);
+  font-weight: 550;
+}
+#oneLevel {
+  margin: 7px 0;
+}
+#planner .step summary {
+  cursor: pointer;
+}
+#planner .planSummary strong {
+  font-size: clamp(0.875rem, 1.2vw, 1.05rem);
+}
+@media (max-width: 440px) {
+  #planner .planSummary strong {
+    font-size: 0.875rem;
+  }
+  #planner .planSummary small {
+    font-size: 0.8rem;
+  }
+}

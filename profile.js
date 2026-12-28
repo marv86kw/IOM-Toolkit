@@ -114,7 +114,8 @@ function numeric(v, name, min, max, integer = true) {
 }
 export function validate(p) {
   for (const obj of [p.up, p.cards, p.ext]) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Incomplete game profile.')
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj))
+      throw Error('Incomplete game profile.')
   }
   if (
     p.pending !== undefined &&
@@ -122,6 +123,15 @@ export function validate(p) {
       !p.pending.every((k) => Number.isInteger(k) && Object.hasOwn(upgrades, k)))
   )
     throw Error('Invalid review list.')
+  if (
+    p.fragments !== undefined &&
+    (!Array.isArray(p.fragments) ||
+      p.fragments.length !== 6 ||
+      !Array.from(p.fragments).every(
+        (n) => Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER,
+      ))
+  )
+    throw Error('Expected six fragment balances.')
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
   numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
@@ -234,6 +244,7 @@ export function parseSave(text, prior) {
     if (!q?.ext) throw Error('Incomplete backup.')
     for (const key of ['asc', 'level', 'speed', 'record', 'stats', 'up', 'cards']) p[key] = q[key]
     for (const key of Object.keys(p.ext)) p.ext[key] = q.ext[key] ?? p.ext[key]
+    if (q.fragments !== undefined) p.fragments = q.fragments
     p.source = 'Backup'
     p.pending = q.pending ?? []
     return validate(p)

@@ -195,6 +195,6 @@ export function prepare(p, allocation = p.stats) {
     }
     if (!Number.isFinite(xp + seconds + stamina) || seconds <= 0)
       throw Error('Invalid run. Check My Game.')
-    return { floor, xp, seconds, counts, frags }
+    return { floor, xp, seconds, counts, frags, speed }
   }
 }
