@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { reviewLevels } from './setup.js'
 import { blank, demo, parseSave } from './profile.js'
 import { player, upCap } from './player.js'
 import { infer, displayStat, readings, available } from './infer.js'
@@ -126,4 +127,41 @@ test('Stat inference uses the same rewards when switching ascension in the scan 
     p.priorObelisk = 0
     assert.deepEqual(infer(p, { frag: 1, lootChance: 0 }).conflicts, [])
   }
+})
+
+test('Import review isolates a mismatch, keeps the reading and retries with corrected bonuses', () => {
+  const p = blank()
+  const observed = { frag: 1.25, damage: 10 }
+  const mismatch = reviewLevels(p, observed)
+  assert.deepEqual(mismatch.conflicts, ['frag'])
+  assert.equal(mismatch.draft, undefined)
+  const partial = reviewLevels(p, observed, { skipped: ['frag'] })
+  assert.ok(partial.pending.includes(5))
+  assert.deepEqual(observed, { frag: 1.25, damage: 10 })
+  p.ext.archBundle = 1
+  const corrected = reviewLevels(p, observed)
+  assert.deepEqual(corrected.conflicts, [])
+  assert.equal(corrected.fixed[5], 0)
+  assert.ok(corrected.inferred.includes(5))
+  assert.deepEqual(p.up, {})
+  assert.throws(() => reviewLevels(p, observed, { skipped: ['frag', 'damage'] }))
+})
+
+test('Inferred, confirmed and pending levels count each active upgrade once', () => {
+  const p = { ...blank(), level: 6, up: { 3: 2 } }
+  const original = structuredClone(p)
+  const result = reviewLevels(p, { damage: 14 }, { answers: { 9: 2 } })
+  assert.deepEqual(result.confirmed, [9])
+  assert.deepEqual(result.inferred, [15])
+  assert.equal(result.draft.up[15], 1)
+  assert.ok(result.pending.includes(3))
+  assert.equal(result.draft.up[3], 2)
+  assert.equal(result.draft.up[8], undefined)
+  const all = [...result.inferred, ...result.confirmed, ...result.pending].sort((a, b) => a - b)
+  assert.deepEqual(all, available(p))
+  const keep = reviewLevels(p, { damage: 14 }, { keep: true })
+  assert.deepEqual(keep.confirmed, [3])
+  assert.deepEqual(keep.domains[9], [0, 2, 4])
+  assert.deepEqual(p, original)
+  assert.equal(reviewLevels(p, { damage: 14 }, { answers: { 9: 3 } }).draft, undefined)
 })

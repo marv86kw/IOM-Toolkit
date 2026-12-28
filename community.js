@@ -12,6 +12,14 @@ if (feedback) feedback.onclick = openFeedback
 // Newest first. This is the toolkit version, separate from a player's game export.
 const releases = [
   {
+    version: 'v0.1.1',
+    date: '29 Dec 2026',
+    changes: [
+      'My Game now shows how many upgrades were inferred, confirmed or still need a check.',
+      'Keep unmatched readings visible while you review bonuses or continue with the other stats.',
+    ],
+  },
+  {
     version: 'v0.1.0',
     date: '29 Dec 2026',
     changes: [

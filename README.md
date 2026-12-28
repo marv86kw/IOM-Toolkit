@@ -117,13 +117,13 @@ The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.n
 
 ## Finding upgrade levels
 
-In **My Game**, set cards and account bonuses, then open **Find upgrades from stats**. Read a full-width portrait screenshot of the English two-column stats panel or type any available readings. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
+In **My Game**, paste your game JSON and add your miner stats and card screenshots. Select **Review stats**. You can also start from **Enter manually**. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
 
 The local reader matches numeric glyphs and separators on the miner stats and Digsite screens. It reads card border colors in the fixed Archaeology grid. You can correct the grades or restore a backup. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. Images stay on the device. Test data holds the two Digsite images for review until the sample is saved, removed or reset.
 
-The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. This is conservative constraint filtering, not an exhaustive proof of joint feasibility. Incorrect assumptions or an unsupported bonus can bias the result. Conflicts stop application.
+The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. A single candidate depends on correct readings and bonuses. The solver does not prove that all upgrades are jointly feasible.
 
-Enter a known level and choose **Recalculate** to narrow the rest. Unresolved fields keep prior values or zero and are flagged for review. **Apply to My Game** edits the draft. Save explicitly to keep it. Use **Below max** when only a few upgrades are unfinished. Search by name to edit a maxed row.
+**Calculate upgrades** opens the review. An unmatched reading stays visible. For Fragment Gain, check Founder Lounge, Mythic chests, the Archaeology bundle, Divine Challenge 14 and Geoduck. You can explicitly exclude a reading for this calculation. Back on the stats step it is included again. The review shows inferred, confirmed and outstanding levels separately. **Review build** recalculates with the confirmed levels. Pending upgrades retain their previous values or zero. **Edit in My Game** returns to the draft. The final save writes the build to local storage.
 
 An `iom-tools/progress-1` update carries a profile with level, ascension, record, stat points, upgrades and selected account fields. Review it before saving. It preserves your existing card table, speed pool and omitted account fields. Full backups still replace the profile.
 

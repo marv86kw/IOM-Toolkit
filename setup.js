@@ -21,222 +21,360 @@ const field = (name, label, v, max = 1e9, step = 1, min = 0) =>
   (Number.isFinite(v) ? v : '') +
   '"></label>'
 
-function range(values) {
-  return values.length < 5 ? values.join(' / ') : values[0] + '–' + values.at(-1)
+const check = (name, title, value) =>
+  '<label class="toggle"><input type="checkbox" name="' +
+  name +
+  '"' +
+  (value ? ' checked' : '') +
+  '>' +
+  title +
+  '</label>'
+
+const accountKeys = ['founder', 'chests', 'geoduck', 'archBundle', 'dc14']
+function fragmentFields(x) {
+  return `<details id="bonusFields"><summary>Fragment bonuses</summary>
+    <div class="inputs">
+      ${field('founder', 'Founder Lounge', x.founder, 13)}
+      ${field('chests', 'Mythic chests', x.chests, 1e12)}
+    </div>
+    ${check('archBundle', 'Archaeology bundle', x.archBundle)}
+    ${check('dc14', 'Divine Challenge 14', x.dc14)}
+    ${check('geoduck', 'Geoduck tribute', x.geoduck)}
+  </details>`
 }
 
-export function setup(initial, modal, apply, scan = null) {
-  const example = initial.source === 'Example'
-  const base = example ? blank() : structuredClone(initial)
+// A mismatch is a property of the current inputs. The screenshot stays intact.
+// Re-run from scratch after each user decision so discarded constraints never leak.
+export function reviewLevels(
+  profile,
+  observed,
+  { rage = false, keep = false, answers = {}, skipped = [] } = {},
+) {
+  const included = Object.fromEntries(Object.entries(observed).filter(([key]) => !skipped.includes(key)))
+  const active = available(profile)
+  const known = {}
+  for (const id of active) {
+    if (keep && profile.up[id]) known[id] = profile.up[id]
+    if (answers[id] !== undefined) known[id] = answers[id]
+  }
+  const outcome = infer(profile, included, { rage, known })
+  if (outcome.conflicts.length) return outcome
+  if (Object.keys(profile.up).some((k) => profile.up[k] && !active.includes(+k)))
+    throw Error('An existing upgrade is locked at this level or Ascension.')
+  const inferred = active.filter((k) => k in outcome.fixed && !(k in known))
+  const confirmed = active.filter((k) => k in known)
+  const draft = { ...profile, up: { ...profile.up, ...outcome.fixed }, pending: outcome.pending }
+  return { ...outcome, inferred, confirmed, draft }
+}
+
+// Keep gaps visible. For instance, 0, 2 and 4 must never look like 0–4.
+function choices(values) {
+  if (values.length < 5) return values.join(' / ')
+  const runs = []
+  for (const n of values) {
+    const last = runs.at(-1)
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return runs.map(([lo, hi]) => (lo === hi ? lo : lo + '–' + hi)).join(', ')
+}
+
+function question(id, domain, value) {
+  const name = 'lock' + id
+  const title = upgrades[id][0].replaceAll('/', ' / ').replaceAll('&', ' & ')
+  const pick =
+    domain.length <= 4
+      ? `<select name="${name}"><option value="">—</option>` +
+        domain.map((v) => `<option ${value === v ? 'selected' : ''}>${v}</option>`).join('') +
+        '</select>'
+      : `<input name="${name}" type="number" min="${domain[0]}" max="${domain.at(-1)}" inputmode="numeric" step="1" placeholder="—" value="${value ?? ''}">`
+  return `<label class="upgrade-choice"><span>${title}<small>Levels · ${choices(domain)}</small></span>${pick}</label>`
+}
+
+function levels(title, ids, p) {
+  if (!ids.length) return ''
+  return (
+    `<details><summary>${title} · ${ids.length}</summary><table>` +
+    ids
+      .map((id) => `<tr><td>${upgrades[id][0]}</td><td>${p.up[id] || 0} / ${upCap(p, id)}</td></tr>`)
+      .join('') +
+    '</table></details>'
+  )
+}
+
+export function setup(initial, modal, apply, scan = null, save = null) {
+  const base = initial.source === 'Example' ? blank() : structuredClone(initial)
   modal(
-    'Find upgrade levels',
-    '<form id="setup">' +
-      '<label class="drop">Read stats screenshot<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>' +
-      '<p id="scanStatus" class="sub" role="status">Full-width English stats panel · Read on this device</p>' +
-      '<div class="inputs setup-main">' +
-      field('level', 'Arch level', base.level, 999, 1, 1) +
-      field('record', 'Highest stage', base.record, 999, 1, 1) +
-      '<label>Ascension<select name="asc">' +
-      ['None', 'I', 'II']
-        .map((name, i) => '<option value="' + i + '">' + name + '</option>')
-        .join('') +
-      '</select></label></div>' +
-      '<div class="head"><h3>Stat points</h3><span class="sub" id="allocation"></span></div><div class="inputs points">' +
-      names.map((name, i) => field('pt' + i, name, base.stats[i], 55)).join('') +
-      '</div>' +
-      '<p class="sub">' +
-      (example
-        ? 'Starting fresh. Example cards and bonuses are excluded.'
-        : 'Uses the cards and account bonuses in My Game.') +
-      '</p>' +
-      '<label class="toggle"><input type="checkbox" name="rage">Enrage active in the screenshot</label>' +
-      (Object.values(base.up).some(Boolean)
-        ? '<label class="toggle"><input type="checkbox" name="keep">Keep entered nonzero upgrade levels</label>'
-        : '') +
-      '<details id="observed"><summary>Check stats or enter them manually</summary><div class="inputs">' +
-      Object.entries(readings)
-        .map(([k, [title, unit]]) => field(k, title + ' ' + unit, undefined, 1e9, unit ? 'any' : 1))
-        .join('') +
-      '</div></details><div id="matches" aria-live="polite"></div>' +
-      '<div class="setup-actions"><button type="submit" class="primary" id="calculate">Find levels</button>' +
-      '<button type="button" class="primary" id="applyLevels" hidden>Apply to My Game</button></div></form>',
+    'Review stats',
+    `<form id="setup">
+    <ol class="wizard-steps" aria-label="Game import"><li>Stats</li><li>Upgrades</li><li>Review</li></ol>
+    <section id="statStep">
+      <label class="drop" ${scan ? 'hidden' : ''}>Read stats screenshot<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+      <p id="scanStatus" class="sub" role="status"></p>
+      <div class="inputs setup-main">
+        ${field('level', 'Arch level', base.level, 999, 1, 1)}
+        ${field('record', 'Highest stage', base.record, 999, 1, 1)}
+        <label>Ascension<select name="asc"><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label>
+        ${field('speed', 'Speed pool', base.speed, Number.MAX_SAFE_INTEGER)}
+      </div>
+      <div class="head"><h3>Stat points</h3><span class="sub" id="allocation"></span></div>
+      <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i], 55)).join('')}</div>
+      ${check('rage', 'Enrage active in screenshot')}
+      ${Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
+      <details id="observed"><summary>Miner stats</summary><div class="inputs">
+        ${Object.entries(readings)
+          .map(([k, [title, unit]]) => field(k, title + ' ' + unit, undefined, 1e9, unit ? 'any' : 1))
+          .join('')}
+      </div></details>
+      <div id="bonusHome">${fragmentFields(base.ext)}</div>
+    </section>
+    <section id="mismatch" hidden>
+      <div id="difference"></div><div id="bonusCheck"></div>
+      <button id="skipStats" class="quiet" type="button">Use other stats</button>
+    </section>
+    <section id="matches" hidden></section>
+    <section id="finish" hidden></section>
+    <p role="alert" id="wizardError" hidden></p>
+    <div class="setup-actions">
+      <button type="button" class="quiet" id="previous" hidden>Back</button>
+      <button type="submit" class="primary" id="calculate">Calculate upgrades</button>
+      <button type="submit" class="primary" id="applyLevels" hidden>Save game</button>
+    </div>
+  </form>`,
   )
   const form = document.getElementById('setup')
+  const dialog = form.closest('dialog')
+  const $ = (id) => form.querySelector('#' + id)
   const el = (name) => form.elements.namedItem(name)
-  const button = document.getElementById('applyLevels')
-  const calculate = document.getElementById('calculate')
-  const output = document.getElementById('matches')
-  const status = document.getElementById('scanStatus')
-  let result = null,
-    anchors = {}
-  el('asc').value = base.asc
-  function countPoints() {
-    const used = names.reduce(
-      (n, _, i) => n + (el('pt' + i).disabled ? 0 : Number(el('pt' + i).value)),
-      0,
+  const title = dialog.querySelector('h2')
+  title.id = 'importTitle'
+  title.tabIndex = -1
+  const skipped = new Set()
+  const answers = {}
+  let step, report, current, conflicts, retryFrom
+  const observed = () =>
+    Object.fromEntries(
+      Object.keys(readings)
+        .filter((k) => el(k).value !== '')
+        .map((k) => [k, el(k).valueAsNumber]),
     )
-    document.getElementById('allocation').textContent = used + ' assigned'
+  const statText = (k) => readings[k][0] + ' ' + el(k).value + readings[k][1]
+  function page(id, heading, action, index) {
+    step = id
+    for (const name of ['statStep', 'mismatch', 'matches', 'finish']) $(name).hidden = name !== id
+    title.textContent = heading
+    form.querySelectorAll('.wizard-steps li').forEach((li, i) => {
+      li.classList.toggle('done', i < index)
+      if (i === index) li.setAttribute('aria-current', 'step')
+      else li.removeAttribute('aria-current')
+    })
+    $('previous').hidden = id === 'statStep'
+    $('previous').textContent = 'Back'
+    $('calculate').hidden = id === 'finish'
+    $('applyLevels').hidden = id !== 'finish'
+    $('calculate').textContent = action
+    $('wizardError').hidden = true
+    dialog.scrollTop = 0
+    title.focus({ preventScroll: true })
   }
-  function showPoints() {
-    for (let i = 0; i < 7; i++) {
+  function error(message) {
+    $('wizardError').textContent = message
+    $('wizardError').hidden = false
+    $('wizardError').scrollIntoView({ block: 'center' })
+  }
+  function statsPage() {
+    $('bonusHome').append($('bonusFields'))
+    $('matches').replaceChildren()
+    skipped.clear()
+    page('statStep', 'Review stats', 'Calculate upgrades', 0)
+  }
+  function countPoints() {
+    let used = 0
+    names.forEach((_, i) => {
       const input = el('pt' + i)
-      input.required = true
       input.disabled = i >= 5 + Number(el('asc').value)
-      input.parentNode.hidden = input.disabled
-    }
-    countPoints()
+      input.parentElement.hidden = input.disabled
+      if (!input.disabled) used += Number(input.value)
+    })
+    $('allocation').textContent = used + ' assigned'
   }
-  for (const key of ['level', 'record']) el(key).required = true
-  showPoints()
-  function invalidate() {
-    button.hidden = true
-    result = null
-    calculate.textContent = 'Find levels'
-    output.replaceChildren()
-    anchors = {}
+  function showScan(data) {
+    for (const k of Object.keys(readings)) el(k).value = data[k] ?? ''
+    for (const k of ['level', 'record']) if (data[k]) el(k).value = data[k]
+    $('scanStatus').textContent = Object.keys(data).length + ' of 27 values read'
+    $('scanStatus').className = 'sub good'
+    $('observed').open = false
   }
-  form.oninput = (e) => {
-    if (e.target.name.startsWith('pt')) countPoints()
-    if (e.target.name.startsWith('lock')) {
-      result = null
-      button.hidden = true
-      calculate.textContent = 'Recalculate'
-      const id = e.target.name.slice(4)
-      if (e.target.value === '') delete anchors[id]
-      else anchors[id] = e.target.valueAsNumber
-    } else {
-      invalidate()
-      if (e.target.name === 'asc') showPoints()
-    }
+  el('asc').value = base.asc
+  for (const name of ['record', 'level', 'speed', 'founder', 'chests', ...names.map((_, i) => 'pt' + i)])
+    el(name).required = true
+  if (scan) showScan(scan)
+  else {
+    $('scanStatus').textContent = 'Manual entry or screenshot'
+    $('observed').open = true
   }
+  countPoints()
+  statsPage()
   el('photo').onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
-    invalidate()
-    for (const key of Object.keys(readings)) el(key).value = ''
-    calculate.disabled = true
-    e.target.disabled = true
+    $('calculate').disabled = e.target.disabled = true
     try {
-      const data = await readPanel(file)
-      for (const [k, v] of Object.entries(data)) el(k).value = v
-      const count = Object.keys(data).length
-      status.textContent = count + ' of 27 values read. Check level, ascension, points and stats.'
-      status.className = 'sub good'
-      form.querySelector('#observed').open = true
+      showScan(await readPanel(file))
+      for (const id of Object.keys(answers)) delete answers[id]
     } catch (err) {
-      status.className = 'sub bad'
-      status.textContent = err.message
+      error(err.message)
     } finally {
-      calculate.disabled = false
-      e.target.disabled = false
+      $('calculate').disabled = e.target.disabled = false
       e.target.value = ''
     }
   }
-  if (scan) {
-    for (const [k,v] of Object.entries(scan)) el(k).value = v
-    status.textContent = Object.keys(scan).length+' values read. Confirm ascension, points and Enrage.'
-    status.className = 'sub good'
-    form.querySelector('#observed').open = true
-    form.querySelector('.drop').hidden = true
-  }
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    if (calculate.disabled) return
-    for (const node of form.querySelectorAll('.conflict')) node.classList.remove('conflict')
-    button.hidden = true
-    output.replaceChildren()
+  function profile() {
     const p = structuredClone(base)
+    p.speed = el('speed').valueAsNumber
     p.level = el('level').valueAsNumber
     p.record = el('record').valueAsNumber
     p.asc = Number(el('asc').value)
     p.stats = names.map((_, i) => (el('pt' + i).disabled ? 0 : el('pt' + i).valueAsNumber))
-    const observed = {}
-    for (const k of Object.keys(readings)) if (el(k).value !== '') observed[k] = el(k).valueAsNumber
-    const known = { ...anchors }
-    if (el('keep')?.checked) for (const k of available(p)) if (p.up[k]) known[k] = p.up[k]
+    for (const k of accountKeys) {
+      const input = el(k)
+      const v = input.type === 'checkbox' ? Number(input.checked) : input.valueAsNumber
+      if (p.ext[k] !== v) p.from = p.from.filter((key) => key !== k)
+      p.ext[k] = v
+    }
+    return p
+  }
+  function note() {
+    if (!skipped.size) return ''
+    return `<div class="held-stat">Excluded from calculation · ${[...skipped].map(statText).join(', ')}</div>`
+  }
+  function showMismatch(keys, from) {
+    conflicts = keys
+    retryFrom = from
+    const frag = keys.includes('frag')
+    $('difference').innerHTML = `<div class="held-stat"><b>${keys.map(statText).join(' · ')}</b>
+      <div>${frag ? 'No match with these bonuses and points.' : 'No match with the current build.'}</div></div>`
+    if (frag) {
+      $('bonusCheck').append($('bonusFields'))
+      $('bonusFields').open = true
+    } else $('bonusHome').append($('bonusFields'))
+    $('skipStats').hidden = !Object.keys(observed()).some(
+      (k) => !skipped.has(k) && !keys.includes(k) && (el('asc').value === '2' || !k.startsWith('gleam')),
+    )
+    $('skipStats').textContent =
+      keys.length === 1
+        ? 'Continue without ' + readings[keys[0]][0].toLowerCase()
+        : 'Continue without these ' + keys.length + ' readings'
+    page(
+      'mismatch',
+      'Check ' + (keys.length === 1 ? readings[keys[0]][0].toLowerCase() : 'stats'),
+      frag ? 'Recalculate' : from === 'matches' ? 'Review levels' : 'Review stats',
+      1,
+    )
+    if (!frag) $('previous').hidden = true
+  }
+  function counts(found, entered, pending) {
+    return `<div class="wizard-counts" aria-live="polite">
+      <span><strong>${found}</strong>Inferred</span><span><strong data-confirmed>${entered}</strong>Confirmed</span>
+      <span><strong data-left>${pending}</strong>To check</span></div>`
+  }
+  function showQuestions() {
+    const { inferred, confirmed, pending, domains, draft } = report
+    $('matches').innerHTML =
+      counts(inferred.length, confirmed.length, pending.length) +
+      note() +
+      '<h3>Confirm upgrade levels</h3>' +
+      pending.map((k) => question(k, domains[k], answers[k])).join('') +
+      levels('Inferred upgrades', inferred, draft) +
+      levels('Saved upgrades', confirmed, draft)
+    page('matches', 'Your upgrades', 'Review build', 1)
+    countAnswers()
+  }
+  function countAnswers() {
+    const n = report.pending.filter((id) => answers[id] !== undefined).length
+    $('matches').querySelector('[data-left]').textContent = report.pending.length - n
+    $('matches').querySelector('[data-confirmed]').textContent = report.confirmed.length + n
+  }
+  function finish(result) {
+    current = validate(result.draft)
+    const { pending, confirmed, inferred } = result
+    $('finish').innerHTML =
+      counts(inferred.length, confirmed.length, pending.length) +
+      note() +
+      `<div class="build-line">Level ${current.level} · Stage ${current.record} · Ascension ${['0', 'I', 'II'][current.asc]}</div>` +
+      (pending.length
+        ? '<p class="sub">Pending upgrades keep the previous level or default to 0.</p>' +
+          levels('Still to check', pending, current)
+        : '') +
+      levels('Confirmed upgrades', confirmed, current) +
+      levels('Inferred upgrades', inferred, current) +
+      '<button type="button" class="quiet" id="editDraft">Edit in My Game</button>'
+    $('editDraft').onclick = () => accept(false)
+    $('applyLevels').textContent = save
+      ? pending.length
+        ? 'Save with ' + pending.length + ' pending'
+        : 'Save game'
+      : 'Apply to My Game'
+    page('finish', pending.length ? 'Review build' : 'Ready to save', '', 2)
+  }
+  function accept(direct) {
+    dialog.close()
+    if (direct && save) save(current)
+    else apply(current)
+  }
+  function calculate(from) {
     try {
-      const { fixed, pending, domains, conflicts } = infer(p, observed, {
+      const res = reviewLevels(profile(), observed(), {
+        skipped: [...skipped],
         rage: el('rage').checked,
-        known,
+        keep: el('keep')?.checked,
+        answers: from === 'matches' ? answers : {},
       })
-      if (conflicts.length) {
-        const locked = Object.keys(anchors).length
-        form.querySelector('#observed').open = true
-        output.innerHTML =
-          '<p class="bad">Check ' +
-          conflicts.map((k) => readings[k][0]).join(', ') +
-          '. These values conflict with the model. Verify points, bonuses and Enrage.</p>' +
-          '<button type="button" class="quiet" id="dismissStats">Clear flagged readings</button>' +
-          (locked
-            ? '<button type="button" class="quiet" id="retryKnown">Reset known levels</button>'
-            : '')
-        if (locked)
-          document.getElementById('retryKnown').onclick = () => {
-            anchors = {}
-            form.requestSubmit()
-          }
-        for (const k of conflicts) el(k).classList.add('conflict')
-        document.getElementById('dismissStats').onclick = () => {
-          for (const k of conflicts) el(k).value = ''
-          for (const input of form.querySelectorAll('.conflict')) input.classList.remove('conflict')
-          form.requestSubmit()
+      if (res.conflicts.length) return showMismatch(res.conflicts, from)
+      if (from === 'statStep') {
+        report = res
+        // Keep earlier answers only where they still fit the edited inputs.
+        for (const k of Object.keys(answers)) {
+          if (!report.pending.includes(+k) || !report.domains[k].includes(answers[k])) delete answers[k]
         }
-        return
+        if (report.pending.length) return showQuestions()
       }
-      const active = available(p)
-      for (const k of Object.keys(p.up))
-        if (!active.includes(Number(k)) && p.up[k])
-          throw Error(
-            'An existing upgrade would be locked. Check your level and ascension or start a new profile.',
-          )
-      const solved = active.filter((k) => k in fixed && !(k in known))
-      const rows = active.filter((k) => pending.includes(k) || k in anchors)
-      const list = rows
-        .map((k) =>
-          field('lock' + k, upgrades[k][0], anchors[k], upCap(p, k)).replace(
-            'type="number"',
-            'placeholder="' + range(domains[k]) + '" type="number"',
-          ),
-        )
-        .join('')
-      output.innerHTML =
-        '<div class="counts"><strong>' +
-        solved.length +
-        ' inferred</strong><span>' +
-        Object.keys(known).length +
-        ' entered</span><span>' +
-        pending.length +
-        ' to check</span></div>' +
-        (solved.length
-          ? '<details><summary>Inferred upgrades</summary><table>' +
-            solved
-              .map(
-                (k) =>
-                  '<tr><td>' +
-                  upgrades[k][0] +
-                  '</td><td>' +
-                  fixed[k] +
-                  ' / ' +
-                  upCap(p, k) +
-                  '</td></tr>',
-              )
-              .join('') +
-            '</table></details>'
-          : '') +
-        (pending.length
-          ? '<p class="sub">Enter known levels to narrow the rest. Unresolved fields keep their previous values or zero.</p>'
-          : '') +
-        (rows.length ? '<div class="inputs">' + list + '</div>' : '')
-      // Never replace unknowns with a plausible-looking value.
-      Object.assign(p.up, fixed)
-      p.pending = pending
-      result = validate(p)
-      button.hidden = false
-      calculate.textContent = 'Recalculate'
+      finish(res)
     } catch (err) {
-      output.textContent = err.message
-    } finally {
-      output.scrollIntoView({ block: 'start' })
+      error(err.message)
+    }
+  }
+  function goBack() {
+    if ((step === 'mismatch' && retryFrom === 'matches') || (step === 'finish' && report.pending.length))
+      return showQuestions()
+    const flagged = step === 'mismatch' ? conflicts[0] : null
+    statsPage()
+    if (flagged) {
+      $('observed').open = true
+      el(flagged).focus()
+      el(flagged).scrollIntoView({ block: 'center' })
+    }
+  }
+  $('previous').onclick = goBack
+  $('skipStats').onclick = () => {
+    if (!form.reportValidity()) return
+    for (const k of conflicts) skipped.add(k)
+    calculate(retryFrom)
+  }
+  form.oninput = (e) => {
+    $('wizardError').hidden = true
+    const input = e.target
+    const name = input.name
+    if (name.startsWith('lock')) {
+      const id = name.slice(4)
+      const v = Number(input.value)
+      const valid = input.value === '' || report.domains[id].includes(v)
+      input.setCustomValidity(valid ? '' : 'Choose one of the listed levels.')
+      if (!valid || input.value === '') delete answers[id]
+      else answers[id] = v
+      countAnswers()
+    } else if (step === 'statStep') {
+      if (name === 'asc' || name.startsWith('pt')) countPoints()
     }
   }
   form.addEventListener(
@@ -247,10 +385,11 @@ export function setup(initial, modal, apply, scan = null) {
     },
     true,
   )
-  form.addEventListener('input', (e) => e.target.classList.remove('conflict'))
-  button.onclick = () => {
-    if (!result) return
-    document.getElementById('dialog').close()
-    apply(result)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    if ($('calculate').disabled) return
+    if (step === 'finish') accept(true)
+    else if (step === 'mismatch' && !conflicts.includes('frag')) goBack()
+    else calculate(step === 'mismatch' ? retryFrom : step)
   }
 }

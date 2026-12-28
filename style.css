@@ -1116,46 +1116,158 @@ dialog:has(#setup) {
   accent-color: var(--gold);
 }
 #setup .setup-main {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-#setup .conflict {
-  border-color: #ff8a72;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #setup .inputs label {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#setup .inputs input::placeholder {
-  font-size: 0.8rem;
+#setup .inputs input,
+#setup .inputs select {
+  padding-left: 10px;
 }
-#matches {
-  margin-top: 18px;
-  scroll-margin-top: 20px;
+#setup .inputs input {
+  padding-right: 5px;
 }
-.counts {
-  font-size: 0.88rem;
-  justify-content: space-between;
-  color: var(--soft);
-  flex-wrap: wrap;
+#importTitle:focus {
+  outline: none;
 }
-.counts strong {
+#setup .wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  color: var(--gray);
+  font-size: 13px;
+  font-weight: 600;
+  counter-reset: step;
+}
+.wizard-steps li {
+  counter-increment: step;
+  border-top: 3px solid var(--line);
+  padding-top: 7px;
+}
+.wizard-steps li::before {
+  content: counter(step) '  ';
+  font-variant-numeric: tabular-nums;
+}
+.wizard-steps [aria-current] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.wizard-steps .done {
+  border-color: var(--mint);
   color: var(--mint);
+}
+.wizard-counts {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 0;
+  margin: 0 0 16px;
+  font-size: .82rem;
+  color: var(--soft);
+  text-align: center;
+}
+.wizard-counts span + span {
+  border-left: 1px solid var(--line);
+}
+.wizard-counts strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.42rem;
+}
+.wizard-counts span:first-child strong {
+  color: var(--mint);
+}
+.wizard-counts [data-left], #setup .upgrade-choice small {
+  color: var(--gold);
+}
+#setup .upgrade-choice {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 85px;
+  align-items: center;
+  gap: 10px;
+  font-size: .92rem;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+#setup .upgrade-choice small {
+  display: block;
+  font-size: .8rem;
+  margin-top: 4px;
+}
+#setup .upgrade-choice:has(+ details) {
+  border: none;
+}
+#setup .upgrade-choice span {
+  overflow-wrap: anywhere;
+}
+#setup .upgrade-choice input, #setup .upgrade-choice select {
+  min-height: 43px;
+  font-size: 1rem;
+}
+#setup td:last-child {
+  white-space: nowrap;
+  padding-left: 10px;
+}
+#setup td {
+  font-size: .87rem;
+}
+.held-stat, #wizardError {
+  padding: 12px 14px;
+  background: #302922;
+  color: #ffda9d;
+  font-size: 14px;
+  border: 1px solid #594835;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.held-stat div {
+  margin-top: 2px;
+  color: #e4d7c4;
+}
+#skipStats, #editDraft {
+  font-size: 14px;
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  padding: 6px 0;
+  margin-top: 10px;
+  text-align: left;
+}
+#setup .build-line {
+  font-size: .92rem;
+  font-weight: 550;
+}
+#setup :is(input,select) {
+  scroll-margin: 20px 0 98px;
 }
 .setup-actions {
   position: sticky;
   bottom: 0;
   justify-content: flex-end;
   padding: 14px 0;
-  background: var(--panel);
+  background: #1c1e2a;
   margin-top: 12px;
   border-top: 1px solid var(--line);
 }
 .setup-actions .primary {
   padding: 0 17px;
 }
-.setup-actions:has(#applyLevels:not([hidden])) #calculate {
-  background: none;
-  color: var(--soft);
+.setup-actions #previous {
+  margin-right: auto;
+  min-height: 44px;
+}
+@media (max-width: 370px) {
+  #setup .wizard-steps, #setup .wizard-counts {
+    font-size: 12px;
+  }
 }
 @media (max-width: 620px) {
   dialog:has(#setup) {

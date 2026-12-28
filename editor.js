@@ -230,19 +230,15 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.innerHTML =
       '<section class="panel edit">' +
       '<div class="head"><h2>My Game</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
-      '<p class="intake-lead">Paste your game JSON, then add screenshots of your miner stats and cards. A saved IOM Tools backup covers all three.</p>' +
+      '<h3 class="intake-lead">Import game data</h3>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
       '<div class="draft-actions"><button type="button" id="openFields" class="outlined" ' +
       (manual ? 'hidden' : '') +
       '>' +
-      (p.source === 'Example' ? 'Enter manually' : 'Review &amp; edit build') +
+      (p.source === 'Example' ? 'Enter manually' : 'Edit manually') +
       '</button>' +
       '<button type="button" class="quiet" id="readStats">' +
-      (stats
-        ? reviewedStats
-          ? 'Recheck stats'
-          : 'Review stats &amp; find upgrades'
-        : 'Find upgrades manually') +
+      (stats ? (reviewedStats ? 'Recheck stats' : 'Review stats →') : 'Find upgrades manually') +
       '</button></div>' +
       '<p class="intake-lead" id="draftTip"></p>' +
       '<div id="gameFields" ' +
@@ -303,15 +299,9 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.querySelector('#readStats').hidden = !manual && !stats
     form.querySelector('.bottom').hidden = !manual && !backup
     form.querySelector('#backup').hidden = p.source === 'Example' && !manual
-    const showTip =
-      p.source === 'Example'
-        ? 'Files stay on this device. Your example build stays separate.'
-        : stats && !reviewedStats
-          ? 'Check your stat points and ascension before finding upgrade levels.'
-          : backup
-            ? 'Backup loaded. Save game to use this build.'
-            : 'Check your ascension, speed pool, points and any missing upgrades before saving.'
-    form.querySelector('#draftTip').textContent = showTip
+    const tip = form.querySelector('#draftTip')
+    tip.textContent = backup ? 'Backup loaded' : p.source === 'Example' ? 'Processed on this device' : ''
+    tip.hidden = !tip.textContent
     const reviewLink = document.querySelector('#hero .review-link')
     if (reviewLink)
       reviewLink.onclick = () => {
@@ -370,6 +360,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           notify('Draft updated. Save game to keep it.')
         },
         stats,
+        save,
       )
     form.querySelector('#cancel').onclick = restore
     form.querySelector('#fresh').onclick = () => {
