@@ -2,6 +2,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { onRequest } from './samples.js'
+import { ownerRoute } from './owner-api.js'
 import { openDatabase } from './local-db.js'
 const env=openDatabase()
 const port=Number(process.argv[2] || 4176)
@@ -14,11 +15,12 @@ createServer(async(req,res)=>{
     if(path.startsWith('/api/')) {
       const opts={method:req.method,headers:req.headers}
       if(req.method==='POST'){opts.duplex='half';opts.body=req}
-      const r=await onRequest({env,request:new Request(origin+path,opts)})
+      const request=new Request(origin+path,opts)
+      const r=path.startsWith('/api/admin/') ? await ownerRoute(request,env.DB,undefined,origin) : await onRequest({env,request})
       res.writeHead(r.status,Object.fromEntries(r.headers))
       return res.end(Buffer.from(await r.arrayBuffer()))
     }
-    const file=path==='/'?'index.html':path==='/pilot'?'pilot.html':path==='/thanks'?'thanks.html':path.slice(1)
+    const file=path==='/'?'index.html':path==='/admin'?'admin.html':path==='/pilot'?'pilot.html':path==='/thanks'?'thanks.html':path.slice(1)
     if(!/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt|webp)$/.test(file)) throw Error()
     const data=await readFile('./'+file)
     res.writeHead(200,{...policies,'Content-Type':types[file.split('.')[1]]+'; charset=utf-8'})

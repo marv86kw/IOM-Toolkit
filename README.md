@@ -39,7 +39,7 @@ UPDATE samples SET status='accepted' WHERE rowid=? AND status='pending';
 
 ### Feedback and credits
 
-Use the private Cloudflare D1 console for the project database. There is no public inbox, login, Discord bot, email alert or automatic issue creation. The first use of the community endpoints installs the two additive tables in `community-db.js` if missing. Existing samples stay unchanged. Never commit database exports or private messages to the repository.
+Use the owner workspace at `/admin`. The private D1 console is a fallback for manual review. There is no public inbox, Discord bot, email alert or automatic issue creation. The first use of the community endpoints installs the two additive tables in `community-db.js` if missing. Existing samples stay unchanged. Never commit database exports or private messages to the repository.
 
 The form accepts up to 800 characters and records the selected type, page, timestamp and optional Discord name. The random message ID prevents duplicate retries. The inbox accepts up to 30 new messages per minute across the site. This is a small-beta limit, not a replacement for abuse monitoring.
 
@@ -158,3 +158,13 @@ The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed
 Resource labels use system-font initials and color, with no game sprites.
 
 The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.
+
+## Owner workspace
+
+Open /admin on the production site and choose the private owner JSON file. The sign-in page is public. Only the production origin can request data. A short-lived signed proof establishes a 30-minute session held in tab memory. Lock ends it early. D1 keeps only the session digest, consumed nonce and expiry. Expired entries are removed on the next login. The local development server uses a separate, temporary database.
+
+Keep the private file out of Git, messages, public storage and project uploads. Possession grants owner access. To rotate, generate a new P-256 signing key pair offline, store the private JWK in a private file under the key field with format iom-owner/1 and replace only ownerPublic in owner-api.js with the public JWK. Redeploy. Sessions are scoped to the verification key. Never reuse or restore a compromised key.
+
+Use Feedback and Test data to review each submission. Credits requires a separate approval per contribution. Reopening or excluding a submission revokes its approval. Other approved contributions can still list the same handle.
+
+Model lab runs the current engine locally against accepted windows. It compares yield rates across different clocks and reports exclusions. It does not validate a maximum floor from end-of-window snapshots. The nearest-neighbor and median comparisons use earlier submission dates only. Game versions and ascensions are matched. Repeated builds are grouped, but different builds may belong to the same anonymous player. Validate conclusions with independent players. Practice data is generated on demand and never submitted.

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101119" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Owner · IOM Tools</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <script type="module" src="/admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap flex">
+        <a class="brand" href="/">
+          <svg width="26" height="32" viewBox="0 0 36 40" aria-hidden="true">
+            <path d="M18 1 27 10 30 31 18 35 6 31 9 10Z" fill="#ffcc70" />
+            <path d="M18 1 27 10 30 31 18 35Z" fill="#c17b35" />
+            <path d="M9 10 18 1 27 10 18 14Z" fill="#ffe6a8" />
+            <path d="M4 33 18 37 32 33" stroke="#ffc566" stroke-width="3" fill="none" /></svg
+          >IOM <span>Tools</span></a
+        ><small class="chip">Owner</small>
+        <div id="tools" class="flex" hidden>
+          <button id="refresh">Refresh</button><button id="lock">Lock</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="gate" class="card">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 48 48"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          aria-hidden="true"
+        >
+          <path d="M14 23v-7a10 10 0 0120 0v7" />
+          <rect x="8" y="22" width="32" height="21" rx="6" />
+          <path d="M24 30v6" />
+        </svg>
+        <h1>Owner sign-in</h1>
+        <p>
+          Select your private IOM key file to unlock this tab for 30 minutes. The file stays on this
+          device.
+        </p>
+        <input id="key" type="file" accept=".json,application/json" hidden />
+        <button class="primary" id="unlock">Choose owner key</button>
+      </section>
+      <p id="notice" role="status"></p>
+      <div id="desk" hidden>
+        <nav aria-label="Owner tools">
+          <button id="feedback">Feedback</button><button id="samples">Test data</button
+          ><button id="credits">Credits</button><button id="models">Model lab</button>
+        </nav>
+        <section id="queue">
+          <div class="flex head">
+            <h1 id="heading"></h1>
+            <select id="filter" aria-label="Filter by status"></select>
+          </div>
+          <div id="list"></div>
+          <button id="more" hidden>Show more</button>
+        </section>
+        <section id="lab" hidden>
+          <div class="flex head">
+            <h1>Model lab</h1>
+            <button id="demo">Try sample data</button>
+          </div>
+          <div id="example" hidden>
+            Practice dataset · Synthetic observations. No player records or changes.
+          </div>
+          <div class="flex filters">
+            <select id="reward" aria-label="Reward"></select
+            ><select id="version" aria-label="Game version"></select>
+            <label><input type="checkbox" id="exact" /> Exact counters only</label>
+          </div>
+          <div id="results" aria-live="polite"></div>
+          <details class="card">
+            <summary>How to read the results</summary>
+            <p>
+              Each point is one accepted window in rabbit mode without manual taps. Use My Game or a
+              complete backup with confirmed upgrades. Partial profiles stay available for review.
+            </p>
+            <p>
+              Each prediction pools 128 complete digs using the current engine and fixed seeds. We carry
+              speed across digs, starting from the first speed reading or the backup. This estimates
+              long-run yield, so partial digs and ability timing can move a short window.
+            </p>
+            <p>
+              We compare observed gain per 1,000 net banked seconds with predicted gain per 1,000
+              simulated seconds. Differences can include real-time bank changes. A second is not a swing.
+              XP needs an unchanged level. Rounded readings are marked ≈.
+            </p>
+            <p>
+              WAPE divides total absolute error by total observed yield. Bias uses signed errors with
+              positive values for overprediction. MAE is mean absolute error in yield units. Each window
+              enters once. A zero total has no percentage error.
+            </p>
+            <p>
+              Model comparisons use the same windows. Five nearest neighbors and the median use only
+              earlier UTC submission days, within the same ascension and reported game version. Missing
+              versions form their own group. We pool repeated builds, omit the target build, and match on
+              level, stamina, allocation and simulated yield. A player can have more than one build.
+            </p>
+            <p>
+              Drift splits distinct submission days into earlier and later halves, with at least ten
+              observations on each side. KS measures distribution separation from 0 to 1. A shift can
+              reflect the mix of players. These diagnostics do not retrain the simulator.
+            </p>
+          </details>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

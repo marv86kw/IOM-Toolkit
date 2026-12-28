@@ -1,0 +1,181 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { openDatabase } from './local-db.js'
+import { ownerRoute } from './owner-api.js'
+import { onRequest } from './samples.js'
+import { demo } from './profile.js'
+import { imported, sample } from './pilot-data.js'
+import { contribution, windowKey } from './submission.js'
+import { metrics, forecasts, distance, drift, evaluate } from './accuracy.js'
+const origin = 'https://iom-tools.pages.dev'
+async function setup() {
+  const env = openDatabase()
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify',
+  ])
+  const pub = await crypto.subtle.exportKey('jwk', pair.publicKey)
+  let token
+  const send = (route, data = {}, site = origin, auth = token) =>
+    ownerRoute(
+      new Request(origin + '/api/admin/' + route, {
+        method: 'POST',
+        headers: { origin: site, 'content-type': 'application/json', authorization: 'Bearer ' + auth },
+        body: JSON.stringify(data),
+      }),
+      env.DB,
+      pub,
+    )
+  async function proof(time = Date.now()) {
+    const nonce = crypto.randomUUID()
+    const sig = await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      pair.privateKey,
+      new TextEncoder().encode(JSON.stringify(['iom-owner/1', origin, nonce, time])),
+    )
+    return { nonce, time, signature: Buffer.from(sig).toString('base64') }
+  }
+  const login = async () => {
+    const p = await proof()
+    const r = await send('login', p)
+    assert.equal(r.status, 200)
+    token = (await r.json()).token
+    return p
+  }
+  const submit = async (route, data) =>
+    assert.equal(
+      (
+        await onRequest({
+          env,
+          request: new Request(origin + '/api/' + route, {
+            method: 'POST',
+            headers: { origin, 'content-type': 'application/json' },
+            body: JSON.stringify({ ...data, consent: true }),
+          }),
+        })
+      ).status,
+      202,
+    )
+  const names = async () =>
+    (await (await onRequest({ env, request: new Request(origin + '/api/credits') })).json()).credits
+  return { login, send, proof, submit, names, env }
+}
+test('Only fresh owner proofs create sessions. Lock, expiry and stale proofs block access.', async () => {
+  const { send, login, env, proof } = await setup()
+  const list = { kind: 'feedback', cursor: 0 }
+  assert.equal((await send('list', list)).status, 401)
+  assert.equal((await send('review', {})).status, 401)
+  assert.equal((await send('login', await proof(Date.now() - 120000))).status, 401)
+  assert.equal((await send('login', { ...(await proof()), nonce: crypto.randomUUID() })).status, 401)
+  const once = await login()
+  assert.equal((await send('login', once)).status, 401)
+  assert.equal((await send('list', list, 'https://example.com')).status, 403)
+  const response = await send('list', list)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('Cache-Control'), /no-store/)
+  assert.equal((await send('lock')).status, 200)
+  assert.equal((await send('list', list)).status, 401)
+  assert.equal((await send('login', once)).status, 401)
+  await login()
+  env.sql.exec('UPDATE owner_sessions SET expires=1')
+  assert.equal((await send('list', list)).status, 401)
+})
+test('Feedback needs separate review, consent and publication. Stale edits fail.', async () => {
+  const { login, send, submit, names } = await setup()
+  await login()
+  for (const publish of [false, true]) {
+    const id = crypto.randomUUID()
+    await submit('feedback', {
+      format: 'iom-feedback/1',
+      id,
+      kind: 'bug',
+      area: 'Planner',
+      message: 'test',
+      discord: 'test_handle',
+      publish,
+    })
+    const base = { kind: 'feedback', id, from: 'pending', to: 'reviewed', was: 0, approve: 0 }
+    const update = async (data) => (await send('review', { ...base, ...data })).status
+    assert.equal(await update({ approve: 1 }), 400)
+    assert.equal(await update({}), 200)
+    assert.equal(await update({}), 409)
+    assert.equal(await update({ from: 'reviewed', approve: 1 }), publish ? 200 : 409)
+    assert.equal((await names()).length, Number(publish))
+    if (publish) {
+      assert.equal(await update({ from: 'reviewed', was: 1, to: 'excluded' }), 200)
+      assert.deepEqual(await names(), [])
+    }
+  }
+})
+function windowData() {
+  const p = demo(),
+    base = imported(JSON.stringify({ format: 'iom-tools/1', profile: p }))
+  const w = sample(
+    { before: { bank: '40k', rare: '60' }, after: { bank: '20k', rare: '160' } },
+    {},
+    { mode: 'rabbit', taps: 'none' },
+  )
+  return contribution({ base, level: p.level, asc: p.asc }, [w])
+}
+test('Test data updates totals, cannot invent credit and withdraws published names on reopening', async () => {
+  const { login, send, submit, names, env } = await setup()
+  await login()
+  const data = windowData()
+  await submit('samples', { ...data, credit: { publish: true, discord: 'example' } })
+  const id = windowKey(data.windows[0])
+  const listed = await (await send('list', { kind: 'samples', cursor: 0 })).json()
+  assert.equal(listed.rows[0].id, id)
+  const change = async (from, to, was = 0, approve = 0) =>
+    (await send('review', { kind: 'samples', id, from, to, was, approve })).status
+  assert.equal(await change('pending', 'accepted', 0, 1), 400)
+  assert.equal(await change('pending', 'accepted'), 200)
+  assert.equal(env.sql.prepare('SELECT accepted FROM totals').get().accepted, 1)
+  assert.equal(await change('accepted', 'accepted', 0, 1), 200)
+  assert.equal(await change('accepted', 'pending'), 409)
+  assert.equal((await names()).length, 1)
+  assert.equal(await change('accepted', 'pending', 1), 200)
+  assert.deepEqual(await names(), [])
+  assert.equal(await change('pending', 'accepted'), 200)
+  assert.deepEqual(await names(), [])
+})
+test('Rates use accepted matched conditions, handle resolution and actual zero, and reproduce predictions', () => {
+  const a = { status: 'accepted', date: '2026-04-01', seq: 1, submission: windowData() }
+  const b = structuredClone(a)
+  b.submission.windows[0].manualTaps = 'some'
+  const c = structuredClone(a)
+  c.submission.profile.base.unverified = [1]
+  const result = evaluate([a, b, c, { ...a, status: 'excluded' }], 'rare', false, '')
+  assert.equal(result.summary.n, 1)
+  assert.equal(result.summary.observed, 5)
+  assert.equal(result.summary.predicted, evaluate([a], 'rare', false, '').summary.predicted)
+  assert.equal(evaluate([a], 'rare', true, '').summary, null)
+  assert.equal(evaluate([a], 'xp', false, '').summary, null)
+  assert.equal(metrics([{ actual: 0, sim: 1 }]).bias, null)
+  const m = metrics([
+    { actual: 1, sim: 2 },
+    { actual: 3, sim: 2 },
+  ])
+  assert.equal(m.wape, 50)
+  assert.equal(m.bias, 0)
+  assert.equal(m.mae, 1)
+})
+test('Holdout uses strictly earlier days and other builds only. Drift handles ties.', () => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({
+    date: i < 10 ? '2026-04-01' : '2026-04-02',
+    build: i,
+    level: 1,
+    stamina: 100,
+    bank: 1000,
+    points: [0],
+    sim: 2,
+    actual: i < 10 ? 1 : 9,
+  }))
+  const predicted = forecasts(rows)
+  assert.equal(predicted[9].neighbors, undefined)
+  assert.equal(predicted[10].neighbors, 1)
+  assert.equal(predicted[10].baseline, 1)
+  assert.equal(forecasts([...rows.slice(0, 5), { ...rows[10], build: 1 }]).at(-1).neighbors, undefined)
+  assert.equal(distance([1, 1], [1]), 0)
+  assert.equal(drift(rows.slice(1)), null)
+  assert.equal(drift(rows).shifts[2].d, 1)
+})

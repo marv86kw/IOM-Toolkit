@@ -1,3 +1,4 @@
+import { ownerRoute } from './owner-api.js'
 import { contribution } from './submission.js'
 import { cleanFeedback, publicCredit } from './community-rules.js'
 import { listCredits, recordFeedback, recordSamples, withCommunity } from './community-db.js'
@@ -15,6 +16,7 @@ const unavailable = () => reply({ error: 'Collection unavailable. Try again late
 export async function onRequest({ request, env }) {
   const url = new URL(request.url)
   const path = url.pathname
+  if (path.startsWith('/api/admin/')) return ownerRoute(request, env.DB)
   const feedback = path === '/api/feedback'
   const credits = path === '/api/credits'
   if (!credits && !feedback && path !== '/api/samples') return reply({}, 404)

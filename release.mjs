@@ -3,7 +3,7 @@ const out = process.argv[2] || 'release'
 if(existsSync(out)) throw new Error('Choose an empty, new destination')
 mkdirSync(out,{recursive:true})
 // Explicit whitelist for the upload. No private bootstrap, fixture, report or save file.
-const files = 'community-rules.js community.js community.css thanks.html intake.css intake.js guide-stats.webp guide-cards.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
+const files = 'admin.html admin.css admin.js accuracy.js replay.js community-rules.js community.js community.css thanks.html intake.css intake.js guide-stats.webp guide-cards.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
 for (const file of files.split(' ')) {
   const path=file
   const content=readFileSync(path,'utf8')
@@ -12,7 +12,7 @@ for (const file of files.split(' ')) {
 }
 // Source labels in the bundled Worker preserve the same output as the standalone beta.
 // This project only uses named local imports. Flatten our fixed list for Pages.
-const source=['dist/tables','dist/player','dist/profile','dist/scan','dist/pilot-read','dist/pilot-data','dist/submission','dist/community-rules','functions/api/community-db','functions/api/samples']
+const source=['dist/tables','dist/player','dist/profile','dist/scan','dist/pilot-read','dist/pilot-data','dist/submission','dist/community-rules','functions/api/community-db','functions/api/owner-api','functions/api/samples']
 const body=source.map(name=>{
   const js=readFileSync(name.split('/').pop()+'.js','utf8').replace(/^import \{[^}]*\} from '[^']+';?$/gm,'').replace(/^export /gm,'')
   if (/^import /m.test(js)) throw Error('Unexpected module syntax')
