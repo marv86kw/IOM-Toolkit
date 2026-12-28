@@ -16,6 +16,7 @@ import { inputTiles, helpButton, cardReview, setupPrompt } from './intake.js'
 import { readings as statLabels } from './infer.js'
 import { names } from './tables.js'
 import { contribution } from './submission.js'
+import { publicCredit } from './community-rules.js'
 import { key as saveKey } from './saved.js'
 const $ = (id) => document.getElementById(id)
 const paths = {
@@ -770,8 +771,8 @@ $('privacy').onclick = () =>
   show(
     'Data & privacy',
     `<p>The reader runs on your device. Images are held for review and released when you remove them, save a sample or reset. Nothing is automatically submitted.</p>
-<p>This tab keeps the readings and any setup you choose to include. Review the JSON before sending it. Build details could make your profile recognizable. No player name, raw save, device identifier or screenshot is added.</p>
-<p>Submitting sends only the numbers and settings you preview to IOM Tools for private review on Cloudflare. Public counts include no individual data. Cloudflare processes network requests. Only submit if you agree to keep a research copy with the team. Closing this tab clears the test session. Your separate My Game save remains on this device.</p>`,
+<p>This tab keeps the readings and any setup you choose to include. Review the JSON before sending it. Build details could make your profile recognizable. The tool leaves out your raw save, device identifier and screenshots. Names are optional.</p>
+<p>Submitting sends the previewed readings and settings to IOM Tools for private review on Cloudflare. If you request public credit, your Discord username is stored separately. After approval it can appear on the Thank you page. Your build and individual results stay private. Cloudflare processes network requests. Only submit if you agree to keep a research copy with the team. Closing this tab clears the test session. Your separate My Game save remains on this device.</p>`,
   )
 init()
 updateSetup()
@@ -812,22 +813,57 @@ function offerSubmission(area, profile, samples) {
       'For online review use at least 1,000 net banked seconds per sample and a matching setup. You can always download your report.'
     return
   }
-  area.innerHTML =
-    '<strong>Contribute to the beta</strong><p>Only reviewed numbers and settings go to the IOM Tools team for validation. Screenshots stay here. Only aggregate counts are public.</p>' +
-    '<details><summary>Exactly what will be sent</summary><pre></pre></details>' +
-    '<label class="check"><input type="checkbox">I agree to share this data for storage and review.</label>' +
-    '<button class="primary" disabled>Submit for review</button><p role="status"></p>'
-  const box = area.querySelector('input'),
-    send = area.querySelector('button'),
-    info = area.querySelector('[role="status"]')
-  const body = JSON.stringify({ ...payload, consent: true }, null, 2)
-  area.querySelector('pre').textContent = body
-  box.onchange = () => {
-    send.disabled = !box.checked
+  area.innerHTML = `
+    <strong>Contribute to the beta</strong>
+    <p>Share your readings and settings for private review. Screenshots stay on this device.</p>
+    <label class="credit-toggle"><input type="checkbox" id="dataCredit">Credit me on the Thank you page (optional)</label>
+    <div id="creditEntry" hidden>
+      <input aria-label="Discord username" class="discord-field" type="text" placeholder="Discord username" spellcheck="false" autocapitalize="none" maxlength="33" autocomplete="off">
+      <p class="credit-hint">Only your username will be public after approval. Credit applies to new samples.</p>
+      <div class="credit-error" role="alert"></div>
+    </div>
+    <details><summary>Exactly what will be sent</summary><pre></pre></details>
+    <label class="check"><input id="dataConsent" type="checkbox">I agree to share this data for storage and review.</label>
+    <button class="primary" disabled>Submit for review</button><p role="status"></p>`
+  const box = area.querySelector('#dataConsent')
+  const opt = area.querySelector('#dataCredit')
+  const field = area.querySelector('.discord-field')
+  const error = area.querySelector('.credit-error')
+  const send = area.querySelector('button')
+  const info = area.querySelector('[role="status"]')
+  function sync() {
+    area.querySelector('#creditEntry').hidden = !opt.checked
+    let credit
+    error.textContent = ''
+    if (opt.checked) {
+      try {
+        credit = publicCredit({ discord: field.value, publish: true })
+      } catch (err) {
+        if (field.value.trim()) error.textContent = err.message
+      }
+    }
+    const body = { ...payload, consent: true, ...(credit ? { credit } : {}) }
+    area.querySelector('pre').textContent = JSON.stringify(body, null, 2)
+    send.disabled = !box.checked || (opt.checked && !credit)
+    return body
   }
+  opt.onchange = () => {
+    if (!opt.checked) field.value = ''
+    box.checked = false
+    sync()
+    if (opt.checked) field.focus()
+  }
+  field.oninput = () => {
+    box.checked = false
+    sync()
+  }
+  box.onchange = sync
+  sync()
   send.onclick = async () => {
     if (!box.checked || send.disabled) return
-    box.disabled = send.disabled = true
+    const body = sync()
+    if (send.disabled) return
+    box.disabled = opt.disabled = field.disabled = send.disabled = true
     info.textContent = 'Submitting…'
     try {
       const res = await fetch(endpoint, {
@@ -835,7 +871,7 @@ function offerSubmission(area, profile, samples) {
         credentials: 'omit',
         redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, consent: true }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(12000),
       })
       if (res.status !== 202 || (await res.json()).received !== true) throw Error()
@@ -844,7 +880,8 @@ function offerSubmission(area, profile, samples) {
       getCounts()
     } catch {
       info.textContent = 'Receipt unconfirmed. Retry or download. Identical readings count once.'
-      box.disabled = send.disabled = false
+      box.disabled = opt.disabled = field.disabled = false
+      sync()
     }
   }
 }

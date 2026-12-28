@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="pilot.css">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./intake.css">
+<link rel="stylesheet" href="./community.css">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -72,7 +73,7 @@ IOM <span>Tools</span></a>
 </aside>
 </div>
 <section class="progressRow" aria-label="Community progress"><strong>Community progress</strong><span id="progress" role="status">Checking…</span><button class="plain" id="refreshCounts">Refresh</button></section>
-<footer><span>Independent community project</span><button id="privacy" class="plain">Data &amp; privacy</button><button id="clear" class="plain">Reset session</button></footer>
+<footer class="community-footer"><button id="feedback" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 13h7"/></svg>Feedback</button><a href="./thanks">Thank you</a><div class="foot-info"><span>Community beta</span><button id="privacy" class="plain">Data &amp; privacy</button><button id="clear" class="plain">Reset session</button></div></footer>
 </main>
 <dialog id="modal" aria-labelledby="modalTitle">
 <div class="line top"><h2 id="modalTitle"></h2><button id="close" class="plain" aria-label="Close"><i data-icon="close"></i></button></div>
@@ -80,5 +81,6 @@ IOM <span>Tools</span></a>
 <div class="status" role="status" id="msg"></div>
 </dialog>
 <script type="module" src="pilot.js"></script>
+<script type="module" src="./community.js"></script>
 </body>
 </html>

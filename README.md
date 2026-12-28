@@ -19,11 +19,11 @@ Open http://127.0.0.1:4176 in a browser. The temporary SQLite database is discar
 
 Use a separate account on the free plan. Build with `node release.mjs release` into a fresh folder. Publish only the contents of that folder. It contains a standalone Pages module Worker and its static assets. The dashboard accepts a ZIP with index.html at the root. A Pages Direct Upload project uses manual deployments. For automatic releases, use a Pages Git integration from the start, build with `node release.mjs release` and set the output directory to `release`. Keep the repository private. Client-side JavaScript is visible to visitors.
 
-Create a dedicated D1 database for this project, apply schema.sql once and bind it as DB to the production project. Redeploy after binding. Keep preview submissions isolated. Without a binding, submissions stay disabled and JSON export remains available. Check the live optimizer, the numbers-only report preview and /api/samples before inviting testers.
+Create a dedicated D1 database for this project, apply schema.sql once and bind it as DB to the production project. Redeploy after binding. Keep preview submissions isolated. Without a binding, submissions stay disabled and JSON export remains available. Check the live optimizer, the opt-in report preview, /thanks and /api/samples before inviting testers.
 
 ## Review
 
-The submission endpoint accepts up to eight windows, recomputes gains and strips unrelated fields. Identical bank and reward pairs count once. Partial overlaps and alternate readings require manual review. Screenshots, raw saves and usernames are excluded. Counts alone are public. Hosting providers process network traffic. Set a retention schedule, monitor the free allowance and enable abuse controls before broad distribution. There is no player authentication or automated fraud detection.
+The submission endpoint accepts up to eight windows, recomputes gains and strips unrelated fields. Identical bank and reward pairs count once. Partial overlaps and alternate readings require manual review. Samples contain reviewed results, original numeric readings, corrections, selected setup and run settings. The optional credit goes into a separate table. No raw saves or screenshots are submitted. Visitors can read aggregate counts and approved credit names. Hosting providers process network traffic. Set a retention schedule, monitor the free allowance and enable abuse controls before broad distribution. There is no player authentication or automated fraud detection.
 
 In the private D1 console, inspect pending samples with the following query.
 
@@ -36,6 +36,38 @@ Compare like builds with the same game version, automation and manual play condi
 ```sql
 UPDATE samples SET status='accepted' WHERE rowid=? AND status='pending';
 ```
+
+### Feedback and credits
+
+Use the private Cloudflare D1 console for the project database. There is no public inbox, login, Discord bot, email alert or automatic issue creation. The first use of the community endpoints installs the two additive tables in `community-db.js` if missing. Existing samples stay unchanged. Never commit database exports or private messages to the repository.
+
+The form accepts up to 800 characters and records the selected type, page, timestamp and optional Discord name. The random message ID prevents duplicate retries. The inbox accepts up to 30 new messages per minute across the site. This is a small-beta limit, not a replacement for abuse monitoring.
+
+```sql
+SELECT id, submitted_at, kind, area, message, discord, public_opt_in
+FROM feedback WHERE status='pending' ORDER BY submitted_at DESC LIMIT 30;
+
+SELECT s.rowid, s.status, c.discord, c.credit_approved
+FROM sample_credits c JOIN samples s ON s.capture=c.capture
+WHERE c.credit_approved=0 AND s.status!='excluded' ORDER BY s.rowid DESC LIMIT 30;
+```
+
+Check the exact ID, content and requested name before approval. Discord handles are self-reported. If in doubt leave credit off. Bind the parameters or substitute the reviewed ID in the console. The queries below are separate choices.
+
+```sql
+-- Mark feedback reviewed without public credit
+UPDATE feedback SET status='reviewed' WHERE id=? AND status='pending';
+
+-- Give explicit credit for reviewed feedback with consent
+UPDATE feedback SET credit_approved=1
+WHERE id=? AND public_opt_in=1 AND status IN ('reviewed','closed');
+
+-- Approve a requested name for a previously accepted sample
+UPDATE sample_credits SET credit_approved=1
+WHERE capture=(SELECT capture FROM samples WHERE rowid=? AND status='accepted');
+```
+
+Use `credit_approved=0` to withdraw a credit. Disable all matching entries to remove repeated credits for the same person. The public list groups distinct handles under bug reports, feedback and ideas, and accepted test data. It never includes the underlying message, capture, or profile. Duplicate captures cannot add or replace attribution. Feedback is private until deliberately reviewed and its message remains private after credit. No automatic deletion schedule is configured.
 
 The simulator includes adapted MIT-licensed work. See NOTICE.txt.
 
@@ -83,7 +115,7 @@ The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.n
 
 In **My Game**, set cards and account bonuses, then open **Find upgrades from stats**. Read a full-width portrait screenshot of the English two-column stats panel or type any available readings. Check the level, record, ascension, assigned points and whether Enrage was active. A blank reading is ignored. Zero is a measurement.
 
-Card grades are entered manually or restored from a build backup. The local reader matches numeric glyphs and separators. It recognizes the stats screen only. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. The image is discarded after reading and never sent to a server.
+The local reader matches numeric glyphs and separators on the miner stats and Digsite screens. It reads card border colors in the fixed Archaeology grid. You can correct the grades or restore a backup. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. Images stay on the device. Test data holds the two Digsite images for review until the sample is saved, removed or reset.
 
 The solver uses `player.js` to narrow each unlocked upgrade from zero through its cap, subject to the current allocation, card effects, bonuses and optional known levels. For each displayed measurement it checks bounds and enumerates small combinations, with rounding tolerance. Only a single remaining value can be applied. This is conservative constraint filtering, not an exhaustive proof of joint feasibility. Incorrect assumptions or an unsupported bonus can bias the result. Conflicts stop application.
 

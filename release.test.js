@@ -20,5 +20,16 @@ test('standalone Pages worker handles submissions and falls back to static asset
     body:JSON.stringify({...contribution({},[entry]),consent:true})})
   assert.equal((await worker.fetch(request,env)).status,202)
   assert.equal((await (await worker.fetch(new Request(url),env)).json()).pending,1)
+  const sendNote = new Request(origin+'/api/feedback', {method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({
+      format:'iom-feedback/1',consent:true,kind:'bug',area:'Planner',id:crypto.randomUUID(),
+      message:'Test the release bundle',discord:'test_handle',publish:true,
+    })})
+  assert.equal((await worker.fetch(sendNote,env)).status,202)
+  const names = async()=> (await worker.fetch(new Request(origin+'/api/credits'),env)).json()
+  assert.deepEqual(await names(),{credits:[]})
+  env.sql.exec("UPDATE feedback SET status='reviewed', credit_approved=1")
+  assert.deepEqual(await names(),{credits:[{category:'bugs',discord:'test_handle'}]})
+  assert.equal((await worker.fetch(new Request(origin+'/api/feedback'),env)).status,405)
   assert.equal(await (await worker.fetch(new Request(origin),env)).text(),'assets')
 })

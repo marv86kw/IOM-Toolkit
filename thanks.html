@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101119" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Thank you · IOM Tools</title>
+    <link rel="stylesheet" href="pilot.css" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./intake.css" />
+    <link rel="stylesheet" href="./community.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a href="./" class="brand" aria-label="Back to IOM Tools"
+          ><svg width="30" height="33" viewBox="0 0 36 40" aria-hidden="true">
+            <path d="M18 1 27 10 30 31 18 35 6 31 9 10Z" fill="#ffcc70" />
+            <path d="M18 1 27 10 30 31 18 35Z" fill="#c17b35" />
+            <path d="M9 10 18 1 27 10 18 14Z" fill="#ffe6a8" />
+            <path d="M4 33 18 37 32 33" stroke="#ffc566" stroke-width="3" fill="none" />
+            <path fill="#56391d" d="M12 15 14 16 13 25 11 24Z" />
+          </svg>
+          IOM <span>Tools</span></a
+        >
+        <div class="subtitle">Archaeology</div>
+        <a href="./" class="plain">Back to tools</a>
+      </div>
+    </header>
+    <main class="wrap thanks-wrap">
+      <section class="hero">
+        <span class="eyebrow">Community credits</span>
+        <h1>Thank you</h1>
+        <p>These players help improve IOM Tools. Only names shared for public credit are listed.</p>
+      </section>
+      <section id="creditsList" class="panel">
+        <div class="thanks-kind">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 5h8l2 4v6a6 6 0 0 1-12 0V9l2-4Zm1 0L7 2m8 3 2-3M2 8l4 3m12 0 4-3M2 14h4m12 0h4M3 21l4-3m10 0 4 3M12 11v10"
+            />
+          </svg>
+          <div>
+            <h2>Bug reporters</h2>
+            <p>For spotting mistakes and helping us reproduce them.</p>
+            <ul id="bugs" aria-label="Bug reporters"></ul>
+          </div>
+        </div>
+        <div class="thanks-kind">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9H9Zm1 4h4" />
+          </svg>
+          <div>
+            <h2>Feedback & ideas</h2>
+            <p>For suggesting better ways to plan a build and use the simulator.</p>
+            <ul id="ideas" aria-label="Feedback & ideas"></ul>
+          </div>
+        </div>
+        <div class="thanks-kind">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M3 3v18h18M8 16v-3m5 3V5m5 11V9" />
+          </svg>
+          <div>
+            <h2>Test data contributors</h2>
+            <p>For sharing dig results so we can compare predictions with the game.</p>
+            <ul id="data" aria-label="Test data contributors"></ul>
+          </div>
+        </div>
+      </section>
+      <p id="creditStatus" role="status">Loading credits…</p>
+      <footer class="community-footer">
+        <button id="feedback" type="button">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2Z" />
+            <path d="M7 8h10M7 13h7" /></svg
+          >Feedback</button
+        ><a href="./pilot">Contribute test data</a>
+      </footer>
+    </main>
+    <script type="module" src="./community.js"></script>
+  </body>
+</html>
