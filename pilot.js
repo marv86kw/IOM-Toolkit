@@ -1,0 +1,764 @@
+import { cardsFrom, captureFrom, grades, pixels, slots, statsFrom } from './pilot-read.js'
+import {
+  compare,
+  contextLabels,
+  sameLevel,
+  duplicate,
+  imported,
+  labels,
+  measures,
+  packet,
+  sample,
+  stages,
+  version,
+} from './pilot-data.js'
+import { ores, names } from './tables.js'
+import { contribution } from './submission.js'
+import { key as saveKey } from './saved.js'
+const $ = (id) => document.getElementById(id)
+const paths = {
+  help: 'M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 2.2m0 3v.1 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  close: 'M5 5l14 14M19 5 5 19',
+  swap: 'M3 7h17l-4-4m5 14H4l4 4',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
+  user: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21a8 7 0 0 1 16 0',
+  photo: 'M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2ZM3 16l5-5 4 4 3-3 6 6M15 8h2m-1-1v2',
+  share: 'M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7',
+  tick: 'M14 2 4 14h7l-1 8 10-13h-7Z',
+}
+function icon(k, size = 17) {
+  return `<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`
+}
+for (const el of document.querySelectorAll('[data-icon]'))
+  el.outerHTML = icon(el.dataset.icon, el.dataset.icon === 'lock' ? 14 : 17)
+const fmt = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 3 })
+const badge = (k) =>
+  `<span class="item"><i aria-hidden="true" class="dot ${k}">${k === 'bank' ? icon('tick', 13) : labels[k][0]}</i>${labels[k]}</span>`
+const heading = (s) => (s === 'before' ? 'Before' : 'After')
+const dataKeys = Object.keys(labels),
+  allKeys = [...dataKeys, ...Object.keys(contextLabels)]
+const field = (s, k) => $(s + '-' + k)
+const modal = $('modal'),
+  content = $('body')
+function show(title, html) {
+  $('modalTitle').textContent = title
+  content.innerHTML = html
+  $('msg').textContent = ''
+  if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
+}
+function close() {
+  modal.close()
+}
+$('close').onclick = close
+modal.onclose = () => {
+  if (!modal.open) content.replaceChildren()
+}
+function choose(accept, read) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = accept
+  input.hidden = true
+  ;(modal.open ? modal : document.body).append(input)
+  input.oncancel = () => input.remove()
+  input.onchange = () => {
+    const file = input.files[0]
+    input.remove()
+    if (file) read(file)
+  }
+  input.click()
+}
+const imageTypes = 'image/png,image/jpeg,image/webp'
+const initial = () => ({ values: {}, url: null, note: 'Add screenshot' })
+let shots = { before: initial(), after: initial() },
+  samples = [],
+  profile = {}
+const jobs = new Set()
+function resetSide(s) {
+  if (shots[s].url) URL.revokeObjectURL(shots[s].url)
+  shots[s] = initial()
+  for (const k of allKeys) field(s, k).value = ''
+  $('xpToggle').checked = false
+}
+function paintShot(s) {
+  const shot = shots[s],
+    box = $('drop-' + s),
+    title = heading(s)
+  box.classList.toggle('filled', !!shot.url)
+  box.innerHTML = `<button aria-label="${title} screenshot" ${jobs.has(s) ? 'disabled' : ''}>${shot.url ? '' : icon('photo', 21)}${title}<small></small></button>`
+  box.querySelector('small').textContent = shot.note
+  box.querySelector('button').onclick = () => choose(imageTypes, (f) => loadShot(s, f))
+  if (shot.url) {
+    if (shot.strip) box.prepend(shot.strip)
+    box.insertAdjacentHTML(
+      'beforeend',
+      '<div class="tools"><button class="plain">View</button><button class="plain">Remove</button></div>',
+    )
+    const [view, clear] = box.querySelectorAll('.tools button')
+    view.onclick = () => {
+      show(title + ' capture', '<img class="view" alt="Local capture">')
+      content.querySelector('img').src = shot.url
+    }
+    clear.onclick = () => {
+      resetSide(s)
+      paintShot(s)
+      refresh()
+    }
+  }
+}
+async function loadShot(s, file) {
+  if (jobs.has(s) || modal.open) return
+  jobs.add(s)
+  resetSide(s)
+  const shot = shots[s]
+  shot.note = 'Reading…'
+  paintShot(s)
+  refresh()
+  try {
+    const data = await pixels(file)
+    const { values, y, context } = captureFrom(data)
+    shot.url = URL.createObjectURL(file)
+    shot.values = values
+    if (Object.keys(values).length >= 2) {
+      const strip = document.createElement('canvas')
+      strip.width = 505
+      strip.height = 85
+      strip.className = 'strip'
+      strip.getContext('2d').putImageData(new ImageData(data, 709), -135, 5 - y)
+      shot.strip = strip
+    }
+    for (const k of allKeys) field(s, k).value = values[k] || context?.[k] || ''
+    $('xpToggle').checked = sameLevel(pair())
+    shot.note = Object.keys(values).length
+      ? Object.keys(values).length + ' read · check values'
+      : 'Enter values below'
+  } catch {
+    shot.note = 'Try a full-width screenshot'
+  } finally {
+    jobs.delete(s)
+    paintShot(s)
+    refresh()
+  }
+}
+function init() {
+  for (const [k, name] of Object.entries(contextLabels)) {
+    $('contextRows').insertAdjacentHTML(
+      'beforeend',
+      `<div class="row"><span class="item">${name}</span>${stages.map((s) => `<input id="${s}-${k}" inputmode="text" maxlength="22" autocomplete="off" placeholder="—" aria-label="${heading(s)} ${name}">`).join('')}</div>`,
+    )
+  }
+  $('contextRows').oninput = refresh
+  for (const k of dataKeys) {
+    $('matrix').insertAdjacentHTML(
+      'beforeend',
+      `<div id="r-${k}" class="row">${badge(k)}
+ ${stages.map((s) => `<input inputmode="text" autocomplete="off" placeholder="—" maxlength="22" id="${s}-${k}" aria-label="${heading(s)} ${labels[k]}" aria-describedby="e-${k}">`).join('')}
+ <output id="out-${k}"></output></div><div id="e-${k}" class="error"></div>`,
+    )
+  }
+  for (const s of stages) {
+    const box = document.createElement('div')
+    box.className = 'drop'
+    box.id = 'drop-' + s
+    $('captures').append(box)
+    box.ondragover = (e) => {
+      e.preventDefault()
+      box.classList.add('active')
+    }
+    box.ondragleave = () => box.classList.remove('active')
+    box.ondrop = (e) => {
+      e.preventDefault()
+      box.classList.remove('active')
+      if (e.dataTransfer.files[0]) loadShot(s, e.dataTransfer.files[0])
+    }
+    paintShot(s)
+  }
+  refresh()
+}
+function readings(s) {
+  return Object.fromEntries(allKeys.map((k) => [k, field(s, k).value.trim()]))
+}
+function pair() {
+  return { before: readings('before'), after: readings('after'), sameLevel: $('xpToggle').checked }
+}
+function rates(rows) {
+  const items = measures.filter((k) => rows[k]?.per1000 != null)
+  return items.length
+    ? '<p>Yield per 1,000 net banked seconds</p>' +
+        items
+          .map(
+            (k) =>
+              `<div class="line">${badge(k)}<b>${rows[k].rateApproximate ? '≈ ' : ''}${fmt(rows[k].per1000)}</b></div>`,
+          )
+          .join('')
+    : ''
+}
+function refresh() {
+  const p = pair(),
+    { rows, errors, warnings, ready } = compare(p)
+  $('contextNote').textContent = errors.context
+    ? 'Check readings'
+    : sameLevel(p)
+      ? 'Same level · ' + p.before.level
+      : p.before.level && p.after.level
+        ? 'Check XP level'
+        : 'Optional'
+  if (errors.context) warnings.push(errors.context)
+  if (p.before.level && p.after.level && p.before.level !== p.after.level && !p.sameLevel)
+    warnings.push('Level changed. XP excluded.')
+  if (
+    p.before.bank &&
+    p.after.bank &&
+    p.before.xp &&
+    p.after.xp &&
+    !p.sameLevel &&
+    (!p.before.level || !p.after.level)
+  )
+    warnings.push('Confirm the level stayed the same to include XP.')
+  $('r-xp').hidden = !p.sameLevel
+  for (const k of dataKeys) {
+    const r = rows[k],
+      out = $('out-' + k)
+    const msg = p.before[k] && p.after[k] ? errors[k] : ''
+    out.className = r?.delta == null ? 'empty' : ''
+    out.textContent =
+      r?.delta == null
+        ? '—'
+        : (r.abbreviated ? '≈ ' : '') +
+          (k === 'bank' ? '−' : '+') +
+          (r.delta >= 1e6 ? fmt(r.delta / 1e6) + 'm' : fmt(r.delta))
+    $('e-' + k).textContent = msg || ''
+    $('r-' + k).classList.toggle('invalid', !!msg)
+    for (const s of stages) field(s, k).disabled = jobs.has(s)
+  }
+  $('precision').textContent = warnings.join(' ')
+  $('conditionsText').textContent =
+    $('mode').selectedOptions[0].text +
+    ' · ' +
+    { none: 'no taps', some: 'manual taps', unknown: 'taps unknown' }[$('taps').value]
+  const error = Object.keys(errors)[0]
+  $('net').textContent = rows.bank
+    ? (rows.bank.abbreviated ? '≈ ' : '') + fmt(rows.bank.delta)
+    : '—'
+  $('rates').innerHTML = rates(rows)
+  $('advice').textContent = jobs.size
+    ? 'Reading on device…'
+    : ready
+      ? 'Check the readings before saving.'
+      : !p.before.bank && !p.after.bank
+        ? 'Enter the bank counter from each capture and at least one reward pair.'
+        : error
+          ? (labels[error] || 'Digsite') + ' · ' + errors[error]
+          : 'Add at least one measurable reward pair.'
+  if (samples.length >= 8) $('advice').textContent = 'Batch full. Save your report and start a new session.'
+  $('add').disabled = !ready || !!jobs.size || samples.length >= 8
+  $('swap').disabled = $('clear').disabled = !!jobs.size
+  $('state').textContent = ready
+    ? 'Ready'
+    : jobs.size
+      ? 'Reading'
+      : p.before.bank || p.after.bank
+        ? 'Incomplete'
+        : 'Waiting'
+  $('state').className = ready ? 'tag ok' : 'tag'
+  $('sampleNo').textContent = String(samples.length + 1).padStart(2, '0')
+  $('batch').hidden = !samples.length
+  $('batchCount').textContent = samples.length + ' saved sample' + (samples.length === 1 ? '' : 's')
+  $('batchText').textContent = 'In this tab only. Review & submit or download before closing.'
+  $('profileOnly').hidden = !!samples.length || !Object.keys(profile).length
+  $('profileLabel').textContent = samples.length
+    ? 'Locked'
+    : Object.keys(profile).length
+      ? 'Added'
+      : 'Optional'
+  $('profileText').textContent = profile.level
+    ? 'Archaeology level ' +
+      profile.level +
+      (profile.asc != null ? ' · Ascension ' + profile.asc : '')
+    : Object.keys(profile).length
+      ? 'Partial setup added.'
+      : 'Import your game data, stats or cards once per build.'
+  $('setup').innerHTML =
+    icon('user') +
+    (samples.length
+      ? 'View player data'
+      : Object.keys(profile).length
+        ? 'Edit player data'
+        : 'Add player data')
+}
+$('matrix').oninput = refresh
+$('xpToggle').onchange = refresh
+$('conditions').onchange = refresh
+$('swap').onclick = () => {
+  const p = pair()
+  const prev = shots.before
+  shots.before = shots.after
+  shots.after = prev
+  for (const s of stages) {
+    paintShot(s)
+    for (const key of allKeys) field(s, key).value = p[s === 'after' ? 'before' : 'after'][key]
+  }
+  refresh()
+}
+$('manual').onclick = () => field('before', 'bank').focus()
+function prepareNew() {
+  for (const side of stages) {
+    resetSide(side)
+    paintShot(side)
+  }
+  $('seconds').value = ''
+  $('xpToggle').checked = false
+  refresh()
+}
+function continueFromLast() {
+  const last = samples.at(-1)
+  if (!last) return
+  for (const [k, row] of Object.entries(last.rows)) field('before', k).value = row.after
+  for (const [k, value] of Object.entries(last.digsite.after)) field('before', k).value = value
+  shots.before.values = {...last.reader.after}
+  shots.before.note = 'Previous result · tap to replace'
+  paintShot('before')
+  close()
+  refresh()
+  $('captures').scrollIntoView({ block: 'center' })
+}
+function review() {
+  const raw = $('seconds').value.trim()
+  if (raw && (!/^\d{1,6}(\.\d{1,3})?$/.test(raw) || +raw <= 0)) {
+    $('conditions').open = true
+    $('seconds').focus()
+    $('advice').textContent = 'Enter positive elapsed seconds or leave blank.'
+    return
+  }
+  const entry = sample(
+    pair(),
+    { before: shots.before.values, after: shots.after.values },
+    { mode: $('mode').value, taps: $('taps').value, seconds: raw ? +raw : null },
+  )
+  if (profile.level && Object.values(entry.digsite).some(x => x.level && +x.level !== profile.level)) {
+    show('Check your level', '<p>The setup and captures show different levels. Check your setup or start a new session.</p>')
+    return
+  }
+  if (duplicate(samples, entry)) {
+    show('Already recorded', '<p>These bank readings match a saved sample. Check the captures.</p>')
+    return
+  }
+  show(
+    'Review sample',
+    `<p>${$('conditionsText').textContent} · ${fmt(entry.rows.bank.delta)} net banked seconds</p>
+ <div class="report">${Object.entries(entry.rows)
+   .map(([k, r]) => `<div class="line">${badge(k)}<span>${r.before} → ${r.after}</span></div>`)
+   .join('')}</div>
+ <p>${Object.keys(profile).length ? 'Player setup included.' : 'No player setup. This sample can check the reader only.'} ${samples.length ? '' : 'The setup locks when you save the first sample.'}</p>
+ <label class="check"><input type="checkbox" id="approve">I checked the readings and XP level, kept my build unchanged and spent no rewards between captures.</label>
+ <div class="actions"><button class="outline" id="back">Back</button><button class="primary" id="keep" disabled>Save sample</button></div>`,
+  )
+  $('approve').onchange = () => ($('keep').disabled = !$('approve').checked)
+  $('back').onclick = close
+  $('keep').onclick = () => {
+    samples.push(entry)
+    prepareNew()
+    shareReport(true)
+  }
+}
+$('add').onclick = review
+function shareReport(offerContinue = false) {
+  const report = packet(profile, samples)
+  const json = JSON.stringify(report, null, 2)
+  const file = new File([json], samples.length ? 'IOM-dig-samples.json' : 'IOM-setup.json', {
+    type: 'application/json',
+  })
+  const canShare = navigator.canShare?.({ files: [file] })
+  const summary = report.pooledByCondition
+    .map((g) => {
+      const html = rates(g.displayed)
+      return html ? '<p>' + g.mode + ' · manual taps ' + g.manualTaps + '</p>' + html : ''
+    })
+    .join('')
+  show(
+    samples.length ? 'Sample report' : 'Player setup report',
+    `<p>${samples.length ? samples.length + ' sample' + (samples.length === 1 ? '' : 's') + ' in this tab · ' : 'Setup only · '}${Object.keys(profile).length ? 'setup included' : 'no setup'}</p>
+ ${summary ? '<div class="report">' + summary + '<p>≈ includes abbreviated readings. Unresolved gains are excluded.</p></div>' : samples.length ? '<p>Abbreviated results are saved separately.</p>' : ''}
+ <div id="submitArea"></div>
+ <p>Download a personal copy with your readings, corrections, test settings and any setup you added.</p>
+ <details><summary>Preview data</summary><pre id="json"></pre></details>
+ <div class="actions">${canShare ? '<button class="primary" id="share">Share file</button>' : ''}<button class="${canShare ? 'outline' : 'primary'}" id="save">Download JSON</button><button class="outline" id="copy">Copy data</button></div>
+ <div class="actions">${offerContinue === true && samples.length < 8 ? '<button class="primary" id="reuse">Use After as next Before</button>' : ''}<button class="outline" id="another">${samples.length ? '+ Another sample' : 'Back to samples'}</button></div>`,
+  )
+  $('json').textContent = json
+  if ($('reuse')) $('reuse').onclick = continueFromLast
+  if (samples.length) offerSubmission($('submitArea'),profile,samples)
+  $('another').onclick = () => {
+    close()
+    $('captures').scrollIntoView({ block: 'center' })
+  }
+  if (canShare)
+    $('share').onclick = async () => {
+      try {
+        await navigator.share({ files: [file], title: 'IOM dig samples' })
+      } catch (e) {
+        if (e.name !== 'AbortError')
+          $('msg').textContent = 'Share unavailable. Download the JSON instead.'
+      }
+    }
+  $('save').onclick = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(file)
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+    $('msg').textContent = 'Check Downloads for ' + file.name + '.'
+  }
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(report))
+      $('msg').textContent = 'Copied. Paste it into your message.'
+    } catch {
+      $('json').parentElement.open = true
+      $('msg').textContent = 'Copy the report from the preview.'
+    }
+  }
+}
+$('send').onclick = shareReport
+$('list').onclick = () => {
+  show(
+    'Saved in this tab',
+    samples
+      .map(
+        (s, i) =>
+          `<div class="line"><span>${i + 1}. ${s.rows.bank.before} → ${s.rows.bank.after} banked seconds</span><button class="plain" data-remove="${i}">Remove</button></div>`,
+      )
+      .join(''),
+  )
+  content.querySelectorAll('[data-remove]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        samples.splice(+btn.dataset.remove, 1)
+        refresh()
+        close()
+      }),
+  )
+}
+$('clear').onclick = () => {
+  show(
+    'Reset session?',
+    '<p>This removes all samples, setup and captures in this tab. Download your report first.</p><button class="primary" id="reset">Reset session</button>',
+  )
+  $('reset').onclick = () => {
+    samples = []
+    profile = {}
+    $('mode').value = 'rabbit'
+    $('taps').value = 'none'
+    prepareNew()
+    close()
+  }
+}
+
+function showSetup() {
+  if (samples.length) {
+    show(
+      'Player setup',
+      '<p>Setup is fixed for these samples. Export before starting a different build.</p><pre id="setupData"></pre>',
+    )
+    $('setupData').textContent = JSON.stringify(profile, null, 2)
+    return
+  }
+  const draft = structuredClone(profile)
+  show(
+    'Player setup',
+    `<p>Use a game export for bonuses or an IOM Tools backup for a full build. Only the fields below and the reviewed measurements enter your report.</p>
+    <div class="actions"><button id="useGame" class="outline">Use My Game</button><button id="load" class="outline">Import JSON</button></div>
+    <div class="actions"><button id="panel" class="outline">Read stats</button><button id="grid" class="outline">Read cards</button></div>
+    <span id="setupMessage" role="status" class="message"></span>
+    <div class="fields"><label>Version<input id="version" placeholder="v2.2.66"></label><label>Arch level<input inputmode="numeric" id="level" placeholder="Optional"></label>
+    <label>Ascension<select id="asc"><option value="">Unknown</option><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label></div>
+    <details id="split"><summary>Allocated points <small id="splitNote">Optional</small></summary><div id="points" class="fields"></div></details><div id="scanned"></div><div id="cardTable"></div>
+    <details><summary>Included setup data</summary><pre id="included"></pre></details>
+    <div class="actions"><button class="outline" id="wipe">Remove setup</button><button class="primary" id="saveSetup">Apply setup</button></div>`,
+  )
+  const owner = $('saveSetup')
+  $('useGame').onclick = () => {
+    try {
+      const raw = localStorage.getItem(saveKey)
+      if (!raw || JSON.parse(raw).source === 'Example') throw Error()
+      const base = imported(JSON.stringify({format:'iom-tools/1',profile: JSON.parse(raw)}))
+      if (draft.confirmed?.level && draft.confirmed.level !== base.level) {
+        $('setupMessage').textContent = 'Check the level against your stats.'
+        return
+      }
+      Object.assign(draft,{base, level:base.level, asc:base.asc})
+      render()
+      $('setupMessage').textContent = 'Build added. Confirm the level and cards.'
+    } catch {
+      $('setupMessage').textContent = 'Save your setup in My Game first or import an IOM Tools backup.'
+    }
+  }
+  function preview() {
+    $('included').textContent = JSON.stringify(draft, null, 2)
+  }
+  function render() {
+    $('version').value = draft.version ?? ''
+    const locked = draft.base?.kind === 'backup'
+    const points = locked ? draft.base.stats : draft.allocation || []
+    $('splitNote').textContent = locked ? 'From backup' : points.length ? 'Entered' : 'Optional'
+    $('points').replaceChildren()
+    names.forEach((name, i) => {
+      const label = document.createElement('label'),
+        input = document.createElement('input')
+      label.textContent = i === 3 ? 'Intellect' : name
+      input.inputMode = 'numeric'
+      input.value = points[i] ?? ''
+      input.disabled = locked
+      input.placeholder = '—'
+      label.append(input)
+      $('points').append(label)
+    })
+    $('level').value = draft.level ?? ''
+    $('asc').value = draft.asc ?? ''
+    $('load').textContent = draft.base
+      ? 'Replace JSON · ' + (draft.base.kind === 'game' ? 'Game export' : 'Backup')
+      : 'Import JSON'
+    $('scanned').innerHTML = draft.screen
+      ? `<h3>Stats · ${Object.keys(draft.screen).length} readings</h3>
+    <label>Enrage <select class="select" id="rage"><option value="">Unsure</option><option value="on">Active</option><option value="off">Inactive</option></select></label>
+    <details><summary>Check readings</summary><div class="fields">${Object.entries(draft.screen)
+      .map(
+        ([k, v]) =>
+          `<label>${k}<input inputmode="decimal" data-stat="${k}" value="${draft.confirmed[k] ?? ''}"></label>`,
+      )
+      .join(
+        '',
+      )}</div></details><label class="check actions"><input type="checkbox" id="checkedStats">I checked the stats and corrected any errors.</label>`
+      : ''
+    if (draft.screen) {
+      $('checkedStats').checked = !!draft.checkedStats
+      $('rage').value = draft.enrage || ''
+      $('rage').onchange = () => {
+        draft.enrage = $('rage').value || null
+        preview()
+      }
+      for (const el of content.querySelectorAll('[data-stat]')) {
+        el.oninput = () => {
+          $('checkedStats').checked = false
+          const valid = /^\d{1,9}(\.\d{1,4})?$/.test(el.value)
+          el.setCustomValidity(el.value && !valid ? 'Use a number or leave blank.' : '')
+          draft.confirmed[el.dataset.stat] = valid ? +el.value : null
+          if (el.dataset.stat === 'level') $('level').value = el.value
+          preview()
+        }
+      }
+    }
+    if (draft.cards) {
+      $('cardTable').innerHTML =
+        `<h3>Cards · check all grades</h3><p>Fixed order only. Check amber cells. N = None, S = Standard, G = Gilded, P = Polychrome, I = Infernal.</p><div class="grid"><small>Family</small>${[1, 2, 3, 4].map((t) => `<small>Tier ${t}</small>`).join('')}${slots
+          .map((key, i) => {
+            const name = ores[Math.floor(i / 4)]
+            return (
+              (i % 4 ? '' : '<span>' + name + '</span>') +
+              `<select class="select" aria-label="${name} ${(i % 4) + 1}" data-card="${key}"><option value="">?</option>${grades.map((g, j) => `<option value="${j}">${g[0]} · ${g}</option>`).join('')}</select>`
+            )
+          })
+          .join(
+            '',
+          )}</div><label class="check actions"><input type="checkbox" id="checkedCards">I verified the grid and grades.</label>`
+      for (const el of content.querySelectorAll('[data-card]')) {
+        const key = el.dataset.card
+        el.value = draft.cards[key] ?? ''
+        el.classList.toggle('review', el.value === '' || el.value === '1')
+        el.onchange = () => {
+          draft.cards[key] = el.value === '' ? null : +el.value
+          el.classList.toggle('review', el.value === '')
+          $('checkedCards').checked = false
+          preview()
+        }
+      }
+      $('checkedCards').checked = !!draft.verifiedCards
+    }
+    preview()
+  }
+  function sync() {
+    const level = $('level').value.trim(),
+      v = $('version').value.trim()
+    const points = Array.from($('points').querySelectorAll('input'), (el) => el.value.trim())
+    if (draft.base?.kind !== 'backup' && points.some(Boolean)) {
+      if (points.some((x) => !/^\d{1,2}$/.test(x))) {
+        $('split').open = true
+        throw Error('Enter every allocation, including zero, or leave all seven blank.')
+      }
+      draft.allocation = points.map(Number)
+    } else delete draft.allocation
+    if (v && !version.test(v)) throw Error('Check the version, for example v2.2.66.')
+    if (level && !/^[1-9]\d{0,2}$/.test(level))
+      throw Error('Enter an Archaeology level from 1 to 999.')
+    for (const e of content.querySelectorAll('[data-stat]'))
+      if (!e.checkValidity()) throw Error('Check the stat readings.')
+    if (
+      draft.base?.kind === 'backup' &&
+      (+level !== draft.base.level || $('asc').value !== String(draft.base.asc))
+    )
+      throw Error('The backup level or ascension differs. Use a matching backup or remove setup.')
+    if (level) draft.level = +level
+    else delete draft.level
+    if (v) draft.version = v
+    else delete draft.version
+    if ($('asc').value !== '') draft.asc = +$('asc').value
+    else delete draft.asc
+    if (draft.confirmed) {
+      draft.confirmed.level = draft.level ?? null
+      draft.checkedStats = $('checkedStats').checked
+    }
+    if (draft.cards) draft.verifiedCards = $('checkedCards').checked
+  }
+  function addFile(id, type, apply) {
+    $(id).onclick = () =>
+      choose(type, async (file) => {
+        try {
+          sync()
+          owner.disabled = true
+          $('setupMessage').textContent = 'Reading locally…'
+          const result = await apply(file)
+          if (owner !== $('saveSetup')) return
+          Object.assign(draft, result)
+          render()
+          $('setupMessage').textContent = ''
+        } catch (e) {
+          if (owner === $('saveSetup'))
+            $('setupMessage').textContent =
+              e instanceof SyntaxError ? 'Invalid JSON. Choose the original export.' : e.message
+        } finally {
+          owner.disabled = false
+        }
+      })
+  }
+  addFile('load', '.json,application/json', async (file) => {
+    if (file.size > 2e6) throw Error('Choose a smaller stats file.')
+    const base = imported(await file.text())
+    if (base.kind === 'game') return { base, version: base.version ?? draft.version }
+    if (draft.confirmed?.level && draft.confirmed.level !== base.level)
+      throw Error('Level differs from your stats. Check the backup.')
+    return { base, level: base.level, asc: base.asc }
+  })
+  addFile('panel', imageTypes, async (file) => {
+    const screen = statsFrom(await pixels(file))
+    if (draft.base?.kind === 'backup' && screen.level && screen.level !== draft.base.level)
+      throw Error('Stats level differs from the backup.')
+    return {
+      screen,
+      checkedStats: false,
+      confirmed: { ...screen },
+      level: screen.level ?? draft.level,
+      enrage: null,
+    }
+  })
+  addFile('grid', imageTypes, async (file) => {
+    const scan = cardsFrom(await pixels(file))
+    return { cardScan: scan, cards: { ...scan }, verifiedCards: false }
+  })
+  $('wipe').onclick = () => {
+    profile = {}
+    refresh()
+    close()
+  }
+  owner.onclick = () => {
+    try {
+      sync()
+      if (draft.screen && !draft.checkedStats)
+        throw Error('Review the stats, then confirm the readings.')
+      if (draft.cards && (!draft.verifiedCards || Object.values(draft.cards).includes(null)))
+        throw Error('Review the grades and confirm your card grid.')
+      if (
+        draft.cards &&
+        draft.base?.kind === 'backup' &&
+        slots.some((k) => draft.cards[k] !== draft.base.cards[k])
+      )
+        throw Error(
+          'Card grades differ from the backup. Verify the grid or start a separate setup.',
+        )
+      profile = draft
+      close()
+      refresh()
+    } catch (e) {
+      $('msg').textContent = e.message
+    }
+  }
+  render()
+}
+$('setup').onclick = showSetup
+$('profileOnly').onclick = shareReport
+$('help').onclick = () =>
+  show(
+    'How to test',
+    `<ol>
+<li>Take a full-width screenshot with Banked Seconds and balances visible. You can start mid-dig.</li>
+<li>Use rabbit mode for about 20,000 banked seconds if available. Avoid upgrades, purchases, build changes and manual taps.</li>
+<li>Stop fast-forward and capture the same screen straight away. Add both images here.</li>
+<li>Check each reading, keeping any k or M suffix. Leave both inputs empty for any hidden reward. Only include XP if the level stayed the same.</li>
+<li>Add player setup once. For card reading, use fixed order and show the Archaeology heading plus all 28 slots.</li>
+<li>Review and save. Use After as next Before to continue the same build with one more screenshot. Submit only when ready.</li></ol>
+<p>Rates use the net drop in Banked Seconds. Automatic gains or attacks in real time can change that number. The speed pool is a separate counter.</p>`,
+  )
+$('privacy').onclick = () =>
+  show(
+    'Data & privacy',
+    `<p>The reader runs on your device. Images are held for review and released when you remove them, save a sample or reset. Nothing is automatically submitted.</p>
+<p>This tab keeps the readings and any setup you choose to include. Review the JSON before sending it. Build details could make your profile recognizable. No player name, raw save, device identifier or screenshot is added.</p>
+<p>Submitting sends only the numbers and settings you preview to IOM Tools for private review on Cloudflare. Public counts include no individual data. Cloudflare processes network requests. Only submit if you agree to keep a research copy with the team. Closing this tab clears the test session. Your separate My Game save remains on this device.</p>`,
+  )
+init()
+
+const endpoint = './api/samples'
+let available = false
+async function getCounts() {
+  try {
+    const res = await fetch(endpoint, {credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)})
+    if (!res.ok) throw Error()
+    const {pending,accepted,excluded}=await res.json()
+    if (![pending,accepted,excluded].every(n=>Number.isSafeInteger(n) && n >= 0)) throw Error()
+    $('progress').textContent = fmt(pending) + ' pending · ' + fmt(accepted) +
+      ' accepted · ' + fmt(excluded) + ' excluded'
+    available = true
+  } catch {
+    $('progress').textContent = 'Offline · save a JSON report for later'
+    available = false
+  }
+}
+$('refreshCounts').onclick = getCounts
+getCounts()
+function offerSubmission(area,profile,samples) {
+  if (!available) {
+    area.textContent='Collection is offline. Download your report or refresh community progress and reopen this report.'
+    return
+  }
+  let payload
+  try { payload=contribution(profile,samples) }
+  catch {
+    area.textContent='For online review use at least 1,000 net banked seconds per sample and a matching setup. You can always download your report.'
+    return
+  }
+  area.innerHTML = '<strong>Contribute to the beta</strong><p>Only reviewed numbers and settings go to the IOM Tools team for validation. Screenshots stay here. Only aggregate counts are public.</p>' +
+    '<details><summary>Exactly what will be sent</summary><pre></pre></details>' +
+    '<label class="check"><input type="checkbox">I agree to share this data for storage and review.</label>' +
+    '<button class="primary" disabled>Submit for review</button><p role="status"></p>'
+  const box=area.querySelector('input'), send=area.querySelector('button'), info=area.querySelector('[role="status"]')
+  const body=JSON.stringify({...payload,consent:true},null,2)
+  area.querySelector('pre').textContent=body
+  box.onchange=()=>{send.disabled=!box.checked}
+  send.onclick=async()=>{
+    if (!box.checked || send.disabled) return
+    box.disabled=send.disabled=true
+    info.textContent='Submitting…'
+    try {
+      const res=await fetch(endpoint, {method:'POST',credentials:'omit',redirect:'error',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,consent:true}),
+        signal:AbortSignal.timeout(12000)})
+      if (res.status!==202 || (await res.json()).received!==true) throw Error()
+      info.textContent='Received for review. Repeat captures count once.'
+      send.textContent='Submitted'
+      getCounts()
+    } catch {
+      info.textContent='Receipt unconfirmed. Retry or download. Identical readings count once.'
+      box.disabled=send.disabled=false
+    }
+  }
+}

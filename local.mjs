@@ -1,0 +1,27 @@
+// Local QA only. No remote database, all test data expires on process exit.
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { onRequest } from './samples.js'
+import { openDatabase } from './local-db.js'
+const env=openDatabase()
+const port=Number(process.argv[2] || 4176)
+const origin='http://127.0.0.1:'+port
+const types={html:'text/html',js:'text/javascript',css:'text/css',txt:'text/plain',svg:'image/svg+xml'}
+const policies=Object.fromEntries((await readFile('_headers','utf8')).trim().split('\n').slice(1).map(s=>[s.trim().split(':')[0],s.slice(s.indexOf(':')+1).trim()]))
+createServer(async(req,res)=>{
+  try {
+    const path=new URL(req.url,origin).pathname
+    if(path==='/api/samples') {
+      const opts={method:req.method,headers:req.headers}
+      if(req.method==='POST'){opts.duplex='half';opts.body=req}
+      const r=await onRequest({env,request:new Request(origin+path,opts)})
+      res.writeHead(r.status,Object.fromEntries(r.headers))
+      return res.end(Buffer.from(await r.arrayBuffer()))
+    }
+    const file=path==='/'?'index.html':path==='/pilot'?'pilot.html':path.slice(1)
+    if(!/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt)$/.test(file)) throw Error()
+    const data=await readFile('./'+file)
+    res.writeHead(200,{...policies,'Content-Type':types[file.split('.')[1]]+'; charset=utf-8'})
+    res.end(data)
+  }catch {res.writeHead(404);res.end('Unavailable')}
+}).listen(port,'127.0.0.1',()=>console.log('Local test at',origin))

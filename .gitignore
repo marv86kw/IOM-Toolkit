@@ -8,3 +8,8 @@ IOM-Tools*.json
 
 # Optional profile for a private deployment only
 owner-profile.json
+
+# Local release output and validation samples
+release/
+IOM-Arch*.json
+IOM-Sample*.json

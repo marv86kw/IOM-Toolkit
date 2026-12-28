@@ -135,31 +135,16 @@ test('The projected tick budget sums every step, with no ticks for a ready purch
   close(r.ticks, total(r.steps.map((s) => s.stepTicks)))
   assert.equal(r.steps.at(-1).ticks, r.ticks)
 })
-test('A private starting build gets a separate save slot, with the previous device save intact', async (t) => {
-  const old = blank(),
-    next = demo(),
-    storage = new Map([['iom-tools:archaeology:v1', JSON.stringify(old)]])
-  const fake = {
-    location: { hostname: 'test.chatgpt.site' },
-    fetch: async () => new Response(JSON.stringify({ format: 'iom-tools/1', profile: next })),
-    localStorage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) },
-  }
-  for (const [k, v] of Object.entries(fake)) {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, k)
-    Object.defineProperty(globalThis, k, { value: v, configurable: true })
-    t.after(() => {
-      if (descriptor) Object.defineProperty(globalThis, k, descriptor)
-      else delete globalThis[k]
-    })
-  }
-  const loaded = await loadProfile(assert.fail)
-  assert.deepEqual(loaded.previous, old)
-  assert.equal(loaded.profile.level, next.level)
-  storage.set(loaded.key, JSON.stringify({ ...next, level: next.level + 1 }))
-  const again = await loadProfile(assert.fail)
-  assert.equal(again.profile.level, next.level + 1)
-  assert.deepEqual(again.previous, old)
-  storage.clear()
-  fake.location.hostname = 'public.example'
+test('Public beta starts with a generic example and reads only a saved device profile', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  let raw = null
+  const saved = { getItem: () => raw }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: saved })
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+    else delete globalThis.localStorage
+  })
   assert.equal((await loadProfile(assert.fail)).profile.source, 'Example')
+  raw = JSON.stringify(blank())
+  assert.deepEqual((await loadProfile(assert.fail)).profile, blank())
 })

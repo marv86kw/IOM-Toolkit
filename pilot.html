@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101119">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Dig samples · IOM Tools</title>
+<link rel="stylesheet" href="pilot.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header><div class="wrap bar">
+<a href="./" class="brand" aria-label="Back to IOM Tools"><svg width="30" height="33" viewBox="0 0 36 40" aria-hidden="true">
+<path d="M18 1 27 10 30 31 18 35 6 31 9 10Z" fill="#ffcc70"/><path d="M18 1 27 10 30 31 18 35Z" fill="#c17b35"/><path d="M9 10 18 1 27 10 18 14Z" fill="#ffe6a8"/><path d="M4 33 18 37 32 33" stroke="#ffc566" stroke-width="3" fill="none"/><path fill="#56391d" d="M12 15 14 16 13 25 11 24Z"/></svg>
+IOM <span>Tools</span></a>
+<div class="subtitle">Archaeology</div>
+<button id="help" class="plain"><i data-icon="help"></i>How to test</button>
+</div></header>
+<main class="wrap">
+<section class="hero"><span class="eyebrow"><i class="light"></i>Community beta</span>
+<h1>Dig samples</h1>
+<p>Take two Digsite screenshots about 20,000 banked seconds apart. Use rabbit mode, keep your build and avoid purchases.</p>
+</section>
+<section class="progressRow" aria-label="Community progress"><strong>Community progress</strong><span id="progress" role="status">Checking…</span><button class="plain" id="refreshCounts">Refresh</button></section>
+<div class="layout">
+<div class="panel main">
+<div class="line"><h2>Compare captures</h2><button class="plain" id="swap"><i data-icon="swap"></i>Swap</button></div>
+<div id="captures"></div>
+<div class="line small"><span><i data-icon="lock"></i> Images stay on this device</span><button class="plain" id="manual">Enter manually</button></div>
+<div id="matrix">
+<div class="row headings"><span>Reading</span><span>Before</span><span>After</span><span>Gain</span></div>
+</div>
+<div class="actions"><label class="check"><input type="checkbox" id="xpToggle">Include XP · same level throughout</label></div>
+<p class="muted" id="precision" role="status"></p>
+<details id="context"><summary>Digsite details <small id="contextNote">Optional</small></summary><div class="row headings"><span>Reading</span><span>Before</span><span>After</span><span></span></div><div id="contextRows"></div></details><details id="conditions">
+<summary>Test conditions <small id="conditionsText">Rabbit · no taps</small></summary>
+<div class="fields">
+<label>Fast forward<select id="mode"><option value="rabbit">Rabbit</option><option value="slow">Slow</option><option value="mixed">Mixed</option></select></label>
+<label>Manual taps<select id="taps"><option value="none">None</option><option value="some">Some</option><option value="unknown">Unsure</option></select></label>
+<label>Elapsed seconds<input id="seconds" placeholder="Optional" inputmode="decimal"></label>
+</div>
+</details>
+</div>
+<aside>
+<section class="panel" id="summary">
+<div class="line"><h2>Sample <span id="sampleNo">01</span></h2><span class="tag" id="state">Waiting</span></div>
+<div class="measure"><strong id="net">—</strong> <span>net banked seconds</span></div>
+<div id="rates"></div>
+<p id="advice">Add two bank readings and at least one fragment or XP pair.</p>
+<button id="add" class="primary" disabled>Review sample <i data-icon="arrow"></i></button>
+</section>
+<section class="panel" id="profile">
+<div class="line"><h2>Player setup</h2><small id="profileLabel">Optional</small></div>
+<p id="profileText">Add your build once per session.</p>
+<button id="setup" class="outline"><i data-icon="user"></i> Add player data</button><button class="plain" hidden id="profileOnly">Export setup only</button>
+</section>
+<section id="batch" class="panel" hidden>
+<div class="line"><h2 id="batchCount">Saved samples</h2><button id="list" class="plain">Review</button></div>
+<p id="batchText"></p>
+<button class="primary" id="send">Review &amp; submit <i data-icon="share"></i></button>
+</section>
+</aside>
+</div>
+<footer><span>Independent community project</span><button id="privacy" class="plain">Data &amp; privacy</button><button id="clear" class="plain">Reset session</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle">
+<div class="line top"><h2 id="modalTitle"></h2><button id="close" class="plain" aria-label="Close"><i data-icon="close"></i></button></div>
+<div id="body"></div>
+<div class="status" role="status" id="msg"></div>
+</dialog>
+<script type="module" src="pilot.js"></script>
+</body>
+</html>

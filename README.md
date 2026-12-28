@@ -1,16 +1,43 @@
-# IOM Tools
+# IOM Tools · community beta
 
-Private V1 of a build optimizer for Idle Obelisk Miner Archaeology. The app runs locally in the browser and ships without runtime dependencies. The example is a test profile. It is safe to experiment before importing.
+The optimizer, planner and capture reader run on the device. Select Test data to review two Digsite screenshots. For successive intervals use the last After values as the new Before. The simulator uses timed swings for planning. Field samples measure net banked seconds. Keep these units separate.
 
-## Run
+The site starts with a generic example. Use My Game imports the build saved on this device only after the tester clicks it. A complete backup is best for validating a simulation. Records without a setup are useful for the reader. Receipts confirm ingestion, not accuracy.
 
-Serve the app over HTTP so the browser can load modules and the search worker. From the repository root run
+## Local verification
+
+Use Node 24 or later from this directory. No dependency installation is needed.
 
 ```sh
-python3 -m http.server 8000 --directory . --bind 127.0.0.1
+node --test *.test.js
+node local.mjs
 ```
 
-Open [localhost](http://127.0.0.1:8000). Run the regression suite with Node.js 20+ using `node --test *.test.js`.
+Open http://127.0.0.1:4176 in a browser. The temporary SQLite database is discarded when the process ends. Tests cover the arithmetic, replay protection for identical readings, receipt consent, input filtering, aggregate counts and the standalone Worker.
+
+## Cloudflare Pages
+
+Use a separate account on the free plan. Build with `node release.mjs release` into a fresh folder. Publish only the contents of that folder. It contains a standalone Pages module Worker and its static assets. The dashboard accepts a ZIP with index.html at the root. A Pages Direct Upload project uses manual deployments. For automatic releases, use a Pages Git integration from the start, build with `node release.mjs release` and set the output directory to `release`. Keep the repository private. Client-side JavaScript is visible to visitors.
+
+Create a dedicated D1 database for this project, apply schema.sql once and bind it as DB to the production project. Redeploy after binding. Keep preview submissions isolated. Without a binding, submissions stay disabled and JSON export remains available. Check the live optimizer, the numbers-only report preview and /api/samples before inviting testers.
+
+## Review
+
+The submission endpoint accepts up to eight windows, recomputes gains and strips unrelated fields. Identical bank and reward pairs count once. Partial overlaps and alternate readings require manual review. Screenshots, raw saves and usernames are excluded. Counts alone are public. Hosting providers process network traffic. Set a retention schedule, monitor the free allowance and enable abuse controls before broad distribution. There is no player authentication or automated fraud detection.
+
+In the private D1 console, inspect pending samples with the following query.
+
+```sql
+SELECT rowid, recorded_day, submission FROM samples WHERE status='pending' ORDER BY rowid LIMIT 20;
+```
+
+Compare like builds with the same game version, automation and manual play conditions. Check level changes, purchases, overlaps, rounding and missing readings. Keep outliers for investigation. Only accept usable windows. For a reviewed row, replace the parameter with its numeric row ID and choose accepted or excluded. A database trigger updates the public counters.
+
+```sql
+UPDATE samples SET status='accepted' WHERE rowid=? AND status='pending';
+```
+
+The simulator includes adapted MIT-licensed work. See NOTICE.txt.
 
 ## Bring your own build
 
@@ -96,6 +123,6 @@ A candidate is recommended only when the paired change exceeds an approximate 95
 
 The Gleaming Floor upgrade adds 3% of the base multiplier per level. A displayed +63% on 3× gives 4.89×. The earlier additive formula yielded 3.63×. The Python fixtures use this one correction, with the reference property evaluated as `3 * (1 + F46) * (1 + infernal_dirt4)`. This changed rewards in 59 of the 180 runs. All floors, times and block counts stayed the same.
 
-The optional `owner-profile.json` is a deployment-only import for isolated testing. A new snapshot uses its own device slot, with the prior device save available under Import JSON. Never include the file in a shared or public build. Resource labels use system-font initials and color, with no game sprites.
+Resource labels use system-font initials and color, with no game sprites.
 
 The model derives from an MIT community simulator and includes proposed Obelisk and Founder changes. See [source revisions and license](NOTICE.txt). Agreement with those revisions is a regression check. Independent in-game validation is still needed, including later bonuses such as Diggy. No extra multiplier is assumed for an unverified bonus. Use the tool as an estimate.

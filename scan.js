@@ -68,24 +68,26 @@ function locate(gray) {
       const t = rowTop(y, r)
       if (lines[t + 1] > 8 && lines[t + 12] > 8 && lines[t - 3] < 5 && lines[t + 16] < 5) score++
     }
-    if (score > best) {
+    if (score < 11 || score <= best) continue
+    // A whole row offset can match equally many bands. Test the separator
+    // geometry before accepting a candidate, not after selecting one.
+    let marks = 0
+    for (const [key, x, r] of rows) {
+      if (key === 'speedGain' || key === 'refundGain') continue
+      let n = 0
+      const pos = rowTop(y, r) * width + x - 20
+      for (let yy = 1; yy <= 14; yy++)
+        for (let dx = -3; dx <= 3; dx++) if (gray[pos + yy * width + dx] > 159) n++
+      if (n > 0 && n < 24) marks++
+    }
+    if (marks >= 15) {
       best = score
       start = y
     }
   }
-  if (best < 13) return null
-  let count = 0
-  for (const [key, x, row] of rows) {
-    if (key === 'speedGain' || key === 'refundGain') continue
-    const pos = rowTop(start, row) * width + x - 20
-    let bright = 0
-    for (let y = 1; y <= 14; y++)
-      for (let dx = -3; dx <= 3; dx++) if (gray[pos + y * width + dx] > 159) bright++
-    if (bright > 0 && bright < 24) count++
-  }
-  return count < 15 ? null : start
+  return start < 0 ? null : start
 }
-function digit(gray, cx, top) {
+export function digit(gray, cx, top, dark = false) {
   const px = new Float32Array(170),
     scores = new Map()
   let light = 0
@@ -114,6 +116,19 @@ function digit(gray, cx, top) {
       }
     }
   const [a, b] = [...scores].sort((u, v) => u[1] - v[1])
+  if (dark && [a[0], b[0]].includes('6') && (a[0] === '6' || a[0] === '8') && a[1] < 16) {
+    // On a dark counter an 8 is closed at the upper right. A 6 is open.
+    let rows = 0,
+      faint = 0
+    for (let y = 3; y <= 5; y++) {
+      const i = (top + y) * width + cx
+      const v = Math.max(gray[i + 1], gray[i + 2], gray[i + 3])
+      if (v > 145) rows++
+      if (v < 100) faint++
+    }
+    if (rows === 3) return '8'
+    if (faint === 3) return '6'
+  }
   // Six has no upper-right stroke. Avoid resolving other near-ties.
   if (a[0] === '6' && b[0] === '8' && a[1] < 11) {
     const stroke = [3, 4].some((y) => [1, 2, 3].some((x) => gray[(top + y) * width + cx + x] > 160))

@@ -1,0 +1,31 @@
+import {readFileSync,writeFileSync,copyFileSync,mkdirSync,existsSync} from 'node:fs'
+const out = process.argv[2] || 'release'
+if(existsSync(out)) throw new Error('Choose an empty, new destination')
+mkdirSync(out,{recursive:true})
+// Explicit whitelist for the upload. No private bootstrap, fixture, report or save file.
+const files = '404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
+for (const file of files.split(' ')) {
+  const path=file
+  const content=readFileSync(path,'utf8')
+  if(/owner-profile|chatgpt\.site|saudkw|10006095|data:image\/(?:png|jpeg|webp)|\/workspace\//i.test(content)) throw new Error('Unexpected content in '+file)
+  copyFileSync(path,out+'/'+file)
+}
+// Source labels in the bundled Worker preserve the same output as the standalone beta.
+// This project only uses named local imports. Flatten our fixed list for Pages.
+const source=['dist/tables','dist/player','dist/profile','dist/scan','dist/pilot-read','dist/pilot-data','dist/submission','functions/api/samples']
+const body=source.map(name=>{
+  const js=readFileSync(name.split('/').pop()+'.js','utf8').replace(/^import \{[^}]*\} from '[^']+';?$/gm,'').replace(/^export /gm,'')
+  if (/^import /m.test(js)) throw Error('Unexpected module syntax')
+  return '// '+name+'\n'+js
+}).join('\n;\n')
+const worker=body+`
+export default {
+  fetch(request,env) {
+    const path = new URL(request.url).pathname
+    if (path === '/api/samples') return onRequest({request,env})
+    if (path.startsWith('/api/')) return new Response('Missing endpoint',{status:404})
+    return env.ASSETS.fetch(request)
+  }
+}
+`
+writeFileSync(out+'/_worker.js',worker)
