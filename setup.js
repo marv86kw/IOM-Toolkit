@@ -1,3 +1,12 @@
+import {
+  bonusKeys,
+  displayAnswer,
+  savedAnswers,
+  solveImport,
+  titleOf,
+  minimumAscension,
+} from './joint.js'
+import { correctionItems, correctionPanel } from './review-ui.js'
 import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
 import { available, infer, readings } from './infer.js'
@@ -53,7 +62,9 @@ export function reviewLevels(
   observed,
   { rage = false, keep = false, answers = {}, skipped = [] } = {},
 ) {
-  const included = Object.fromEntries(Object.entries(observed).filter(([key]) => !skipped.includes(key)))
+  const included = Object.fromEntries(
+    Object.entries(observed).filter(([key]) => !skipped.includes(key)),
+  )
   const active = available(profile)
   const known = {}
   for (const id of active) {
@@ -71,7 +82,7 @@ export function reviewLevels(
 }
 
 // Keep gaps visible. For instance, 0, 2 and 4 must never look like 0–4.
-function choices(values) {
+function choicesText(values) {
   if (values.length < 5) return values.join(' / ')
   const runs = []
   for (const n of values) {
@@ -91,7 +102,7 @@ function question(id, domain, value) {
         domain.map((v) => `<option ${value === v ? 'selected' : ''}>${v}</option>`).join('') +
         '</select>'
       : `<input name="${name}" type="number" min="${domain[0]}" max="${domain.at(-1)}" inputmode="numeric" step="1" placeholder="—" value="${value ?? ''}">`
-  return `<label class="upgrade-choice"><span>${title}<small>Levels · ${choices(domain)}</small></span>${pick}</label>`
+  return `<label class="upgrade-choice"><span>${title}<small>Levels · ${choicesText(domain)}</small></span>${pick}</label>`
 }
 
 function levels(title, ids, p) {
@@ -99,7 +110,9 @@ function levels(title, ids, p) {
   return (
     `<details><summary>${title} · ${ids.length}</summary><table>` +
     ids
-      .map((id) => `<tr><td>${upgrades[id][0]}</td><td>${p.up[id] || 0} / ${upCap(p, id)}</td></tr>`)
+      .map(
+        (id) => `<tr><td>${upgrades[id][0]}</td><td>${p.up[id] || 0} / ${upCap(p, id)}</td></tr>`,
+      )
       .join('') +
     '</table></details>'
   )
@@ -172,7 +185,8 @@ function ratingPanel() {
   }
   up.onclick = () => send(1)
   down.onclick = () => send(-1)
-  for (const el of options.querySelectorAll('button')) el.onclick = () => send(-1, el.dataset.reason)
+  for (const el of options.querySelectorAll('button'))
+    el.onclick = () => send(-1, el.dataset.reason)
   return (result, source) => {
     counts = {
       source,
@@ -184,7 +198,18 @@ function ratingPanel() {
   }
 }
 
-export function setup(initial, modal, apply, scan = null, save = null, fullImport = false) {
+export function setup(
+  initial,
+  modal,
+  apply,
+  scan = null,
+  save = null,
+  fullImport = false,
+  context = {},
+) {
+  const info = { manual: new Set(), rows: {}, ...context }
+  const manual = new Set(info.manual)
+  const prior = info.prior
   const base = initial.source === 'Example' ? blank() : structuredClone(initial)
   modal(
     'Review stats',
@@ -201,15 +226,20 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
       </div>
       <div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span class="sub" id="allocation"></span></div>
       <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i], 55)).join('')}</div>
+      <div id="jointNote" class="sub"></div>
+      ${check('autoSolve', 'Find missing bonuses & Enrage', !!scan)}
       ${check('rage', 'Enrage active in screenshot')}
-      ${Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
+      ${!prior && Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
       <details id="observed"><summary>Miner stats</summary><div class="inputs">
         ${Object.entries(readings)
-          .map(([k, [title, unit]]) => field(k, title + ' ' + unit, undefined, 1e9, unit ? 'any' : 1))
+          .map(([k, [title, unit]]) =>
+            field(k, title + ' ' + unit, undefined, 1e9, unit ? 'any' : 1),
+          )
           .join('')}
       </div></details>
       <div id="bonusHome">${fragmentFields(base.ext)}</div>
     </section>
+    <section id="bonusStep" hidden></section>
     <section id="mismatch" hidden>
       <div id="difference"></div><div id="bonusCheck"></div>
       <button id="skipStats" class="quiet" type="button">Use other stats</button>
@@ -217,6 +247,7 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
     <section id="matches" hidden></section>
     <section id="finish" hidden></section>
     <p role="alert" id="wizardError" hidden></p>
+    <p class="sub" role="status" id="solving" hidden>Checking combinations…</p>
     <div class="setup-actions">
       <button type="button" class="quiet" id="previous" hidden>Back</button>
       <button type="submit" class="primary" id="calculate">Calculate upgrades</button>
@@ -234,7 +265,33 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
   title.tabIndex = -1
   const rating = ratingPanel()
   const skipped = new Set()
-  const answers = {}
+  const share = correctionPanel()
+  let answers = {},
+    bonusAnswers = {},
+    choices = {},
+    originalScan = scan,
+    worker,
+    busy = false
+  const history = []
+  const remember = () => history.push(structuredClone({ answers, bonusAnswers, choices }))
+  dialog.addEventListener('close', () => worker?.terminate(), { once: true })
+  function solve(args) {
+    if (typeof Worker === 'undefined') return Promise.resolve(solveImport(...args))
+    return new Promise((resolve, reject) => {
+      worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' })
+      worker.onmessage = ({ data }) => (data.error ? reject(Error(data.error)) : resolve(data))
+      worker.onerror = () => {
+        worker.terminate()
+        worker = null
+        try {
+          resolve(solveImport(...args))
+        } catch (err) {
+          reject(err)
+        }
+      }
+      worker.postMessage(args)
+    })
+  }
   let step, report, current, conflicts, retryFrom
   const observed = () =>
     Object.fromEntries(
@@ -245,7 +302,8 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
   const statText = (k) => readings[k][0] + ' ' + el(k).value + readings[k][1]
   function page(id, heading, action, index) {
     step = id
-    for (const name of ['statStep', 'mismatch', 'matches', 'finish']) $(name).hidden = name !== id
+    for (const name of ['statStep', 'bonusStep', 'mismatch', 'matches', 'finish'])
+      $(name).hidden = name !== id
     title.textContent = heading
     form.querySelectorAll('.wizard-steps li').forEach((li, i) => {
       li.classList.toggle('done', i < index)
@@ -257,6 +315,7 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
     $('calculate').hidden = id === 'finish'
     $('applyLevels').hidden = id !== 'finish'
     $('calculate').textContent = action
+    $('calculate').dataset.action = action
     $('wizardError').hidden = true
     dialog.scrollTop = 0
     title.focus({ preventScroll: true })
@@ -269,6 +328,12 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
   function statsPage() {
     $('bonusHome').append($('bonusFields'))
     $('matches').replaceChildren()
+    $('bonusStep').replaceChildren()
+    answers = {}
+    choices = {}
+    bonusAnswers = {}
+    history.length = 0
+    report = null
     skipped.clear()
     page('statStep', 'Review stats', 'Calculate upgrades', 0)
   }
@@ -290,7 +355,9 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
   }
   function showScan(data) {
     for (const k of Object.keys(readings)) el(k).value = data[k] ?? ''
-    for (const k of ['level', 'record']) if (data[k]) el(k).value = data[k]
+    for (const k of ['level', 'record'])
+      if (data[k]) el(k).value = data[k]
+      else if (!prior && base[k] === 1) el(k).value = ''
     $('scanStatus').textContent =
       Object.values(data).filter(Number.isFinite).length + ' of 27 values read'
     $('scanStatus').className = 'sub good'
@@ -304,9 +371,24 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
     $('observed').querySelector('summary').textContent =
       'Miner stats' + (missing.length ? ' · ' + missing.length + ' unread' : '')
   }
+  function jointNote() {
+    const smart = el('autoSolve').checked
+    el('rage').closest('label').hidden = smart
+    $('jointNote').textContent = smart
+      ? 'Uses your points and selected Diggy status. Manual entries take priority.'
+      : ''
+  }
+  jointNote()
   el('asc').value = base.asc
   let scanned = !!scan
-  for (const name of ['record', 'level', 'speed', 'founder', 'chests', ...names.map((_, i) => 'pt' + i)])
+  for (const name of [
+    'record',
+    'level',
+    'speed',
+    'founder',
+    'chests',
+    ...names.map((_, i) => 'pt' + i),
+  ])
     el(name).required = true
   if (scan) showScan(scan)
   else {
@@ -320,7 +402,10 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
     if (!file) return
     $('calculate').disabled = e.target.disabled = true
     try {
-      showScan(await readPanel(file))
+      originalScan = await readPanel(file)
+      showScan(originalScan)
+      el('autoSolve').checked = true
+      jointNote()
       scanned = true
       for (const id of Object.keys(answers)) delete answers[id]
     } catch (err) {
@@ -343,6 +428,10 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
       if (p.ext[k] !== v) p.from = p.from.filter((key) => key !== k)
       p.ext[k] = v
     }
+    if (p.asc !== base.asc || (prior && p.level < prior.level)) {
+      p.up = {}
+      p.pending = []
+    }
     return p
   }
   function note() {
@@ -360,7 +449,8 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
       $('bonusFields').open = true
     } else $('bonusHome').append($('bonusFields'))
     $('skipStats').hidden = !Object.keys(observed()).some(
-      (k) => !skipped.has(k) && !keys.includes(k) && (el('asc').value === '2' || !k.startsWith('gleam')),
+      (k) =>
+        !skipped.has(k) && !keys.includes(k) && (el('asc').value === '2' || !k.startsWith('gleam')),
     )
     $('skipStats').textContent =
       keys.length === 1
@@ -379,26 +469,198 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
       <span><strong>${found}</strong>Inferred</span><span><strong data-confirmed>${entered}</strong>Confirmed</span>
       <span><strong data-left>${pending}</strong>To check</span></div>`
   }
+  function bonusSummary(r) {
+    const combined = { ...r.inferredBonuses, ...bonusAnswers }
+    const fields = Object.keys(combined)
+    if (!fields.length) return ''
+    return (
+      '<details class="inferred-extras"><summary>Account checks · ' +
+      fields.length +
+      '</summary><table>' +
+      fields
+        .map(
+          (k) =>
+            '<tr><td>' +
+            titleOf(k) +
+            (k in bonusAnswers ? ' · confirmed' : '') +
+            '</td><td>' +
+            displayAnswer(k, combined[k]) +
+            '</td></tr>',
+        )
+        .join('') +
+      '</table></details>'
+    )
+  }
+  function changes(r) {
+    if (!prior || prior.asc !== r.draft.asc || prior.level > r.draft.level) return ''
+    const p = r.draft,
+      rows = []
+    const add = (name, a, b) => {
+      if (a !== b) rows.push('<tr><td>' + name + '</td><td>' + a + ' → ' + b + '</td></tr>')
+    }
+    add('Arch level', prior.level, p.level)
+    add('Highest stage', prior.record, p.record)
+    add('Speed pool', prior.speed, p.speed)
+    names.forEach((k, i) => add(k, prior.stats[i], p.stats[i]))
+    for (const k of Object.keys(p.ext)) add(titleOf(k), prior.ext[k], p.ext[k])
+    for (const [k, v] of Object.entries(p.cards)) add(k + ' grade', prior.cards[k] || 0, v)
+    for (const [k, v] of Object.entries(r.fixed)) add(upgrades[k][0], prior.up[k] || 0, v)
+    return rows.length
+      ? '<details><summary>Changes since last save · ' +
+          rows.length +
+          '</summary><table>' +
+          rows.join('') +
+          '</table></details>'
+      : '<p class="sub">No changes detected in checked values.</p>'
+  }
+  function showBonus(q) {
+    const { field: k, values, cap, min } = q
+    const previous = prior?.ext[k]
+    const start = previous != null && (!values || values.includes(previous)) ? previous : ''
+    const small = !cap && values && values.length <= 6
+    const desc = cap
+      ? 'Enter your actual count. The bonus caps at ' + cap + '.'
+      : values
+        ? values.length + ' possible values'
+        : 'Enter the total across all sets.'
+    $('bonusStep').innerHTML =
+      '<h3>' +
+      titleOf(k) +
+      '</h3><p class="sub">' +
+      desc +
+      '</p>' +
+      (small
+        ? '<div class="answer-pills">' +
+          values
+            .map(
+              (v) =>
+                '<button class="outlined" type="button" data-answer="' +
+                v +
+                '">' +
+                displayAnswer(k, v) +
+                '</button>',
+            )
+            .join('') +
+          '</div>'
+        : '<div class="inputs">' +
+          field('bonusAnswer', titleOf(k), start, k === 'chests' ? 1e12 : 100000, 1, min ?? 0) +
+          '</div>' +
+          (values
+            ? '<details><summary>Possible values</summary>' +
+              choicesText(values) +
+              (cap ? '+' : '') +
+              '</details>'
+            : '')) +
+      (previous !== undefined
+        ? '<p class="sub">Saved · ' + displayAnswer(k, previous) + '</p>'
+        : '')
+    page('bonusStep', 'Check a bonus', 'Continue', 1)
+    if (small) $('calculate').hidden = true
+    else el('bonusAnswer').required = true
+    for (const pill of $('bonusStep').querySelectorAll('[data-answer]'))
+      pill.onclick = () => answerBonus(+pill.dataset.answer)
+  }
+  function answerBonus(v) {
+    if (busy) return
+    const { values, field, cap } = report.question
+    if (values && !values.includes(v) && !(cap && v >= cap))
+      return error('That value does not match. Check your points and bonuses.')
+    remember()
+    bonusAnswers[field] = v
+    $('bonusStep').replaceChildren()
+    calculate('bonusStep')
+  }
+  function useAnswers(values, individual = false) {
+    if (busy) return
+    remember()
+    if (individual) for (const k in values) choices[k] = report.domains[k]
+    Object.assign(answers, values)
+    calculate('matches')
+  }
   function showQuestions() {
-    const { inferred, confirmed, pending, domains, draft } = report
+    const { inferred, confirmed, pending, domains, draft, order } = report
+    const first = order[0]
+    const reuse = savedAnswers(draft, prior, domains, answers)
+    const n = Object.keys(reuse).length
+    const maxable = order.filter((k) => domains[k].includes(upCap(draft, k)))
+    const canMax = maxable.length === pending.length
+    const left = order.slice(1)
     $('matches').innerHTML =
       counts(inferred.length, confirmed.length, pending.length) +
       note() +
-      '<h3>Confirm upgrade levels</h3>' +
-      pending.map((k) => question(k, domains[k], answers[k])).join('') +
+      (n
+        ? '<button id="reuse" type="button" class="outlined full">Keep ' +
+          n +
+          ' matching saved levels</button>'
+        : '') +
+      '<h3>Check next</h3>' +
+      question(first, domains[first], undefined) +
+      (domains[first].length <= 4
+        ? '<div class="answer-pills">' +
+          domains[first]
+            .map(
+              (v) =>
+                '<button type="button" class="outlined" data-level="' +
+                v +
+                '">' +
+                v +
+                ' / ' +
+                upCap(draft, first) +
+                '</button>',
+            )
+            .join('') +
+          '</div>'
+        : '') +
+      (canMax
+        ? '<button type="button" id="allMax" class="quiet full">Confirm remaining ' +
+          pending.length +
+          ' at max</button>'
+        : '') +
+      (left.length
+        ? '<details><summary>Other checks · ' +
+          left.length +
+          '</summary>' +
+          left.map((k) => question(k, domains[k], undefined)).join('') +
+          '</details>'
+        : '') +
+      bonusSummary(report) +
+      changes(report) +
       levels('Inferred upgrades', inferred, draft) +
-      levels('Saved upgrades', confirmed, draft)
+      levels('Confirmed upgrades', confirmed, draft)
     page('matches', 'Your upgrades', 'Review build', 1)
-    countAnswers()
+    if (n) $('reuse').onclick = () => useAnswers(reuse)
+    if (canMax)
+      $('allMax').onclick = () =>
+        useAnswers(Object.fromEntries(order.map((k) => [k, upCap(draft, k)])))
+    for (const pill of $('matches').querySelectorAll('[data-level]'))
+      pill.onclick = () => useAnswers({ [first]: +pill.dataset.level }, true)
+    for (const k of order) {
+      const input = el('lock' + k)
+      input.oninput = () => {
+        const v = input.value
+        input.setCustomValidity(
+          !v || domains[k].includes(+v) ? '' : 'Choose one of the listed levels.',
+        )
+        $('calculate').textContent = v ? 'Check answer' : 'Review build'
+      }
+      input.onchange = () => {
+        if (input.value !== '' && input.validity.valid) useAnswers({ [k]: +input.value }, true)
+      }
+    }
   }
-  function countAnswers() {
-    const n = report.pending.filter((id) => answers[id] !== undefined).length
-    $('matches').querySelector('[data-left]').textContent = report.pending.length - n
-    $('matches').querySelector('[data-confirmed]').textContent = report.confirmed.length + n
-  }
-  function finish(result) {
-    current = validate(result.draft)
-    const { pending, confirmed, inferred } = result
+  function finish(result, edits = {}) {
+    const corrected = Object.keys(edits).map(Number)
+    const inferred = result.inferred.filter((k) => !(k in edits))
+    const confirmed = [...result.confirmed, ...corrected]
+    const { pending } = result
+    current = validate({ ...result.draft, up: { ...result.draft.up, ...edits } })
+    const revised = {
+      ...result,
+      confirmed,
+      inferred,
+      draft: current,
+      fixed: { ...result.fixed, ...edits },
+    }
     $('finish').innerHTML =
       counts(inferred.length, confirmed.length, pending.length) +
       note() +
@@ -407,10 +669,94 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
         ? '<p class="sub">Pending upgrades keep the previous level or default to 0.</p>' +
           levels('Still to check', pending, current)
         : '') +
+      bonusSummary(result) +
+      changes(revised) +
       levels('Confirmed upgrades', confirmed, current) +
       levels('Inferred upgrades', inferred, current) +
       '<button type="button" class="quiet" id="editDraft">Edit in My Game</button>'
-    $('editDraft').before(rating(result, scanned ? (fullImport ? 'full' : 'partial') : 'manual'))
+    const items = correctionItems(current, originalScan, observed(), info, choices, skipped)
+    if (result.inferred.length) {
+      const editor = document.createElement('details')
+      editor.className = 'correct-level'
+      editor.innerHTML =
+        '<summary>Correct an inferred level</summary>' +
+        '<select id="correctionId" aria-label="Inferred upgrade">' +
+        result.inferred
+          .map(
+            (k) =>
+              '<option value="' +
+              k +
+              '">' +
+              upgrades[k][0] +
+              ' · ' +
+              current.up[k] +
+              ' / ' +
+              upCap(current, k) +
+              '</option>',
+          )
+          .join('') +
+        '</select><div class="answer-pills"><input type="number" id="correctedLevel" inputmode="numeric" aria-label="Corrected level" min="0" step="1">' +
+        '<button type="button" class="outlined" id="correctUpgrade">Use this level</button></div>'
+      $('editDraft').before(editor)
+      const choose = $('correctionId'),
+        input = $('correctedLevel')
+      choose.onchange = () => {
+        input.max = upCap(current, choose.value)
+        input.value = current.up[choose.value]
+      }
+      choose.onchange()
+      const correct = () => {
+        if (!input.reportValidity() || input.value === '') return
+        const key = choose.value,
+          next = { ...edits, [key]: input.valueAsNumber }
+        if (next[key] === result.draft.up[key]) delete next[key]
+        try {
+          finish(result, next)
+        } catch (e) {
+          error(e.message)
+        }
+      }
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          correct()
+        }
+      }
+      $('correctUpgrade').onclick = correct
+      if (corrected.length) {
+        const warning = document.createElement('div')
+        warning.className = 'held-stat'
+        warning.textContent = 'Manual changes may differ from the scanned stats.'
+        for (const k of corrected) {
+          const key = String(k),
+            before = result.draft.up[k],
+            after = edits[k]
+          const row = document.createElement('div')
+          row.textContent = upgrades[k][0] + ' · ' + before + ' → ' + after
+          warning.append(row)
+          items.push({ kind: 'inference', key, before, after })
+        }
+        const reset = document.createElement('button')
+        reset.type = 'button'
+        reset.className = 'quiet'
+        reset.textContent = 'Restore inferred levels'
+        reset.onclick = () => finish(result)
+        warning.append(reset)
+        editor.before(warning)
+      }
+    }
+    // Only include displayed measurements that constrain a checked answer.
+    for (const item of items)
+      if (['choice', 'inference'].includes(item.kind)) {
+        const evidence = Object.fromEntries(
+          Object.entries(observed()).filter(
+            ([key]) => !skipped.has(key) && readings[key][2].includes(+item.key),
+          ),
+        )
+        if (Object.keys(evidence).length) item.evidence = evidence
+      }
+    $('editDraft').before(rating(revised, scanned ? (fullImport ? 'full' : 'partial') : 'manual'))
+    if (items.length) $('editDraft').before(share(current, items))
     $('editDraft').onclick = () => accept(false)
     $('applyLevels').textContent = save
       ? pending.length
@@ -424,59 +770,125 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
     if (direct && save) save(current)
     else apply(current)
   }
-  function calculate(from) {
+  function back() {
+    if (busy) return
+    $('finish').replaceChildren()
+    if (step === 'finish' && report?.pending?.length) return showQuestions()
+    if (history.length) {
+      const last = history.pop()
+      answers = last.answers
+      bonusAnswers = last.bonusAnswers
+      choices = last.choices
+      $('bonusStep').replaceChildren()
+      return calculate('back')
+    }
+    const flag = step === 'mismatch' ? conflicts[0] : null
+    statsPage()
+    if (flag) {
+      $('observed').open = true
+      el(flag).focus()
+    }
+  }
+  async function calculate(from) {
+    if (busy) return
+    if (from === 'matches' && !report) return
+    busy = true
+    const controls = Array.from(
+      form.querySelectorAll('button:enabled, input:enabled, select:enabled'),
+    )
     try {
-      const res = reviewLevels(profile(), observed(), {
-        skipped: [...skipped],
-        rage: el('rage').checked,
-        keep: el('keep')?.checked,
-        answers: from === 'matches' ? answers : {},
-      })
-      if (res.conflicts.length) return showMismatch(res.conflicts, from)
-      if (from === 'statStep') {
-        report = res
-        // Keep earlier answers only where they still fit the edited inputs.
-        for (const k of Object.keys(answers)) {
-          if (!report.pending.includes(+k) || !report.domains[k].includes(answers[k])) delete answers[k]
-        }
-        if (report.pending.length) return showQuestions()
+      const p = profile()
+      const obs = observed()
+      for (const k of skipped) delete obs[k]
+      if (p.asc < minimumAscension(p.cards, obs))
+        throw Error('Check Ascension against the card tiers and gleaming stats.')
+      const smart = el('autoSolve').checked
+      let rage = el('rage').checked
+      const unknown = smart
+        ? bonusKeys.filter((k) => !manual.has(k) && (k === 'rage' || !p.from.includes(k)))
+        : []
+      if (!smart && info.defer) unknown.push('totalInf')
+      const known = { ...answers }
+      if (p.asc === base.asc && (!prior || p.level >= prior.level)) {
+        if (el('keep')?.checked)
+          for (const k of available(p)) if (p.up[k] && !p.pending?.includes(k)) known[k] = p.up[k]
+        Object.assign(known, info.rows)
       }
+      for (const k of Object.keys(known))
+        if (!available(p).includes(+k))
+          throw Error('Check your upgrade rows against your level and Ascension.')
+      for (const [key, v] of Object.entries(bonusAnswers)) {
+        if (key === 'rage') rage = !!v
+        else p.ext[key] = v
+      }
+      $('solving').hidden = false
+      $('calculate').textContent = 'Checking…'
+      controls.forEach((el) => (el.disabled = true))
+      const opts = { known, rage, unknown: unknown.filter((k) => !(k in bonusAnswers)) }
+      // Adding an upgrade constraint cannot reintroduce any excluded bonuses.
+      // Back and changed inputs always restart from all possibilities.
+      const restrict = from === 'matches' && report?.draft
+      if (restrict) {
+        p.ext = structuredClone(report.draft.ext)
+        opts.unknown = []
+        opts.rage = report.rage
+      }
+      const res = await solve([p, obs, opts])
+      if (restrict) res.inferredBonuses = report.inferredBonuses
+      if (res.conflicts?.length) {
+        if (Object.keys(answers).length && from === 'matches') {
+          const last = history.pop()
+          answers = last.answers
+          choices = last.choices
+          showQuestions()
+          return error(
+            'Those levels conflict with ' +
+              res.conflicts.map((k) => readings[k][0]).join(', ') +
+              '. Check them individually.',
+          )
+        }
+        showMismatch(res.conflicts, from)
+        $('previous').hidden = false
+        return
+      }
+      report = res
+      if (res.question) return showBonus(res.question)
+      $('bonusStep').replaceChildren()
+      if (res.pending.length) return showQuestions()
       finish(res)
     } catch (err) {
+      if (history.length && from !== 'back') {
+        const last = history.pop()
+        answers = last.answers
+        choices = last.choices
+        bonusAnswers = last.bonusAnswers
+        if (report?.question) showBonus(report.question)
+        else if (report?.pending?.length) showQuestions()
+      }
       error(err.message)
+    } finally {
+      busy = false
+      controls.forEach((el) => (el.disabled = false))
+      $('solving').hidden = true
+      if ($('calculate').textContent === 'Checking…')
+        $('calculate').textContent = $('calculate').dataset.action
     }
   }
-  function goBack() {
-    if ((step === 'mismatch' && retryFrom === 'matches') || (step === 'finish' && report.pending.length))
-      return showQuestions()
-    const flagged = step === 'mismatch' ? conflicts[0] : null
-    statsPage()
-    if (flagged) {
-      $('observed').open = true
-      el(flagged).focus()
-      el(flagged).scrollIntoView({ block: 'center' })
-    }
-  }
-  $('previous').onclick = goBack
+  $('previous').onclick = back
   $('skipStats').onclick = () => {
     if (!form.reportValidity()) return
     for (const k of conflicts) skipped.add(k)
-    calculate(retryFrom)
+    calculate('skip')
   }
   form.oninput = (e) => {
     $('wizardError').hidden = true
-    const input = e.target
-    const name = input.name
-    if (name.startsWith('lock')) {
-      const id = name.slice(4)
-      const v = Number(input.value)
-      const valid = input.value === '' || report.domains[id].includes(v)
-      input.setCustomValidity(valid ? '' : 'Choose one of the listed levels.')
-      if (!valid || input.value === '') delete answers[id]
-      else answers[id] = v
-      countAnswers()
-    } else if (step === 'statStep') {
-      if (name === 'asc' || name.startsWith('pt')) countPoints()
+    const name = e.target.name || ''
+    if (name === 'asc' || name.startsWith('pt')) countPoints()
+    if (name === 'autoSolve') jointNote()
+    if (accountKeys.includes(name)) {
+      manual.add(name)
+      // Direct edits on the mismatch screen supersede earlier answers.
+      delete bonusAnswers[name]
     }
   }
   form.addEventListener(
@@ -489,9 +901,15 @@ export function setup(initial, modal, apply, scan = null, save = null, fullImpor
   )
   form.onsubmit = (e) => {
     e.preventDefault()
-    if ($('calculate').disabled) return
+    if (busy || $('calculate').disabled) return
     if (step === 'finish') accept(true)
-    else if (step === 'mismatch' && !conflicts.includes('frag')) goBack()
-    else calculate(step === 'mismatch' ? retryFrom : step)
+    else if (step === 'bonusStep') {
+      if (el('bonusAnswer')) answerBonus(el('bonusAnswer').valueAsNumber)
+    } else if (step === 'matches') {
+      const entered = report.order.find((k) => el('lock' + k).value !== '')
+      if (entered) useAnswers({ [entered]: Number(el('lock' + entered).value) }, true)
+      else finish(report)
+    } else if (step === 'mismatch' && !conflicts.includes('frag')) back()
+    else calculate(step)
   }
 }

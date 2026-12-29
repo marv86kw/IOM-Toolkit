@@ -1,7 +1,7 @@
 import { loadProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
 import { getPreferences, advanced } from './settings.js'
-import { projections } from './projections.js'
+import { projections, recordComparison } from './projections.js'
 import { planner } from './plan-view.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
@@ -66,7 +66,7 @@ function header(profile = p) {
     '</h1><span class="badge"></span></div>' +
     '<div class="heroMeta"><span>Level <b>' +
     profile.level +
-    '</b></span><span>Floor <b>' +
+    '</b></span><span>Record <b>' +
     profile.record +
     '</b></span><span>Ascension <b>' +
     ['0', 'I', 'II'][profile.asc] +
@@ -457,6 +457,7 @@ function results(r) {
     (r.delta > 0 && delta ? '+' : '') +
     (delta || '–') +
     '</b></div></div>' +
+    recordComparison(p.record, b) +
     (msg ? '<p class="sub">' + msg + '</p>' : '') +
     '<div class="head barTitle"><h3>' +
     (changed ? 'Candidate' : 'Current') +

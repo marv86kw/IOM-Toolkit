@@ -6,7 +6,7 @@ export function even(x) {
   return x - n === 0.5 ? n + (n % 2) : Math.round(x)
 }
 // Match round(x, 2) at binary half-cent boundaries.
-function cents(x) {
+export function cents(x) {
   const y = x * 100
   if (y - Math.floor(y) !== 0.5) return Math.round(y) / 100
   const [whole, frac] = x.toFixed(22).split('.')
@@ -67,6 +67,19 @@ export function obeliskRewards(p) {
   }
 }
 
+// The import solver uses exactly the same product and the same rounding.
+export function fragmentValue(p, Per, gem, gain, dirt, legendary, reward) {
+  const x = p.ext
+  const fish = x.geoduck ? Math.min(p.asc === 2 ? 0.75 : 0.5, x.chests * 0.0025) : 0
+  let frag = 1 + gem + gain + Per * 0.04
+  frag *= (1 + (p.asc ? x.hestia * 0.0001 : 0)) * (1 + (1 + x.axolotl) * 0.03) * (1 + fish)
+  frag *=
+    (p.up[42] ? 1.25 : 1) * (x.archBundle ? 1.25 : 1) * (x.dc14 ? 1.1 : 1) * (1 + dirt) * (1 + legendary)
+  frag *= (reward ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
+  frag *= 1 + diggyPassive(x)
+  return frag
+}
+
 export function player(p, stats = p.stats) {
   const ob = obeliskRewards(p)
   const [Str, Agi, Per, Int, Luck, Div, Corr] = stats
@@ -107,13 +120,7 @@ export function player(p, stats = p.stats) {
   const xp =
     (1 + F[4] + F[11] + F[21] + F[28] + H[51] + Int * (0.05 + F[35])) *
     (Math.max(1, F[45]) * (x.ascBundle ? 1.15 : 1) * (1 + B.dirt2))
-  const fish = x.geoduck ? Math.min(p.asc === 2 ? 0.75 : 0.5, x.chests * 0.0025) : 0
-  let frag = 1 + F[5] + H[21] + Per * 0.04
-  frag *= (1 + (p.asc ? x.hestia * 0.0001 : 0)) * (1 + (1 + x.axolotl) * 0.03) * (1 + fish)
-  frag *=
-    (p.up[42] ? 1.25 : 1) * (x.archBundle ? 1.25 : 1) * (x.dc14 ? 1.1 : 1) * (1 + B.dirt3) * (1 + B.leg1)
-  frag *= (ob.fragment ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
-  frag *= 1 + diggyPassive(x)
+  const frag = fragmentValue(p, Per, F[5], H[21], B.dirt3, B.leg1, ob.fragment)
   const cooldown = [1, 0.97, 0.94, 0.9, 1 - x.abilityPct / 100][x.ability]
   const adjust = (seconds) => Math.round((seconds - 10 * x.avada) * cooldown)
   return {

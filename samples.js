@@ -1,8 +1,10 @@
+import { cleanCorrections } from './corrections.js'
 import { ownerRoute } from './owner-api.js'
 import { contribution } from './submission.js'
 import { cleanFeedback, publicCredit, cleanRating } from './community-rules.js'
 import {
   listCredits,
+  recordCorrections,
   recordFeedback,
   recordSamples,
   recordRating,
@@ -24,10 +26,11 @@ export async function onRequest({ request, env }) {
   const path = url.pathname
   if (path.startsWith('/api/admin/')) return ownerRoute(request, env.DB)
   const feedback = path === '/api/feedback'
+  const correction = path === '/api/import-corrections'
   const rating = path === '/api/import-rating'
   const credits = path === '/api/credits'
-  if (!credits && !feedback && !rating && path !== '/api/samples') return reply({}, 404)
-  if (((feedback || rating) && request.method !== 'POST') || (credits && request.method !== 'GET'))
+  if (!correction && !credits && !feedback && !rating && path !== '/api/samples') return reply({}, 404)
+  if (((feedback || rating || correction) && request.method !== 'POST') || (credits && request.method !== 'GET'))
     return reply({}, 405)
   const db = env.DB
   if (!db) return unavailable()
@@ -65,7 +68,8 @@ export async function onRequest({ request, env }) {
     }
     const data = JSON.parse(text + decoder.decode())
     if (data.consent !== true) return reply({}, 400)
-    if (rating) {
+    if (correction) payload = cleanCorrections(data)
+    else if (rating) {
       if (data.format !== 'iom-rating/1') return reply({}, 400)
       payload = cleanRating(data)
     } else if (feedback) {
@@ -80,8 +84,8 @@ export async function onRequest({ request, env }) {
     return reply({ error: 'Check the submission and try again.' }, 400)
   }
   try {
-    if (feedback || rating) {
-      const record = rating ? recordRating : recordFeedback
+    if (feedback || rating || correction) {
+      const record = correction ? recordCorrections : rating ? recordRating : recordFeedback
       const saved = await withCommunity(db, () => record(db, payload))
       if (!saved) return reply({ error: 'Please try again in a minute.' }, 429)
     } else if (credit) {

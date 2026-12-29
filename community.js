@@ -15,6 +15,15 @@ const releases = [
     version: toolkitVersion,
     date: '29 Dec 2026',
     changes: [
+      'My Game checks bonuses and upgrades together. Each answer narrows the next question.',
+      'Add optional Upgrades or Digsite screenshots and compare changes with your saved build.',
+      'Compare your highest stage with the simulated peak. Sharing reviewed corrections is optional.',
+    ],
+  },
+  {
+    version: 'v0.1.3',
+    date: '29 Dec 2026',
+    changes: [
       'Import my stats opens My Game. Manual fill highlights missing bonuses and unread stats.',
       'Rate the suggested upgrades at the end of the import wizard.',
     ],

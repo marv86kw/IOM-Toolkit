@@ -43,7 +43,7 @@ export function displayStat(a, key, rage = false) {
   return a[source] * (readings[key][1] === '%' ? 100 : 1)
 }
 
-export function infer(profile, observed, { rage = false, known = {} } = {}) {
+export function infer(profile, observed, { rage = false, known = {}, quickReject = false } = {}) {
   let p = structuredClone(profile)
   const rows = available(p)
   const domains = {}
@@ -105,6 +105,7 @@ export function infer(profile, observed, { rage = false, known = {} } = {}) {
       const upper = score()
       if (lower > hi || upper < lo) {
         conflicts.add(key)
+        if (quickReject) break
         continue
       }
       if (lower >= lo && upper <= hi) continue
@@ -140,6 +141,7 @@ export function infer(profile, observed, { rage = false, known = {} } = {}) {
       }
       if (free.some((k) => !allowed.get(k).size)) {
         conflicts.add(key)
+        if (quickReject) break
         continue
       }
       for (const k of free) {

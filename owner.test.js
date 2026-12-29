@@ -20,7 +20,11 @@ async function setup() {
     ownerRoute(
       new Request(origin + '/api/admin/' + route, {
         method: 'POST',
-        headers: { origin: site, 'content-type': 'application/json', authorization: 'Bearer ' + auth },
+        headers: {
+          origin: site,
+          'content-type': 'application/json',
+          authorization: 'Bearer ' + auth,
+        },
         body: JSON.stringify(data),
       }),
       env.DB,
@@ -66,7 +70,10 @@ test('Only fresh owner proofs create sessions. Lock, expiry and stale proofs blo
   assert.equal((await send('list', list)).status, 401)
   assert.equal((await send('review', {})).status, 401)
   assert.equal((await send('login', await proof(Date.now() - 120000))).status, 401)
-  assert.equal((await send('login', { ...(await proof()), nonce: crypto.randomUUID() })).status, 401)
+  assert.equal(
+    (await send('login', { ...(await proof()), nonce: crypto.randomUUID() })).status,
+    401,
+  )
   const once = await login()
   assert.equal((await send('login', once)).status, 401)
   assert.equal((await send('list', list, 'https://example.com')).status, 403)
@@ -174,7 +181,10 @@ test('Holdout uses strictly earlier days and other builds only. Drift handles ti
   assert.equal(predicted[9].neighbors, undefined)
   assert.equal(predicted[10].neighbors, 1)
   assert.equal(predicted[10].baseline, 1)
-  assert.equal(forecasts([...rows.slice(0, 5), { ...rows[10], build: 1 }]).at(-1).neighbors, undefined)
+  assert.equal(
+    forecasts([...rows.slice(0, 5), { ...rows[10], build: 1 }]).at(-1).neighbors,
+    undefined,
+  )
   assert.equal(distance([1, 1], [1]), 0)
   assert.equal(drift(rows.slice(1)), null)
   assert.equal(drift(rows).shifts[2].d, 1)
@@ -208,4 +218,31 @@ test('Only an unlocked owner sees aggregate import feedback, split by input sour
   assert.ok(!('id' in full))
   await send('lock')
   assert.equal((await send('ratings')).status, 401)
+})
+
+test('Correction receipts are idempotent, private and independent of public credits and ratings', async () => {
+  const { send, login, submit, names } = await setup()
+  const items = [
+    { kind: 'stat', key: 'record', before: 12, after: 13 },
+    { kind: 'inference', key: '9', before: 3, after: 2, evidence: { damage: 14 } },
+  ]
+  const input = {
+    format: 'iom-corrections/1',
+    id: crypto.randomUUID(),
+    level: 6,
+    asc: 0,
+    items,
+    discord: 'discard',
+  }
+  for (let i = 0; i < 2; i++) await submit('import-corrections', input)
+  assert.equal((await send('corrections', { cursor: 0 })).status, 401)
+  await login()
+  const { rows, more } = await (await send('corrections', { cursor: 0 })).json()
+  assert.equal(rows.length, 1)
+  assert.equal(more, false)
+  assert.deepEqual(rows[0].items, items)
+  assert.equal(rows[0].discord, undefined)
+  assert.equal(rows[0].id, undefined)
+  assert.deepEqual((await (await send('corrections', { cursor: rows[0].seq })).json()).rows, [])
+  assert.deepEqual(await names(), [])
 })

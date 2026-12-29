@@ -18,6 +18,16 @@ const tile = (label, value, small) =>
   small +
   '</small></div>'
 
+export function recordComparison(record, build) {
+  const gap = build.peak - record
+  const beats = number(100 * build.wins / build.n, 2)
+  return '<div class="stage-compare">' +
+    tile('Highest stage', number(record), 'Your record') +
+    tile('Simulated best', number(build.peak), gap ? signed(gap) + ' vs record' : 'Tied record') +
+    tile('Beat record', beats + '%', number(build.wins) + ' of ' + number(build.n) + ' digs') +
+    '</div>'
+}
+
 export function projections(root, p, r, settings) {
   const a = r.current,
     b = r.pick
@@ -48,7 +58,7 @@ export function projections(root, p, r, settings) {
   root.innerHTML =
     '<h3>Build statistics</h3><div class="resultTiles">' +
     tile('Avg. floor', number(b.avg, 2), 'Min ' + b.min + ' · Max ' + b.peak) +
-    tile('Max floor', b.peak, number((100 * b.wins) / b.n, 1) + '% beat F' + p.record) +
+    tile('Your record', p.record, 'Highest stage') +
     tile('Ticks / dig', number(b.ticks), number(b.minutes, 2) + ' min') +
     tile('Blocks / dig', number(b.broken), 'Speed ' + signed(b.speed)) +
     '</div><div class="head yieldHead"><h3>Projected yield</h3><select aria-label="Show yields per"><option value="ticks">Per 1k ticks</option><option value="minutes">Per minute</option><option value="dig">Per dig</option></select></div>' +

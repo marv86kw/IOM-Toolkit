@@ -94,3 +94,35 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
 .rating-options{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
 .rating-options span{width:100%;font-size:.84rem;color:var(--soft)}
 .rating-options button {min-height:36px;padding:6px 10px;font-size:.82rem}
+
+/* Import review and personal record */
+.stage-compare {
+  display: grid; grid-template-columns:repeat(3, minmax(0,1fr));
+  padding:14px 0; border-bottom:1px solid var(--line); text-align:center; gap:3px;
+}
+.stage-compare small,.stage-compare strong {display:block}
+.stage-compare small {color:var(--gray);font-size:.8rem}
+.stage-compare strong {font-size:1.23rem;margin:3px 0;color:var(--mint)}
+.scan-extras,.answer-pills {display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+.scan-extras button,.answer-pills button {flex:1 1 auto; font-size:.88rem; min-height:40px}
+#rowList .reader-row{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;align-items:center;gap:8px;margin-bottom:16px}
+.reader-row canvas{width:100%;grid-column:1/-1;border-radius:6px}
+.reader-row select,.reader-row input{min-width:0;width:100%}
+#rowStatus,#extraStatus,.resume-note,#solving {font-size:.87rem;color:var(--mint);margin:8px 0}
+#setup .confirm-data {font-size:.87rem;overflow-wrap:anywhere}
+.confirm-data div {padding:6px 0;border-bottom:1px solid var(--line)}
+.confirm-data button {margin-top:12px;white-space:normal}
+#setup #allMax,#setup #reuse {font-size:.92rem;margin:5px 0;white-space:normal}
+#setup #matches details .upgrade-choice {gap:4px}
+@media(max-width:440px){
+  .stage-compare small {font-size:.72rem}
+  .stage-compare strong{font-size:1.1rem}
+  #setup .upgrade-choice {grid-template-columns:minmax(0,1fr) 72px}
+}
+#setup #matches>.upgrade-choice:has(+ .answer-pills) select {display:none}
+#setup #matches>.upgrade-choice:has(+ .answer-pills) {grid-template-columns:1fr}
+#setup #jointNote:not(:empty){margin-top:12px}
+#setup #solving {position:sticky;bottom:65px;background:var(--bg,#10181d);padding:8px;text-align:center;z-index:2}
+#setup .correct-level select {width:100%;margin:10px 0}
+#setup .correct-level .answer-pills input {width:5rem;min-width:0}
+#setup .correct-level button {white-space:normal}

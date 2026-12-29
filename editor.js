@@ -1,3 +1,5 @@
+import { extraScans, extrasMarkup } from './review-ui.js'
+import { minimumAscension, resetProgress } from './joint.js'
 import { inputTiles, cardReview, diggyFields, bindDiggy } from './intake.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
@@ -36,7 +38,10 @@ function select(key, title, v, options, tag = false) {
     key +
     '">' +
     options
-      .map((s, i) => '<option value="' + i + '" ' + (i === v ? 'selected' : '') + '>' + s + '</option>')
+      .map(
+        (s, i) =>
+          '<option value="' + i + '" ' + (i === v ? 'selected' : '') + '>' + s + '</option>',
+      )
       .join('') +
     '</select></label>'
   )
@@ -53,6 +58,27 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
   // Never mix demonstration bonuses into a player's first import.
   let p = initial.source === 'Example' ? blank() : structuredClone(initial)
   const existing = initial.source !== 'Example'
+  function imports(prior = null) {
+    return { prior, rows: {}, originalRows: {}, before: {}, manual: new Set(), defer: false }
+  }
+  let info = imports(existing ? structuredClone(initial) : null)
+  function setTier(next, tier, restart = false) {
+    if (next.asc === tier && !restart) return
+    const hasProgress = info.prior || Object.keys(next.up).length
+    if (hasProgress) {
+      const speed = next.speed
+      resetProgress(next, tier)
+      if (info.speed) next.speed = speed
+      if (stats?.level) next.level = stats.level
+      if (stats?.record) next.record = stats.record
+      info.rows = {}
+      info.before = {}
+      info.originalRows = {}
+      info.prior = null
+      info.reset = true
+    }
+    next.asc = tier
+  }
   let receivedJSON = false
   let filter = ''
   let manual = false,
@@ -88,6 +114,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         )
         document.getElementById('takeBackup').onclick = () => {
           document.getElementById('dialog').close()
+          info = imports(structuredClone(next))
           stats = null
           receivedJSON = false
           scannedCards = false
@@ -103,6 +130,11 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       stats = value
       reviewedStats = false
       const next = p.source === 'Example' ? blank() : structuredClone(p)
+      setTier(
+        next,
+        Math.max(next.asc, minimumAscension(next.cards, stats)),
+        value.level > 0 && value.level < info.prior?.level,
+      )
       if (value.level) next.level = value.level
       if (value.record) next.record = value.record
       updateDraft(next)
@@ -116,6 +148,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     render()
   }
   function reviewCards(scan) {
+    const originalCards = structuredClone(scan)
     const next = p.source === 'Example' ? blank() : structuredClone(p)
     modal(
       'Check block cards',
@@ -129,13 +162,10 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     const total = document.getElementById('allCards')
     const hint = document.getElementById('cardHint')
     const apply = document.getElementById('applyGrid')
-    total.value = next.ext.totalInf || ''
-    const minimum = () =>
-      Object.entries(scan).reduce(
-        (a, [id, g]) =>
-          Math.max(a, g && id.endsWith('4') ? 2 : g && (id.startsWith('div') || g === 4) ? 1 : 0),
-        0,
-      )
+    total.value = info.defer ? '' : next.ext.totalInf || ''
+    total.placeholder = 'Auto from miner stats'
+    let edited = false
+    const minimum = () => minimumAscension(scan, stats)
     asc.value = Math.max(next.asc, minimum())
     function check() {
       const count = Object.values(scan).filter((v) => v === 4).length
@@ -147,23 +177,41 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         ? 'Choose a grade for ' + missing + ' unread slots.'
         : +asc.value < required
           ? 'Choose Ascension ' + (required === 2 ? 'II' : 'I') + ' or check the grades.'
-          : needsTotal && (total.value === '' || !total.validity.valid || +total.value < count)
+          : needsTotal && total.value !== '' && (!total.validity.valid || +total.value < count)
             ? 'Open Infernals and enter Total Infernal Cards across all sets. The grid shows ' +
               count +
               ' in Archaeology.'
             : ''
       apply.disabled = !!message
-      hint.textContent = message || 'Confirm your ascension and all 28 grades.'
+      hint.textContent =
+        message ||
+        (count && !total.value
+          ? 'Leave the total blank to calculate it from miner stats.'
+          : 'Confirm your ascension and all 28 grades.')
     }
     cardReview(box, scan, check)
-    total.oninput = asc.onchange = check
+    total.oninput = () => {
+      edited = true
+      check()
+    }
+    asc.onchange = check
     check()
     apply.onclick = () => {
       check()
       if (apply.disabled) return
-      next.asc = +asc.value
+      setTier(next, +asc.value)
       next.cards = scan
-      if (!document.getElementById('countBox').hidden) next.ext.totalInf = +total.value
+      info.originalCards = originalCards
+      info.defer = !total.value && Object.values(scan).includes(4)
+      // Keep the draft structurally valid while its missing total awaits inference.
+      // This lower bound is never accepted for saving or exporting.
+      if (info.defer) {
+        info.manual.delete('totalInf')
+        next.ext.totalInf = Object.values(scan).filter((v) => v === 4).length
+      } else if (total.value) {
+        if (edited) info.manual.add('totalInf')
+        next.ext.totalInf = +total.value
+      } else next.ext.totalInf = 0
       scannedCards = true
       reviewedStats = false
       document.getElementById('dialog').close()
@@ -175,7 +223,9 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     header(p)
     const pendingPaste = form.querySelector('#gamePaste')?.value || ''
     const open = new Set(
-      [...form.querySelectorAll('details[open]')].map((t) => t.querySelector('summary').textContent),
+      [...form.querySelectorAll('details[open]')].map(
+        (t) => t.querySelector('summary').textContent,
+      ),
     )
     const cap = caps(p)
     const extFields = (keys) =>
@@ -198,7 +248,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
             return select('ext.' + k, name, val, ['Auto', 'Claimed', 'Unclaimed'])
           if (k === 'ability') return select('ext.' + k, name, val, levels, tag)
           if (max === 1) return select('ext.' + k, name, val, ['Off', 'On'], tag)
-          if (k === 'dino') return field('ext.' + k, 'Dino rank · idol caps', val, max, min, '1', tag)
+          if (k === 'dino')
+            return field('ext.' + k, 'Dino rank · idol caps', val, max, min, '1', tag)
           return field(
             'ext.' + k,
             name,
@@ -254,13 +305,28 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     const upgradesFor = (start, end) =>
       Object.keys(upgrades)
         .filter((i) => +i >= start && +i <= end && upCap(p, i) > 0)
-        .map((i) => field('up.' + i, upgrades[i][0] + ' · ' + upCap(p, i), p.up[i] || 0, upCap(p, i)))
+        .map((i) =>
+          field('up.' + i, upgrades[i][0] + ' · ' + upCap(p, i), p.up[i] || 0, upCap(p, i)),
+        )
         .join('')
     form.innerHTML =
       '<section class="panel edit import-panel">' +
       '<div class="head"><h2 id="importTitleMain" tabindex="-1">Import game data</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
-      '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div>' +
+      extrasMarkup +
+      (info.reset
+        ? '<p class="held-stat">Level or Ascension changed · check points and speed pool again.</p>'
+        : '') +
+      (info.prior
+        ? '<p class="sub resume-note">Updating saved game · Level ' +
+          info.prior.level +
+          ' · Record ' +
+          info.prior.record +
+          ' · Ascension ' +
+          info.prior.asc +
+          '</p>'
+        : '') +
+      '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div><p class="sub">The wizard can check Founder, chests, Infernals, bundles and DC14. Check Diggy and your ability card here.</p>' +
       '<div class="inputs basics">' +
       extFields(['founder', 'chests', 'totalInf']) +
       select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
@@ -326,6 +392,17 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '</section><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
       (p.source === 'Example' && !manual ? 'hidden' : '') +
       '>Save game</button></div>'
+    extraScans(form, p, info, modal, () => {
+      reviewedStats = false
+      if (!stats && Object.keys(info.rows).length) manual = true
+      render()
+    })
+    if (info.defer) {
+      const t = form.elements['ext.totalInf']
+      t.defaultValue = t.value = ''
+      t.required = false
+      t.placeholder = 'Auto from stats'
+    }
     bindDiggy(form, (values) => Object.assign(p.ext, values))
     const mark = (name, text, style = 'fill-label') => {
       const badge = document.createElement('small')
@@ -414,6 +491,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         p,
         modal,
         (next) => {
+          info.defer = false
           reviewedStats = true
           manual = true
           updateDraft(next)
@@ -423,12 +501,14 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         stats,
         save,
         receivedJSON && scannedCards,
+        info,
       )
     }
     form.querySelector('#cancel').onclick = restore
     form.querySelector('#fresh').onclick = () => {
       form.querySelector('#gamePaste').value = ''
       stats = null
+      info = imports()
       receivedJSON = scannedCards = reviewedStats = false
       manual = true
       p = blank()
@@ -439,6 +519,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.querySelector('#example').onclick = () => {
       form.querySelector('#gamePaste').value = ''
       stats = null
+      info = imports()
       receivedJSON = scannedCards = reviewedStats = false
       manual = true
       p = demo()
@@ -448,6 +529,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
     form.querySelector('#backup').onclick = () => {
       try {
+        if (info.defer)
+          throw Error('Review your miner stats or enter total Infernal cards before exporting.')
         exportData(validate(p))
       } catch (e) {
         notify(e.message)
@@ -456,6 +539,9 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.querySelector('#max').onclick = () => {
       if (p.source === 'Example') p.source = 'Manual'
       for (const k of available(p)) p.up[k] = upCap(p, k)
+      info.rows = {}
+      info.originalRows = {}
+      info.before = {}
       p.pending = []
       filter = 'all'
       render()
@@ -485,7 +571,13 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       for (const label of group.querySelectorAll('label')) {
         const input = label.querySelector('input'),
           k = Number(input.name.slice(3))
-        const allowed = term ? active : filter === 'check' ? pending : filter === 'left' ? left : active
+        const allowed = term
+          ? active
+          : filter === 'check'
+            ? pending
+            : filter === 'left'
+              ? left
+              : active
         label.hidden = !allowed.includes(k) || !label.textContent.toLowerCase().includes(term)
         label.classList.toggle('pending', pending.includes(k))
         if (!label.hidden) count++
@@ -519,9 +611,24 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     if (!el.name) return
     if (p.source === 'Example') p.source = 'Manual'
     const [part, k] = el.name.split('.')
-    const value = el.type === 'checkbox' ? Number(el.checked) : el.value === '' ? NaN : Number(el.value)
-    if (mainKeys.includes(part)) p[part] = value
-    else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy')) p[part][k] = value
+    const value =
+      el.type === 'checkbox' ? Number(el.checked) : el.value === '' ? NaN : Number(el.value)
+    if (part === 'ext') info.manual.add(k)
+    if (part === 'ext' && k === 'totalInf') {
+      info.defer = el.value === '' && Object.values(p.cards).includes(4)
+      el.required = !info.defer
+      if (info.defer) {
+        p.ext.totalInf = Object.values(p.cards).filter((v) => v === 4).length
+        info.manual.delete(k)
+        return
+      }
+    }
+    if (part === 'up' && k in info.rows) info.rows[k] = value
+    if (part === 'speed') info.speed = ''
+    if (part === 'asc') setTier(p, value)
+    else if (mainKeys.includes(part)) p[part] = value
+    else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy'))
+      p[part][k] = value
     if (part === 'up' && el.validity.valid && p.pending?.includes(Number(k))) {
       p.pending = p.pending.filter((id) => id !== Number(k))
       el.closest('label').classList.remove('pending')
@@ -569,7 +676,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       const select = form.querySelector('#filter')
       select.options[1].textContent =
         'Below max · ' + active.filter((k) => (p.up[k] || 0) < upCap(p, k)).length
-      if (select.options[2]) select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
+      if (select.options[2])
+        select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
     }
     if (!['asc', 'level', 'up.45'].includes(e.target.name)) return
     // Keep focus and the next click target when the user leaves a number input.
@@ -577,7 +685,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       for (const k of [3, 4, 5]) {
         const input = form.elements['up.' + k]
         input.max = upCap(p, k)
-        input.closest('label').querySelector('span').textContent = upgrades[k][0] + ' · ' + input.max
+        input.closest('label').querySelector('span').textContent =
+          upgrades[k][0] + ' · ' + input.max
       }
       filter = 'all'
       showUpgrades()
@@ -646,6 +755,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         notify('Check the build or use Review stats to find upgrades. Save again when ready.')
         return
       }
+      if (info.defer)
+        throw Error('Review your miner stats or enter total Infernal cards before saving.')
       save(validate(p))
     } catch (err) {
       showFields()

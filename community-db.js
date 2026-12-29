@@ -3,6 +3,11 @@ import { toolkitVersion } from './community-rules.js'
 // Server only. Additive, repeatable table definitions for existing beta databases.
 // The normal samples table and its aggregate counters are unchanged.
 const communitySchema = [
+  `CREATE TABLE IF NOT EXISTS import_corrections(
+    id TEXT PRIMARY KEY, submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    version TEXT NOT NULL, level INTEGER NOT NULL, ascension INTEGER NOT NULL, items TEXT NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS correction_time ON import_corrections(submitted_at)',
   `CREATE TABLE IF NOT EXISTS feedback (
     id TEXT PRIMARY KEY,
     submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -40,7 +45,11 @@ export async function withCommunity(db, execute) {
   try {
     return await execute()
   } catch (error) {
-    if (!/no such table: (?:main\.)?(feedback|sample_credits|import_ratings)\b/i.test(error.message))
+    if (
+      !/no such table: (?:main\.)?(feedback|sample_credits|import_ratings|import_corrections)\b/i.test(
+        error.message,
+      )
+    )
       throw error
     await db.batch(communitySchema.map((sql) => db.prepare(sql)))
     return execute()
@@ -97,7 +106,9 @@ export async function recordSamples(db, payload, credit) {
       )
     statements.push(
       db
-        .prepare('INSERT INTO samples (capture,submission) VALUES (?,?) ON CONFLICT(capture) DO NOTHING')
+        .prepare(
+          'INSERT INTO samples (capture,submission) VALUES (?,?) ON CONFLICT(capture) DO NOTHING',
+        )
         .bind(key, JSON.stringify({ ...payload, windows: [win] })),
     )
   }
@@ -117,7 +128,17 @@ export async function recordRating(db, r) {
       source=excluded.source,inferred=excluded.inferred,confirmed=excluded.confirmed,pending=excluded.pending
     RETURNING vote`,
     )
-    .bind(r.id, toolkitVersion, r.source, r.vote, r.reason, r.inferred, r.confirmed, r.pending, r.id)
+    .bind(
+      r.id,
+      toolkitVersion,
+      r.source,
+      r.vote,
+      r.reason,
+      r.inferred,
+      r.confirmed,
+      r.pending,
+      r.id,
+    )
     .all()
   return result.results.length > 0
 }
@@ -134,4 +155,34 @@ export async function ratingSummary(db) {
     )
     .all()
   return results
+}
+
+export async function recordCorrections(db, report) {
+  const { id, level, asc, items } = report
+  const insert = db
+    .prepare(
+      `
+    INSERT INTO import_corrections(id,version,level,ascension,items)
+    SELECT ?,?,?,?,? WHERE
+      (SELECT count(*) FROM import_corrections WHERE submitted_at >= datetime('now','-60 seconds')) < 60
+    ON CONFLICT(id) DO NOTHING`,
+    )
+    .bind(id, toolkitVersion, level, asc, JSON.stringify(items))
+  const receipt = db.prepare('SELECT id FROM import_corrections WHERE id=?').bind(id)
+  const [, read] = await db.batch([insert, receipt])
+  return read.results.length > 0
+}
+
+export async function privateCorrections(db, cursor) {
+  const { results } = await db
+    .prepare(
+      `SELECT rowid AS seq,submitted_at,version,level,ascension,items
+    FROM import_corrections WHERE rowid>? ORDER BY rowid LIMIT 60`,
+    )
+    .bind(cursor)
+    .all()
+  return {
+    rows: results.map((r) => ({ ...r, items: JSON.parse(r.items) })),
+    more: results.length === 60,
+  }
 }

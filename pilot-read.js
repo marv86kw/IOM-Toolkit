@@ -23,7 +23,7 @@ export async function pixels(file) {
     bitmap.close()
   }
 }
-function gray(data) {
+export function gray(data) {
   const out = new Uint8Array(data.length / 4)
   for (let i = 0; i < out.length; i++)
     out[i] = Math.round(0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2])
@@ -275,7 +275,7 @@ function bigNumber(lum, top, groups) {
   return /^\d+(\.\d+)?[km]?$/.test(text) ? text : null
 }
 
-function progress(lum, top, x1, x2) {
+export function progress(lum, top, x1, x2) {
   const glyphs = ink(lum, top - 3, x1, x2, 120, 22).filter(
     (g) => g.last - g.first >= 2 || (g.l > 100 && g.first >= 14),
   )

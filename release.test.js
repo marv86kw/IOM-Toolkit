@@ -12,7 +12,7 @@ test('standalone Pages worker handles submissions and falls back to static asset
   const dir=mkdtempSync(join(tmpdir(),'iom-beta-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   execFileSync(process.execPath,['release.mjs',dir+'/build'])
-  for (const [file,asset] of [['index.html','app.js'],['app.js','worker.js'],['setup.js','community-rules.js'],['admin.html','admin.css']])
+  for (const [file,asset] of [['index.html','app.js'],['app.js','worker.js'],['setup.js','import-worker.js'],['import-worker.js','joint.js'],['setup.js','community-rules.js'],['admin.html','admin.css']])
     assert.ok(readFileSync(dir+'/build/'+file,'utf8').includes(asset+'?v='+toolkitVersion))
   const src=readFileSync(dir+'/build/_worker.js')
   const {default:worker}=await import('data:text/javascript;base64,'+src.toString('base64'))
@@ -35,6 +35,15 @@ test('standalone Pages worker handles submissions and falls back to static asset
       source:'full',inferred:43,confirmed:8,pending:0,
     })})
   assert.equal((await worker.fetch(vote,env)).status,202)
+  const corrections=origin+'/api/import-corrections'
+  const label=consent=>new Request(corrections,{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({
+      format:'iom-corrections/1',id:crypto.randomUUID(),consent,level:6,asc:0,
+      items:[{kind:'choice',key:'9',choices:[0,2,4],after:2,evidence:{damage:14}}],
+    })})
+  assert.equal((await worker.fetch(new Request(corrections),env)).status,405)
+  assert.equal((await worker.fetch(label(false),env)).status,400)
+  assert.equal((await worker.fetch(label(true),env)).status,202)
   const names = async()=> (await worker.fetch(new Request(origin+'/api/credits'),env)).json()
   assert.deepEqual(await names(),{credits:[]})
   env.sql.exec("UPDATE feedback SET status='reviewed', credit_approved=1")

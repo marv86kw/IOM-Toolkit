@@ -1,3 +1,5 @@
+import { upgrades } from './tables.js'
+import { readings } from './infer.js'
 import { ratingReasons } from './community-rules.js'
 import { labels, measures, imported } from './pilot-data.js'
 import { demo } from './profile.js'
@@ -89,8 +91,12 @@ function showRatings(rows) {
       .filter(([, count]) => count)
       .sort((a, b) => b[1] - a[1])
     if (reasons.length)
-      panel.append(make('p', reasons.map(([title, count]) => title + ' · ' + count).join('   /   ')))
-    panel.append(make('p', 'Votes reflect player opinion. Upgrade counts cover rated imports only.'))
+      panel.append(
+        make('p', reasons.map(([title, count]) => title + ' · ' + count).join('   /   ')),
+      )
+    panel.append(
+      make('p', 'Votes reflect player opinion. Upgrade counts cover rated imports only.'),
+    )
   } else panel.append(make('p', 'Players can rate their results on the final review screen.'))
   ratings.append(panel)
 }
@@ -226,6 +232,64 @@ async function fetchRows(kind) {
   } while (token)
   throw Error('Session locked.')
 }
+function showCorrections(rows) {
+  if (!rows) return ratings.append(make('p', 'Corrections unavailable. Refresh to retry.'))
+  const panel = make('details'),
+    entries = rows.flatMap((r) => r.items.map((item) => ({ ...item, profile: r })))
+  const changes = entries.filter((item) => item.kind !== 'choice').length
+  panel.append(
+    make(
+      'summary',
+      'Player corrections · ' + changes + ' edits · ' + (entries.length - changes) + ' choices',
+    ),
+  )
+  if (entries.length) {
+    panel.append(
+      make(
+        'p',
+        'Player-reported values for review. Choices resolve ambiguity and count separately from edits.',
+      ),
+    )
+    panel.append(
+      table(
+        ['Release', 'Arch', 'Asc', 'Type', 'Field', 'Read or possible', 'Confirmed'],
+        entries
+          .reverse()
+          .map(({ profile: r, kind, key, choices, before, after }) => [
+            r.version,
+            r.level,
+            r.ascension,
+            kind,
+            (kind === 'stat' ? readings[key]?.[0] : upgrades[key]?.[0]) || key,
+            choices?.join(' / ') ?? before,
+            after,
+          ]),
+      ),
+    )
+    const button = make('button', 'Export player answers · JSON', 'quiet')
+    button.onclick = () => {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify({ format: 'iom-labels/1', rows })], { type: 'application/json' }),
+      )
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'iom-player-answers.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
+    panel.append(button)
+  }
+  ratings.append(panel)
+}
+async function correctionRows() {
+  const rows = []
+  do {
+    const part = await api('corrections', { cursor: rows.at(-1)?.seq || 0 })
+    rows.push(...part.rows)
+    if (!part.more) return rows
+  } while (token)
+  throw Error('Session locked.')
+}
 async function load() {
   if (busy) return
   const rev = revision
@@ -233,14 +297,16 @@ async function load() {
   $('refresh').disabled = true
   notice('Loading private records…')
   try {
-    const [feedback, samples, summary] = await Promise.all([
+    const [feedback, samples, summary, corrections] = await Promise.all([
       fetchRows('feedback'),
       fetchRows('samples'),
       api('ratings', {}).catch(() => null),
+      correctionRows().catch(() => null),
     ])
     if (rev !== revision) return
     inbox = { feedback, samples }
     showRatings(summary?.rows)
+    showCorrections(corrections)
     notice('')
     $('desk').hidden = false
     const before = $('version').value
@@ -278,15 +344,22 @@ function records() {
     .sort((a, b) => b.date.localeCompare(a.date))
 }
 const label = (r) =>
-  tab === 'credits' ? (!eligible(r) ? 'needs review' : r.approved ? 'approved' : 'waiting') : r.status
+  tab === 'credits'
+    ? !eligible(r)
+      ? 'needs review'
+      : r.approved
+        ? 'approved'
+        : 'waiting'
+    : r.status
 function select(page, preserve = false) {
   worker?.terminate()
   tab = page
   for (const [id, name] of Object.entries(pages)) {
     const count =
       id === 'credits'
-        ? [...inbox.feedback, ...inbox.samples].filter((r) => r.consent && !r.approved && eligible(r))
-            .length
+        ? [...inbox.feedback, ...inbox.samples].filter(
+            (r) => r.consent && !r.approved && eligible(r),
+          ).length
         : inbox[id]?.filter((r) => r.status === 'pending').length
     $(id).textContent = (id === 'credits' ? 'Credits' : name) + (count ? ' · ' + count : '')
     $(id).setAttribute('aria-pressed', String(id === tab))
@@ -418,7 +491,11 @@ function card(r) {
     const btn = make('button', name, cls)
     btn.onclick = async () => {
       if (busy) return
-      if (approve && !r.approved && !confirm('Show @' + r.discord + ' on the public Thank you page?'))
+      if (
+        approve &&
+        !r.approved &&
+        !confirm('Show @' + r.discord + ' on the public Thank you page?')
+      )
         return
       if (
         r.approved &&
@@ -432,7 +509,14 @@ function card(r) {
       btn.disabled = true
       const rev = revision
       try {
-        await api('review', { kind: r.source, id: r.id, from: r.status, to, was: r.approved, approve })
+        await api('review', {
+          kind: r.source,
+          id: r.id,
+          from: r.status,
+          to,
+          was: r.approved,
+          approve,
+        })
         if (rev !== revision) return
         r.status = to
         r.approved = approve
@@ -594,7 +678,11 @@ function scatter(rows) {
       opacity: 0.78,
     })
     dot.append(
-      svg('title', {}, '#' + r.seq + ' · ' + num(r.actual) + ' observed · ' + num(r.sim) + ' predicted'),
+      svg(
+        'title',
+        {},
+        '#' + r.seq + ' · ' + num(r.actual) + ' observed · ' + num(r.sim) + ' predicted',
+      ),
     )
     chart.append(dot)
   }
