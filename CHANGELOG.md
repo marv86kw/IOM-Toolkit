@@ -1,0 +1,84 @@
+# IOM Tools changelog
+
+[Open the simulator](https://iom-tools.pages.dev/#optimizer) · [Browse releases on the site](https://iom-tools.pages.dev/changelog) · [Source credits](NOTICE.txt) · [Block Bonker patch](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69)
+
+## Launch
+
+**IOM Tools and the first beta** · 28 Dec 2026
+
+- Launched IOM Tools with four Archaeology goals, live build search and a comparison against your current allocation. Stage push and XP automatically maximize their scores.
+- Adapted lobogrande’s mining rules and incorporated SimenB’s proposed Obelisk and Founder Lounge bonuses. Added 180 seeded reference digs across six profiles.
+- Fixed the Block Bonker issue. The original Pathfinder used its S200 search limit as your record in push simulations. IOM Tools uses your saved highest stage and caps the damage and stamina bonus at S100.
+- Corrected Gleaming Floor scaling. A 63% upgrade on a 3× base now gives 4.89×.
+- Added My Game, JSON paste, manual edits and upgrade inference. Local screenshot readers recognize miner stats, the block card grid and Digsite counters.
+- Added the first upgrade planner, tick-based yields, fragment weights and adjustable simulation counts. Replaced game resource sprites with compact labels.
+- Added same-tab Test data, optional before-and-after samples, feedback, contributor credits and a review dashboard for comparing forecasts with player observations.
+
+## v0.1.0
+
+**Ascension and Obelisk rewards** · 29 Dec 2026
+
+- Applied the OB66 minimum to Ascension I and II, including older saves.
+- Added claim controls for the OB38 fragment multiplier and OB66 Loot Mod Chance. Players can exclude unclaimed rewards.
+
+## v0.1.1
+
+**Import review** · 29 Dec 2026
+
+- Split the import wizard into stat review, upgrade calculation and confirmation.
+- Showed counts for inferred, confirmed and unresolved upgrades. Unmatched readings stay visible for correction.
+
+## v0.1.2
+
+**Diggy Diggy Hole** · 29 Dec 2026
+
+- Added the spell unlock, level and potency rank. The passive fragment bonus multiplies the other bonuses once.
+- Preserved these inputs across game export refreshes, backups and test samples.
+
+## v0.1.3
+
+**Missing inputs and ratings** · 29 Dec 2026
+
+- Moved My Game ahead of Archaeology and Planner. Import my stats opens the wizard directly.
+- Brought missing bonuses and unread values into Manual fill. Added optional ratings for inferred upgrades.
+
+## v0.2.0
+
+**Fewer manual checks** · 29 Dec 2026
+
+- Combined account bonuses and upgrade inference. Each confirmed answer narrows the remaining choices.
+- Added optional Upgrades and Digsite screenshots, comparisons with saved values and a separate opt-in to share checked corrections.
+- Used Highest Stage from miner stats as the record for comparisons with simulated results.
+
+## v0.3.0
+
+**Farm and push planning** · 29 Dec 2026
+
+- Combined stage push and fragment efficiency builds in a one-to-five-level plan. Each build has its own confidence setting, initially 85%.
+- Tracked ticks, XP, upgrade purchases, fragment balances and new stat points across switches.
+- Made suggested levels directly selectable and added Input value for manual entry. Moved the speed pool to a numeric field.
+
+## v0.4.0
+
+**Adaptive switching and steadier comparisons** · 29 Dec 2026
+
+- Replaced the 20% push limit and four-purchase cap with decisions based on simulated gains, balances and unlocks. Plans recalculate after relevant changes.
+- Added clipboard screenshots, unsaved edit prompts and remembered sections and scroll positions. Tightened the Diggy toggle and clarified game and tool versions.
+- Filtered upgrade and card choices by progression. Standardized Archaeology labels on Stage.
+- Made searches repeatable by default, averaged reward-only rolls and added fresh paired checks for up to two alternatives.
+
+## v0.4.1
+
+**Stage odds and tick budgets** · 29 Dec 2026
+
+- Separated the most common finish, the highest stage reached in at least 10% of digs and the sample peak with its hit count.
+- Added estimated ticks for a 50%, 80% or 90% chance of reaching a stage at least once. The table shows a hit count when fewer than five digs reach a stage.
+- Linked the selected build to its allocation and stats. Added the same stage summary to the planner baseline.
+
+## v0.4.2
+
+**Changelog and model guide** · 29 Dec 2026
+
+- Added this release history to the site and GitHub, with links to individual versions.
+- Expanded Model & credits with the dig sequence, build search, recommendation checks, stage odds and planner decisions.
+- Rewrote the repository overview for players and contributors. Simulation results are unchanged.

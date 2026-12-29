@@ -1,3 +1,4 @@
+import { modelGuide } from './model-guide.js'
 import { saveBaseline, baselineOf } from './baselines.js'
 import { loadProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
@@ -267,11 +268,7 @@ function modal(title, body) {
   if (!$('dialog').open) $('dialog').showModal()
   $('dialog').scrollTop = 0
 }
-$('about').onclick = () =>
-  modal(
-    'Model & credits',
-    '<p>Stage push maximizes the average stage reached before stamina runs out. Farming divides total rewards by ticks or Archaeology minutes, including failed digs. Each timed swing is one tick. Extra Quake and crosshair damage cost no extra ticks. Efficiency scores weighted fragments. Advanced changes the weights and yield unit.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
-  )
+$('about').onclick = () => modal('Model & credits', modelGuide(mode, Number($('iterations').value)))
 $('import').onclick = () => {
   // Keep any unfinished paste, corrections and screenshots in this draft.
   if (location.hash !== '#game') {
@@ -733,3 +730,15 @@ function runSearch(seed) {
   }
 }
 route()
+if (new URLSearchParams(location.search).has('model')) {
+  $('about').click()
+  $('dialog').addEventListener(
+    'close',
+    () => {
+      const url = new URL(location.href)
+      url.searchParams.delete('model')
+      history.replaceState(history.state, '', url)
+    },
+    { once: true },
+  )
+}

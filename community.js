@@ -9,106 +9,51 @@ function pageName() {
 const feedback = document.getElementById('feedback')
 if (feedback) feedback.onclick = openFeedback
 
-// Newest first. This is the toolkit version, separate from a player's game export.
-const releases = [
-  {
-    version: toolkitVersion,
-    date: '29 Dec 2026',
-    changes: [
-      'Stage push shows the most likely finish, top 10% stage and highest sampled stage.',
-      'See the estimated ticks for a 50%, 80% or 90% chance of reaching each stage.',
-    ],
-  },
-  {
-    version: 'v0.4.0',
-    date: '29 Dec 2026',
-    changes: [
-      'Farm + Push rechecks purchases and switches as stages unlock. No fixed push share or purchase quota.',
-      'Paste screenshots, resume edits and filter by highest stage and ascension.',
-      'Repeatable searches, averaged reward modifiers and a closer comparison of the finalists.',
-    ],
-  },
-  {
-    version: 'v0.3.0',
-    date: '29 Dec 2026',
-    changes: [
-      'Farm + Push plans one to five levels using both optimizer builds, with separate confidence settings.',
-      'Track ticks, upgrade costs, fragment balances and new stat points at every switch.',
-      'Tap upgrade levels directly. Enter the speed pool in My Game.',
-    ],
-  },
-  {
-    version: 'v0.2.0',
-    date: '29 Dec 2026',
-    changes: [
-      'My Game checks bonuses and upgrades together. Each answer narrows the next question.',
-      'Add optional Upgrades or Digsite screenshots and compare changes with your saved build.',
-      'Compare your highest stage with the simulated peak. Sharing reviewed corrections is optional.',
-    ],
-  },
-  {
-    version: 'v0.1.3',
-    date: '29 Dec 2026',
-    changes: [
-      'Import my stats opens My Game. Manual fill highlights missing bonuses and unread stats.',
-      'Rate the suggested upgrades at the end of the import wizard.',
-    ],
-  },
-  {
-    version: 'v0.1.2',
-    date: '29 Dec 2026',
-    changes: [
-      'Diggy Diggy Hole now boosts Fragment Gain. Set your spell level and potency rank in Fragment bonuses or My Game → Arcanist.',
-    ],
-  },
-  {
-    version: 'v0.1.1',
-    date: '29 Dec 2026',
-    changes: [
-      'My Game now shows how many upgrades were inferred, confirmed or still need a check.',
-      'Keep unmatched readings visible while you review bonuses or continue with the other stats.',
-    ],
-  },
-  {
-    version: 'v0.1.0',
-    date: '29 Dec 2026',
-    changes: [
-      'Ascension I and II now use at least Obelisk 66, including older saves and imported builds.',
-      'Mark OB38 and OB66 rewards as unclaimed in My Game to exclude them from predictions.',
-    ],
-  },
-]
-
+// Keep a search or unsaved edit open while the player browses release notes.
+// The ordinary link also works on its own, including modifier-clicks.
 if (feedback) {
-  const version = document.createElement('button')
-  version.type = 'button'
+  const version = document.createElement('a')
   version.className = 'version'
-  version.textContent = releases[0].version
-  version.title = "What's new in IOM Tools"
+  version.href = './changelog'
+  version.textContent = 'Changelog · ' + toolkitVersion
   version.setAttribute('aria-haspopup', 'dialog')
   feedback.closest('footer').querySelector('a').after(version)
-  version.onclick = () => {
+  version.onclick = async (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button) return
+    event.preventDefault()
     const dialog = document.createElement('dialog')
     dialog.id = 'releaseBox'
     dialog.setAttribute('aria-labelledby', 'releaseTitle')
     dialog.innerHTML = `
-      <div class="note-head"><h2 id="releaseTitle">What’s new</h2>
-      <button type="button" aria-label="Close release notes">×</button></div>`
-    for (const item of releases) {
-      const label = document.createElement('h3')
-      label.textContent = item.version + ' · ' + item.date
-      const list = document.createElement('ul')
-      for (const change of item.changes) {
-        const li = document.createElement('li')
-        li.textContent = change
-        list.append(li)
-      }
-      dialog.append(label, list)
-    }
+      <div class="note-head"><h2 id="releaseTitle">Changelog</h2>
+      <button type="button" aria-label="Close changelog">×</button></div>
+      <a href="./changelog" target="_blank" rel="noopener">Full history ↗</a>
+      <div class="release-list" aria-live="polite">Loading releases…</div>`
     document.body.append(dialog)
     dialog.querySelector('button').onclick = () => dialog.close()
     dialog.onclose = () => dialog.remove()
     dialog.showModal()
+    const list = dialog.querySelector('.release-list')
+    try {
+      const response = await fetch('./changelog?v=' + toolkitVersion)
+      if (!response.ok) throw Error()
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+      const posts = [...page.querySelectorAll('.history-posts article')]
+      if (!posts.length) throw Error()
+      list.replaceChildren()
+      for (const post of posts) {
+        const row = document.createElement('details')
+        const summary = document.createElement('summary')
+        const label = document.createElement('b')
+        label.textContent = post.querySelector('.edition a').textContent
+        summary.append(label, post.querySelector('h2').textContent)
+        row.append(summary, post.querySelector('ul'))
+        row.open = post === posts.at(-1)
+        list.append(row)
+      }
+    } catch {
+      list.textContent = 'Could not load release notes. Try the full history link.'
+    }
   }
 }
 
