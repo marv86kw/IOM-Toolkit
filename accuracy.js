@@ -152,10 +152,47 @@ export function drift(sorted) {
   })
   return { cutoff, early: metrics(early), late: metrics(late), shifts }
 }
-export function evaluate(records, target, exact, version, progress = () => {}) {
+export function differences(entry, rates, exact = false) {
+  const rows = []
+  for (const key of ['xp', ...measures.slice(0, -1)]) {
+    const r = entry.rows[key]
+    if (r?.delta == null || (key === 'xp' && !entry.levelUnchanged)) continue
+    if (exact && r.rateApproximate) continue
+    const predicted = (rates[key] * entry.rows.bank.delta) / 1000
+    if (!Number.isFinite(predicted) || predicted < 0)
+      throw Error('Invalid forecast. Run the search again.')
+    const actual = r.delta
+    rows.push({
+      key,
+      predicted,
+      actual,
+      approximate: r.rateApproximate,
+      // Same sign and denominator as Model Lab bias. Zero has no relative error.
+      error: actual > 0 ? (100 * (predicted - actual)) / actual : null,
+    })
+  }
+  return rows
+}
+
+// Keep client-reported predictions distinct by release and method. Legacy
+// windows have no stored forecast and can only be scored by replay.
+export function predictionSource(w) {
+  const f = w.forecast
+  return f ? f.source + ' ' + f.version : ''
+}
+export function evaluate(
+  records,
+  target,
+  exact,
+  version,
+  progress = () => {},
+  source = '',
+  cache = new Map(),
+) {
   const skip = {},
     rows = [],
-    cache = new Map()
+    windows = [],
+    groups = new Map(['xp', ...measures.slice(0, -1)].map((k) => [k, []]))
   for (const entry of records) {
     if (entry.status !== 'accepted') continue
     const {
@@ -164,17 +201,21 @@ export function evaluate(records, target, exact, version, progress = () => {}) {
     } = entry.submission
     const v = profile.version || 'Unknown'
     if (version && version !== v) continue
+    if (source && predictionSource(w) !== source) continue
     try {
-      const r = w.rows[target]
-      if (r?.delta == null || (target === 'xp' && !w.levelUnchanged)) throw Error('No measurable reward')
-      if (exact && r.rateApproximate) throw Error('Rounded counters')
+      const bank = w.rows.bank.delta
+      if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
+      const available = measures.filter(
+        (k) => w.rows[k]?.delta != null && (k !== 'xp' || w.levelUnchanged),
+      )
+      const reason = !available.includes(target) ? 'No measurable reward' : 'Rounded counters'
+      if (!available.some((k) => !exact || !w.rows[k].rateApproximate)) throw Error(reason)
       const p = buildFor(entry)
       const key = JSON.stringify(p)
-      if (!cache.has(key)) cache.set(key, simulateRate(p))
-      const sim = cache.get(key)[target]
-      if (!Number.isFinite(sim)) throw Error('Outside simulation range')
-      const bank = w.rows.bank.delta
-      rows.push({
+      if (!source && !cache.has(key)) cache.set(key, simulateRate(p))
+      const rates = source ? w.forecast.rates : cache.get(key)
+      const gains = differences(w, rates, exact)
+      const info = {
         seq: entry.seq,
         date: entry.date,
         version: v,
@@ -183,11 +224,35 @@ export function evaluate(records, target, exact, version, progress = () => {}) {
         points: p.stats,
         stamina: player(p).stamina,
         bank,
-        approx: r.rateApproximate,
-        actual: (r.delta * 1000) / bank,
-        sim,
-        build: JSON.stringify({ ...p, speed: !!p.speed, record: undefined }),
+      }
+      windows.push({
+        ...info,
+        gains,
+        speed: p.speed,
+        rounded: !!w.rows.bank.abbreviated,
+        n: source ? w.forecast.n : digs,
+        saved: predictionSource(w),
+        readings: ['bank', ...gains.map((g) => g.key)].map((k) => [
+          k,
+          w.rows[k].before,
+          w.rows[k].after,
+        ]),
       })
+      for (const g of gains) {
+        const pair = {
+          actual: (g.actual * 1000) / bank,
+          sim: rates[g.key],
+          approx: !!g.approximate,
+        }
+        groups.get(g.key).push(pair)
+        if (g.key === target)
+          rows.push({
+            ...info,
+            ...pair,
+            build: JSON.stringify({ ...p, speed: !!p.speed, record: undefined }),
+          })
+      }
+      if (!gains.some((g) => g.key === target)) skip[reason] = (skip[reason] || 0) + 1
     } catch (e) {
       skip[e.message] = (skip[e.message] || 0) + 1
     }
@@ -196,6 +261,13 @@ export function evaluate(records, target, exact, version, progress = () => {}) {
   const ordered = forecasts(rows)
   return {
     skip,
+    windows: windows.sort((a, b) => b.seq - a.seq),
+    rewards: [...groups].map(([key, pairs]) => ({
+      key,
+      n: pairs.length,
+      rounded: pairs.filter((p) => p.approx).length,
+      ...metrics(pairs),
+    })),
     rows: ordered.map(({ build, ...rest }) => rest),
     summary: metrics(rows),
     motion: drift(ordered),

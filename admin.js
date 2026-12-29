@@ -1,9 +1,10 @@
 import { upgrades } from './tables.js'
 import { readings } from './infer.js'
-import { ratingReasons } from './community-rules.js'
+import { ratingReasons, toolkitVersion } from './community-rules.js'
 import { labels, measures, imported } from './pilot-data.js'
 import { demo } from './profile.js'
-import { buildFor, metrics } from './accuracy.js'
+import { contribution, windowKey } from './submission.js'
+import { buildFor, metrics, predictionSource } from './accuracy.js'
 const $ = (id) => document.getElementById(id)
 const make = (tag, text = '', cls = '') => {
   const node = document.createElement(tag)
@@ -145,14 +146,20 @@ function lock() {
   revision++
   clearTimeout(timeout)
   worker?.terminate()
+  worker = null
   token = ''
   deadLine = 0
   practice = false
+  localReport = null
+  resetSource()
+  $('reportFile').value = ''
+  $('example').textContent = ''
+  $('exact').checked = false
   busy = false
   inbox = { feedback: [], samples: [] }
   $('tools').hidden = $('desk').hidden = true
   $('gate').hidden = false
-  for (const id of ['list', 'results', 'version', 'filter']) $(id).replaceChildren()
+  for (const id of ['list', 'results', 'analysis', 'version', 'filter']) $(id).replaceChildren()
   ratings.replaceChildren()
   $('key').value = ''
   $('unlock').disabled = false
@@ -213,7 +220,7 @@ $('key').onchange = async () => {
     timeout = setTimeout(lock, deadLine - Date.now())
     $('gate').hidden = true
     $('tools').hidden = false
-    tab = 'feedback'
+    tab = location.hash === '#models' ? 'models' : 'feedback'
     await load()
   } catch (e) {
     notice(e.name === 'Error' ? e.message : 'Could not open that file. Choose the IOM owner key.')
@@ -310,7 +317,7 @@ async function load() {
     notice('')
     $('desk').hidden = false
     const before = $('version').value
-    $('version').replaceChildren(new Option('All versions', ''))
+    $('version').replaceChildren(new Option('All game versions', ''))
     for (const v of new Set(
       samples
         .filter((r) => r.status === 'accepted')
@@ -354,6 +361,8 @@ const label = (r) =>
 function select(page, preserve = false) {
   worker?.terminate()
   tab = page
+  if (!preserve && (page === 'models' || location.hash === '#models'))
+    history.replaceState(null, '', location.pathname + (page === 'models' ? '#models' : ''))
   for (const [id, name] of Object.entries(pages)) {
     const count =
       id === 'credits'
@@ -474,6 +483,20 @@ function card(r) {
       ),
     )
     el.append(detail)
+    if (r.status === 'accepted' && reason === 'Ready for replay') {
+      const open = make('button', 'Sim vs actual', 'goto')
+      open.onclick = () => {
+        localReport = null
+        practice = false
+        resetSource()
+        selectedWindow = r.seq
+        $('version').value = ''
+        $('exact').checked = false
+        select('models')
+        $('lab').scrollIntoView()
+      }
+      el.append(open)
+    }
   } else el.append(make('div', r.message, 'message'))
   el.append(
     make(
@@ -586,43 +609,119 @@ function practiceRecords() {
     }
   })
 }
+let localReport = null
+let selectedWindow
+function resetSource() {
+  $('source').replaceChildren()
+  selectedWindow = undefined
+}
+$('openReport').onclick = () => $('reportFile').click()
+$('reportFile').onchange = async () => {
+  const rev = revision
+  const file = $('reportFile').files[0]
+  $('reportFile').value = ''
+  if (!file || !token) return
+  try {
+    if (file.size > 512000) throw Error()
+    const data = JSON.parse(await file.text())
+    if (rev !== revision || !token || tab !== 'models') return
+    if (data.format !== 'iom-tools/field-1') throw Error()
+    const { profile, windows } = contribution(data.profile, data.windows)
+    // A local import never enters the inbox, moderation flow or network.
+    if (new Set(windows.map(windowKey)).size !== windows.length) throw Error()
+    localReport = {
+      reconstructed: data.reconstructed === true,
+      records: windows.map((w, i) => ({
+        seq: i + 1,
+        date: 'Local',
+        status: 'accepted',
+        submission: { profile, windows: [w] },
+      })),
+    }
+    practice = false
+    $('exact').checked = false
+    resetSource()
+    notice('')
+    analyze()
+  } catch {
+    if (rev === revision) notice('Choose a Test data report with 1–8 distinct, valid windows.')
+  }
+}
 for (const k of ['xp', ...measures.slice(0, -1)]) $('reward').add(new Option(labels[k], k))
-for (const id of ['reward', 'version', 'exact']) $(id).onchange = analyze
+for (const id of ['reward', 'version', 'exact', 'source']) $(id).onchange = analyze
 $('demo').onclick = () => {
-  practice = !practice
+  practice = !practice && !localReport
+  localReport = null
+  resetSource()
+  notice('')
   analyze()
 }
-function analyze() {
-  worker?.terminate()
-  $('demo').textContent = practice ? 'Back to live data' : 'Try sample data'
-  $('example').hidden = !practice
-  $('version').hidden = practice
+function analyze(event) {
+  // Keep the replay cache only when changing the chart's reward. Any data
+  // or source change discards the whole worker, including the local report.
+  const reuse = event?.target === $('reward') && worker
+  if (!reuse) {
+    worker?.terminate()
+    worker = null
+  }
+  const preview = Boolean(practice || localReport)
+  $('demo').textContent = preview ? 'Back to live data' : 'Try sample data'
+  $('example').hidden = !preview
+  $('example').textContent = localReport
+    ? 'Private report' +
+      (localReport.reconstructed ? ' · Reconstructed build' : '') +
+      ' · On this device only. Excluded from community results.'
+    : 'Practice dataset · Synthetic observations. No player records or changes.'
+  $('version').hidden = preview
   const out = $('results')
-  const version = practice ? '' : $('version').value,
+  $('analysis').replaceChildren()
+  $('drill').hidden = true
+  const version = preview ? '' : $('version').value,
     target = $('reward').value,
     exact = $('exact').checked
-  const records = practice
-    ? practiceRecords()
-    : inbox.samples
-        .filter((r) => r.status === 'accepted')
-        .map((r) => ({ seq: r.seq, status: r.status, date: r.date, submission: r.submission }))
+  const records =
+    localReport?.records ??
+    (practice
+      ? practiceRecords()
+      : inbox.samples
+          .filter((r) => r.status === 'accepted')
+          .map((r) => ({ seq: r.seq, status: r.status, date: r.date, submission: r.submission })))
+  const saved = new Set(
+    records.map((r) => predictionSource(r.submission.windows[0])).filter(Boolean),
+  )
+  const source = saved.has($('source').value) ? $('source').value : ''
+  const menu = $('source')
+  menu.replaceChildren(new Option('Current replay · ' + toolkitVersion, ''))
+  for (const key of saved) menu.add(new Option('Saved ' + key, key))
+  menu.value = source
   const total = records.filter(
-    (r) => !version || version === (r.submission.profile.version || 'Unknown'),
+    (r) =>
+      (!version || version === (r.submission.profile.version || 'Unknown')) &&
+      (!source || predictionSource(r.submission.windows[0]) === source),
   ).length
   if (!total) {
     out.replaceChildren(
       div(
         'card empty',
-        make('h2', 'No accepted windows yet'),
-        make('p', 'Review Test data or try the practice dataset to explore the charts.'),
+        make('h2', records.length ? 'No matching windows' : 'No accepted windows yet'),
+        make(
+          'p',
+          records.length
+            ? 'Change the game version or prediction filter.'
+            : 'Open a local report or review pending submissions in Test data.',
+        ),
       ),
     )
     return
   }
-  const status = make('h2', 'Replaying builds…')
-  out.replaceChildren(div('card empty', status))
-  const task = (worker = new Worker('/replay.js', { type: 'module' }))
+  const status = make('h2', source ? 'Reading predictions…' : 'Replaying builds…')
+  if (!reuse) out.replaceChildren(div('card empty', status))
+  const task = reuse || (worker = new Worker('/replay.js', { type: 'module' }))
   task.onerror = () => {
+    if (worker !== task || !token) return
+    task.terminate()
+    worker = null
+    out.replaceChildren(div('card empty', status))
     status.textContent = 'Replay failed. Refresh to try again.'
   }
   task.onmessage = ({ data }) => {
@@ -630,10 +729,9 @@ function analyze() {
     if (data.failed) return task.onerror()
     if (data.report) {
       report(data.report, total)
-      task.terminate()
     } else status.textContent = 'Replayed ' + data.count + ' of ' + total
   }
-  task.postMessage({ records, version, target, exact })
+  task.postMessage({ records, version, target, exact, source })
 }
 function scatter(rows) {
   const svg = (tag, attrs, text = '') => {
@@ -688,8 +786,203 @@ function scatter(rows) {
   }
   return chart
 }
-function report({ rows, summary: s, motion, skip }, total) {
-  const out = $('results')
+const amount = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4, notation: 'compact' })
+const signed = (n) =>
+  !Number.isFinite(n) ? '—' : Math.abs(n) < 0.05 ? '0%' : (n > 0 ? '+' : '−') + percent(Math.abs(n))
+const delta = (g) => (g.approximate && g.error != null ? '≈' : '') + signed(g.error)
+const bankLabel = (w) => (w.rounded ? '≈ ' : '') + num(w.bank) + ' s'
+const sourceLabel = () => $('source').selectedOptions[0].textContent
+function copyButton(title, lines) {
+  const button = make('button', title, 'copy')
+  const box = div('copy-box', button)
+  button.onclick = async () => {
+    const text = lines().join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      button.textContent = 'Copied'
+      setTimeout(() => {
+        button.textContent = title
+      }, 1800)
+    } catch {
+      const field = make('textarea')
+      field.readOnly = true
+      field.value = text
+      field.setAttribute('aria-label', 'Summary to copy')
+      box.replaceChildren(field)
+      field.select()
+    }
+  }
+  return box
+}
+// Only the explicitly displayed numerical results go into the copy action.
+function comparisons(windows, rewards) {
+  const root = $('results')
+  const exact = $('exact').checked
+  if (!windows.length) {
+    root.replaceChildren(
+      div(
+        'card empty',
+        make('h2', 'No comparable windows'),
+        make(
+          'p',
+          exact
+            ? 'Turn off Exact counters only to include rounded readings.'
+            : 'See skipped windows below.',
+        ),
+      ),
+    )
+    return
+  }
+  const scope = practice
+    ? 'Synthetic practice'
+    : localReport
+      ? localReport.reconstructed
+        ? 'Private reconstructed build'
+        : 'Private report'
+      : 'Accepted data'
+  const context = scope + ' · ' + sourceLabel()
+  const chooser = make('select')
+  chooser.setAttribute('aria-label', 'Test window')
+  for (const w of windows)
+    chooser.add(new Option('#' + w.seq + ' · ' + w.date + ' · ' + bankLabel(w), w.seq))
+  if (windows.some((w) => w.seq === selectedWindow)) chooser.value = String(selectedWindow)
+  const content = div('window-body')
+  function showWindow() {
+    const w = windows[chooser.selectedIndex]
+    selectedWindow = w.seq
+    const gains = table(
+      ['Gain', 'Predicted', 'Actual', 'Error'],
+      w.gains.map((g) => [
+        labels[g.key],
+        amount.format(g.predicted),
+        amount.format(g.actual),
+        delta(g),
+      ]),
+    )
+    gains.classList.add('gains')
+    const readings = make('details')
+    readings.append(
+      make('summary', 'Build & readings'),
+      make(
+        'p',
+        'Game ' +
+          w.version +
+          ' · Ascension ' +
+          w.asc +
+          ' · Stamina ' +
+          w.stamina +
+          ' · Speed pool ' +
+          num(w.speed),
+      ),
+      make('p', 'STR / AGI / PER / INT / LCK / DIV / COR'),
+      make('strong', w.points.join(' / ')),
+      table(
+        ['Counter', 'Before', 'After'],
+        w.readings.map(([k, a, b]) => [labels[k], a ?? '—', b ?? '—']),
+      ),
+      make(
+        'p',
+        w.saved
+          ? 'Saved ' + w.saved + ' available in the prediction menu.'
+          : 'No original prediction saved.',
+      ),
+    )
+    const meta = bankLabel(w) + ' · Lv ' + w.level + ' · ' + num(w.n) + ' digs'
+    const note =
+      '+ high, − low' +
+      (w.gains.some((g) => g.approximate) ? ' · ≈ rounded counters' : '') +
+      (w.gains.some((g) => !g.actual) ? ' · No percentage for zero gain' : '')
+    content.replaceChildren(
+      div(
+        'flex spread',
+        make('strong', meta, 'sample-meta'),
+        copyButton('Copy result', () => [
+          'IOM Tools · ' + context,
+          'One observation · ' + meta + ' · ' + note,
+          ...w.gains.map(
+            (g) =>
+              labels[g.key] +
+              ' · ' +
+              amount.format(g.predicted) +
+              ' predicted / ' +
+              amount.format(g.actual) +
+              ' actual (' +
+              delta(g) +
+              ')',
+          ),
+        ]),
+      ),
+      gains,
+      make('p', note),
+    )
+    if (w.saved) {
+      const toggle = make(
+        'button',
+        $('source').value ? 'View current replay' : 'View saved ' + w.saved,
+        'goto',
+      )
+      toggle.onclick = () => {
+        $('source').value = $('source').value ? '' : w.saved
+        analyze()
+      }
+      content.append(toggle)
+    }
+    if (!practice) content.append(readings)
+  }
+  chooser.onchange = showWindow
+  showWindow()
+  const detail = div(
+    'card lab-panel',
+    div('flex spread', make('h2', 'Sim vs actual'), chooser),
+    content,
+  )
+  const count =
+    windows.length +
+    (windows.length === 1 ? ' window' : ' windows') +
+    ' · ' +
+    windows.filter((w) => w.gains.some((g) => g.approximate)).length +
+    ' rounded'
+  const versions =
+    localReport || practice ? '' : ' · ' + $('version').selectedOptions[0].textContent
+  const summary = div(
+    'card lab-panel',
+    div(
+      'flex spread',
+      make('h2', 'Error by reward'),
+      copyButton('Copy summary', () => [
+        'IOM Tools · ' + context + versions,
+        count + (exact ? ' · Exact only' : '') + ' · per 1,000 banked seconds',
+        ...rewards
+          .filter((r) => r.n)
+          .map(
+            (r) =>
+              labels[r.key] +
+              ' · n=' +
+              r.n +
+              ' · WAPE ' +
+              percent(r.wape) +
+              ' · bias ' +
+              signed(r.bias),
+          ),
+        'WAPE measures absolute error. Positive bias means high. One player can contribute several windows.',
+      ]),
+    ),
+    make('p', count),
+    table(
+      ['Reward', 'N', 'Rounded', 'WAPE', 'Bias'],
+      rewards.map((r) => [labels[r.key], r.n, r.rounded, percent(r.wape), signed(r.bias)]),
+    ),
+    make(
+      'p',
+      'WAPE measures absolute error per 1,000 seconds. Bias shows direction. N counts windows.',
+    ),
+  )
+  root.replaceChildren(div('columns overview', detail, summary))
+}
+function report({ rows, summary: s, motion, skip, windows, rewards }, total) {
+  comparisons(windows, rewards)
+  $('drill').hidden = false
+  const out = $('analysis')
   const skipped = Object.entries(skip).map(([reason, n]) => reason + ' (' + n + ')')
   out.replaceChildren(
     make(
@@ -739,7 +1032,7 @@ function report({ rows, summary: s, motion, skip }, total) {
       metric('Observed', num(s.observed)),
       metric('Simulator', num(s.predicted)),
       metric('Error · WAPE', percent(s.wape)),
-      metric('Signed bias', percent(s.bias)),
+      metric('Signed bias', signed(s.bias)),
     ),
     div(
       'columns',
@@ -752,6 +1045,22 @@ function report({ rows, summary: s, motion, skip }, total) {
       side,
     ),
   )
+  const days = [...Map.groupBy(rows, (r) => r.date)]
+  if (days.length > 1)
+    out.append(
+      div(
+        'card',
+        make('h2', 'Daily error · ' + labels[$('reward').value]),
+        make('p', 'Submission date (UTC) · per 1,000 seconds'),
+        table(
+          ['Date', 'N', 'WAPE', 'Bias'],
+          days.reverse().map(([date, list]) => {
+            const m = metrics(list)
+            return [date, m.n, percent(m.wape), signed(m.bias)]
+          }),
+        ),
+      ),
+    )
   const shift = div('card', make('h2', 'Data drift'))
   if (motion) {
     const { cutoff, early, late, shifts } = motion
@@ -799,6 +1108,7 @@ function report({ rows, summary: s, motion, skip }, total) {
         'Level',
         'Observed',
         'Simulator',
+        'Gap',
         'Error',
         '5 neighbors',
         'Prior median',
@@ -814,10 +1124,22 @@ function report({ rows, summary: s, motion, skip }, total) {
           (r.approx ? '≈ ' : '') + num(r.actual),
           num(r.sim),
           num(r.sim - r.actual),
+          signed(r.actual > 0 ? (100 * (r.sim - r.actual)) / r.actual : null),
           num(r.neighbors),
           num(r.baseline),
         ]),
     ),
   )
+  for (const [i, cell] of details.querySelectorAll('tbody td:first-child').entries()) {
+    const link = make('button', cell.textContent, 'goto')
+    link.onclick = () => {
+      const chooser = $('results').querySelector('select')
+      chooser.value = String(rows.at(-i - 1).seq)
+      chooser.onchange()
+      chooser.focus({ preventScroll: true })
+      $('results').scrollIntoView()
+    }
+    cell.replaceChildren(link)
+  }
   out.append(shift, details)
 }

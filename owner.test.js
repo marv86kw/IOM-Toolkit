@@ -128,10 +128,19 @@ test('Test data updates totals, cannot invent credit and withdraws published nam
   const { login, send, submit, names, env } = await setup()
   await login()
   const data = windowData()
+  const prediction = {
+    source: 'search', n: 250, version: 'v0.5.1',
+    rates: { com: 1, rare: 2, epic: 3, leg: 4, myth: 5, div: 6, xp: 7 },
+  }
+  data.windows[0].forecast = prediction
   await submit('samples', { ...data, credit: { publish: true, discord: 'example' } })
   const id = windowKey(data.windows[0])
   const listed = await (await send('list', { kind: 'samples', cursor: 0 })).json()
   assert.equal(listed.rows[0].id, id)
+  assert.deepEqual(listed.rows[0].submission.windows[0].forecast, prediction)
+  delete data.windows[0].forecast
+  await submit('samples', data)
+  assert.equal((await (await send('list', { kind: 'samples', cursor: 0 })).json()).rows.length, 1)
   const change = async (from, to, was = 0, approve = 0) =>
     (await send('review', { kind: 'samples', id, from, to, was, approve })).status
   assert.equal(await change('pending', 'accepted', 0, 1), 400)

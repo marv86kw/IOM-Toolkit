@@ -87,3 +87,67 @@ test('partial or lower-resolution readings never invent gains', () => {
   )
   assert.equal(entry.rows.div.delta, 0)
 })
+
+function saved(seq, amount, bank, rate, release = 'v1.2.3') {
+  const { payload } = read(
+    { bank: String(bank + 3000), com: '0' },
+    { bank: '3000', com: String(amount) },
+  )
+  const rates = Object.fromEntries(measures.map((k) => [k, k === 'com' ? rate : 1]))
+  payload.windows[0].forecast = { source: 'search', n: 300, version: release, rates }
+  return { submission: payload, date: '2026-01-0' + seq, seq, status: 'accepted' }
+}
+test('snapshot validation drops unrelated data and preserves the forecast through private review', () => {
+  const { profile, windows } = saved(1, 5, 9000, 1).submission
+  const clean = contribution(profile, windows)
+  const f = windows[0].forecast
+  f.rates.name = 'ignore'
+  f.screenshot = 'ignore'
+  assert.deepEqual(contribution(profile, windows), clean)
+  for (const bad of [
+    { source: 'unknown' },
+    { version: 'wrong' },
+    { n: 0 },
+    { n: 1.2 },
+    { rates: {} },
+    { rates: { ...f.rates, com: Infinity } },
+    { rates: { ...f.rates, xp: -1 } },
+  ])
+    assert.throws(() => contribution(profile, [{ ...windows[0], forecast: { ...f, ...bad } }]))
+})
+test('historical forecasts stay separate by method and release, WAPE is rate-weighted and bias is signed', () => {
+  const a = saved(1, 100, 10000, 11)
+  const b = saved(2, 40, 2000, 18)
+  const c = saved(3, 10, 1000, 3, 'v1.2.4')
+  const d = saved(4, 10, 1000, 8)
+  d.submission.windows[0].forecast.source = 'replay'
+  const e = saved(5, 10, 1000, 5)
+  delete e.submission.windows[0].forecast
+  const records = [e, d, c, b, a, { ...a, status: 'pending' }, { ...b, status: 'excluded' }]
+  const report = evaluate(records, 'com', false, '', undefined, 'search v1.2.3')
+  assert.deepEqual(
+    report.windows.map((w) => w.seq),
+    [2, 1],
+  )
+  assert.equal(report.summary.wape, 10)
+  assert.ok(Math.abs(report.summary.bias + 10 / 3) < 1e-8)
+  assert.equal(report.rewards.find((r) => r.key === 'div').wape, null)
+  assert.equal(report.rewards.find((r) => r.key === 'epic').n, 0)
+  assert.deepEqual(
+    report.windows[0].gains.map((g) => g.key),
+    ['xp', 'com', 'div'],
+  )
+  assert.equal(report.windows[0].gains[1].error, -10)
+  const exact = evaluate(records, 'xp', true, '', undefined, 'search v1.2.3')
+  assert.equal(exact.summary, null)
+  assert.deepEqual(
+    exact.windows[0].gains.map((g) => g.key),
+    ['com', 'div'],
+  )
+  assert.equal(evaluate(records, 'com', false, 'v2.2.65').windows.length, 0)
+  assert.equal(evaluate(records, 'com', false, '', undefined, 'replay v1.2.3').summary.n, 1)
+  const replay = evaluate(records, 'com', false)
+  assert.equal(replay.summary.n, 5)
+  assert.equal(replay.windows[0].n, 128)
+  assert.equal(replay.summary.predicted, evaluate([e], 'com', false).summary.predicted)
+})

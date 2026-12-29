@@ -70,23 +70,4 @@ export function measured(profile, readings, scans) {
   return { entry, replay, payload, warnings: [...warnings, ...notes] }
 }
 
-export function differences(entry, rates) {
-  const rows = []
-  for (const key of ['xp', ...measures.slice(0, -1)]) {
-    const r = entry.rows[key]
-    if (r?.delta == null) continue
-    const predicted = (rates[key] * entry.rows.bank.delta) / 1000
-    if (!Number.isFinite(predicted) || predicted < 0)
-      throw Error('Invalid forecast. Run the search again.')
-    const actual = r.delta
-    rows.push({
-      key,
-      predicted,
-      actual,
-      approximate: r.rateApproximate,
-      // Same sign and denominator as Model Lab bias. Zero has no relative error.
-      error: actual > 0 ? (100 * (predicted - actual)) / actual : null,
-    })
-  }
-  return rows
-}
+export { differences } from './accuracy.js'

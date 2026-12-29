@@ -65,17 +65,26 @@
         <section id="lab" hidden>
           <div class="flex head">
             <h1>Model lab</h1>
-            <button id="demo">Try sample data</button>
+            <div class="flex">
+              <button id="demo">Try sample data</button>
+              <input type="file" id="reportFile" accept=".json,application/json" hidden />
+              <button class="primary" id="openReport">Open report</button>
+            </div>
           </div>
           <div id="example" hidden>
             Practice dataset · Synthetic observations. No player records or changes.
           </div>
           <div class="flex filters">
-            <select id="reward" aria-label="Reward"></select
-            ><select id="version" aria-label="Game version"></select>
+            <select id="source" aria-label="Prediction source"></select>
+            <select id="version" aria-label="Game version"></select>
             <label><input type="checkbox" id="exact" /> Exact counters only</label>
           </div>
           <div id="results" aria-live="polite"></div>
+          <div class="flex head" id="drill">
+            <h2>Reward trends</h2>
+            <select id="reward" aria-label="Reward"></select>
+          </div>
+          <div id="analysis" aria-live="polite"></div>
           <details class="card">
             <summary>How to read the results</summary>
             <p>
@@ -83,7 +92,12 @@
               complete backup with confirmed upgrades. Partial profiles stay available for review.
             </p>
             <p>
-              Each prediction pools 128 complete digs using the current engine and fixed seeds. We carry
+              Saved predictions are the values players shared from their comparison. Select a release
+              and method to see those alone. Older submissions can only be replayed. Open report reads
+              a Test data JSON locally and keeps it separate from accepted submissions.
+            </p>
+            <p>
+              Current replay pools 128 complete digs using the current engine and fixed seeds. We carry
               speed across digs, starting from the first speed reading or the backup. This estimates
               long-run yield, so partial digs and ability timing can move a short window.
             </p>
@@ -93,7 +107,8 @@
               XP needs an unchanged level. Rounded readings are marked ≈.
             </p>
             <p>
-              WAPE divides total absolute error by total observed yield. Bias uses signed errors with
+              The window table shows gains over the full bank spend. Error is (sim − actual) / actual.
+              Across windows, WAPE divides the sum of absolute rate errors by the sum of observed rates. Bias uses signed errors with
               positive values for overprediction. MAE is mean absolute error in yield units. Each window
               enters once. A zero total has no percentage error.
             </p>

@@ -398,3 +398,39 @@ tbody tr:last-child td {
 .import-ratings summary {cursor:pointer;color:var(--mint);font-weight:600}
 .import-ratings p {color:var(--mute);margin:10px 0 0;font-size:13px}
 .import-ratings .scroll {margin:10px 0}
+
+.spread {justify-content:space-between;gap:8px}
+.overview {grid-template-columns:1.12fr 1fr}
+.lab-panel select, .filters select {min-width:0;max-width:100%}
+.lab-panel select {font-size:13px;padding:7px}
+.lab-panel table {font-size:14px}
+.lab-panel td, .lab-panel th {padding-block:10px}
+.lab-panel details {border-top:1px solid var(--line);padding-top:12px}
+.lab-panel summary,.goto {font-size:13px;color:var(--mint)}
+.lab-panel p {font-size:13px}
+.window-body {margin-top:13px}
+.sample-meta {font-size:14px;color:var(--gold)}
+.gains td:nth-child(3) {color:var(--mint);font-weight:680}
+.gains td:last-child {color:#d5c6ff;font-weight:650}
+.copy-box {max-width:100%}
+.copy,.goto {padding:6px 10px;font-size:13px}
+article .goto, .window-body .goto {margin-top:12px}
+.copy-box textarea {width:100%;height:100px}
+#drill {margin-top:15px}
+#analysis > p {margin-bottom:14px}
+@media (max-width:900px) {
+  .overview {grid-template-columns:1fr 1fr}
+  .lab-panel {padding:14px}
+  .lab-panel td, .lab-panel th {font-size:13px;padding-inline:4px}
+}
+@media (max-width:440px) {
+  .lab-panel {padding:13px}
+  .lab-panel td,.lab-panel th {font-size:12px;padding-inline:3px}
+  .lab-panel td:first-child,.lab-panel th:first-child {padding-left:0}
+  .lab-panel td:last-child,.lab-panel th:last-child {padding-right:0}
+  .sample-meta {font-size:13px}
+}
+@media (max-width:355px) {
+  .lab-panel {padding:11px}
+  .lab-panel td,.lab-panel th {font-size:11px;padding-inline:2px}
+}

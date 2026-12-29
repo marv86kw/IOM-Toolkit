@@ -265,6 +265,12 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
           area.textContent = 'For sharing, use at least 1,000 banked seconds.'
           return
         }
+        view.payload.windows[0].forecast = {
+          source: prediction ? 'search' : 'replay',
+          version: toolkitVersion,
+          n: prediction ? prediction.n : digs,
+          rates,
+        }
         shareSample(area, view.payload, {
           quick: true,
           onBusy(busy) {

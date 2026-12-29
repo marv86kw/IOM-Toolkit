@@ -90,3 +90,11 @@
 - Added a before-and-after comparison below Find best build. Choose the build you used, then upload or paste two Digsite screenshots. You can return to the readings in the same tab.
 - Compare predicted XP and each fragment gain with the amount you earned over the banked seconds spent. Rounded readings are marked. A saved build without a search gets a fresh replay.
 - Choose whether to share the reviewed numbers and build settings with Model Lab. Images stay on your device and public credit is optional.
+
+## v0.5.1
+
+**Simulation accuracy by reward** · 29 Dec 2026
+
+- Model Lab now compares predicted and actual XP and fragment gains for each test window, with signed errors, sample counts and daily trends.
+- Sharing a comparison now includes the prediction shown, simulation count and release in the review preview. Saved predictions and current replays are reported separately.
+- Test data reports can be reopened locally without affecting community results. The simulation rules are unchanged.

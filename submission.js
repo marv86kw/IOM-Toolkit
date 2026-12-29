@@ -1,6 +1,6 @@
 // The network payload is smaller than a local report. Keep raw screenshots,
 // file names, full saves, and unrelated game counters off the wire.
-import { number, labels, contextLabels, sample, imported, version } from './pilot-data.js'
+import { number, measures, labels, contextLabels, sample, imported, version } from './pilot-data.js'
 import { external, diggyKeys } from './profile.js'
 import { blockIDs } from './tables.js'
 
@@ -95,6 +95,16 @@ function cleanWindow(s, level) {
   check(t === null || (Number.isFinite(t) && t > 0 && t < 1e6))
   const result = sample(pair, scan, {mode:s.mode, taps:s.manualTaps, seconds:t})
   check(result.rows.bank.delta >= 1000 && result.rows.bank.delta <= 1e10)
+  // Optional snapshot of what the player saw. Never use it to score a fresh replay.
+  if (s.forecast != null) {
+    const { source, version: release, n, rates } = s.forecast
+    check(source === 'search' || source === 'replay')
+    check(typeof release === 'string' && /^v[0-9]{1,3}\.[0-9]{1,4}\.[0-9]{1,4}$/.test(release))
+    check(Number.isInteger(n) && n > 0 && n <= 100000)
+    const clean = fields(rates, measures, v => Number.isFinite(v) && v >= 0 && v <= 1e30)
+    check(Object.keys(clean).length === measures.length)
+    result.forecast = {source, version:release, n, rates:clean}
+  }
   return result
 }
 export function contribution(profile, windows) {
