@@ -15,6 +15,14 @@ const releases = [
     version: toolkitVersion,
     date: '29 Dec 2026',
     changes: [
+      'Stage push shows the most likely finish, top 10% stage and highest sampled stage.',
+      'See the estimated ticks for a 50%, 80% or 90% chance of reaching each stage.',
+    ],
+  },
+  {
+    version: 'v0.4.0',
+    date: '29 Dec 2026',
+    changes: [
       'Farm + Push rechecks purchases and switches as stages unlock. No fixed push share or purchase quota.',
       'Paste screenshots, resume edits and filter by highest stage and ascension.',
       'Repeatable searches, averaged reward modifiers and a closer comparison of the finalists.',

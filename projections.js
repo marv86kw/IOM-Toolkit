@@ -1,3 +1,4 @@
+import { chances } from './stage-odds.js'
 import { fragmentIcon, symbol } from './icons.js'
 import { ores } from './tables.js'
 import { player } from './player.js'
@@ -18,20 +19,76 @@ const tile = (label, value, small) =>
   small +
   '</small></div>'
 
-export function recordComparison(record, build) {
-  const gap = build.peak - record
-  const beats = number(100 * build.wins / build.n, 2)
-  return '<div class="stage-compare">' +
-    tile('Highest stage', number(record), 'Your record') +
-    tile('Simulated best', number(build.peak), gap ? signed(gap) + ' vs record' : 'Tied record') +
-    tile('Beat record', beats + '%', number(build.wins) + ' of ' + number(build.n) + ' digs') +
-    '</div>'
+const pct = (hits, n) => {
+  const v = (100 * hits) / n
+  if (hits && v < 0.01) return '&lt;0.01%'
+  if (hits !== n && v > 99.99) return '&gt;99.99%'
+  return number(v, 2) + '%'
+}
+const formatTicks = (v) =>
+  v === 0 ? 'Start' : v < 1000 ? number(v) : number(Math.ceil(v / 10) / 100, 2) + 'K'
+
+export function oddsTable(info, record) {
+  const sparse = info.rows.some((r) => r.hits > 0 && r.hits < 5)
+  return `<div class="tick-estimate">
+    <h3>Ticks to reach a stage</h3>
+    <table aria-label="Estimated ticks for a chance of reaching each stage at least once">
+      <thead><tr><th scope="col">Stage</th><th scope="col">Per dig</th>${chances.map((q) => '<th scope="col">' + q * 100 + '%</th>').join('')}</tr></thead>
+      <tbody>${info.rows
+        .map(
+          ({ stage, hits, ticks }) => `<tr ${stage === record + 1 ? 'class="next-stage"' : ''}>
+        <th scope="row">S${stage}</th><td>${hits ? pct(hits, info.n) : '0 hits'}</td>
+        ${
+          ticks
+            ? ticks
+                .map((t) => '<td title="' + number(t) + ' ticks">' + formatTicks(t) + '</td>')
+                .join('')
+            : '<td class="rare-stage" colspan="3">' +
+              (hits ? 'Only ' + hits + (hits === 1 ? ' hit' : ' hits') : 'Not reached') +
+              '</td>'
+        }
+      </tr>`,
+        )
+        .join('')}</tbody>
+    </table>
+    ${sparse ? '<small class="odds-note">Tick estimates need at least 5 hits.</small>' : ''}
+    <details><summary>How to read the odds</summary>
+      <p>Most likely is the stage where the most digs ended.${info.modes.length > 1 ? ' Tied finishes at ' + info.modes.map((s) => 'S' + s).join(', ') + '.' : ''} Top 10% is the highest stage reached or passed in at least one in ten digs. The peak is the highest result in ${number(info.n)} digs.</p>
+      <p>Per dig shows the chance of reaching that stage or higher. The other columns estimate ticks for at least one hit, starting fresh and restarting automatically. A 90% chance still leaves a 10% chance of missing.</p>
+      <p>Each failed dig costs all its ticks. A success counts only up to stage entry. Estimates assume the same build and starting speed pool each dig. Long waits are rounded up. Rare results are less certain.</p>
+    </details>
+  </div>`
 }
 
-export function projections(root, p, r, settings) {
+export function stageReport(record, build) {
+  const info = build.stageOdds
+  const mode = info.modes[0]
+  return (
+    `<div class="stage-compare push-compare">
+    ${tile('Most likely', 'S' + mode + (info.modes.length > 1 ? ' (tie)' : ''), pct(info.modeCount, info.n) + ' finish')}
+    ${tile('Top 10%', 'S' + info.top, pct(info.topHits, info.n) + ' reached')}
+    ${tile('Sample peak', 'S' + info.peak, number(info.peakHits) + ' of ' + number(info.n))}
+    <div class="personal-record"><span>Your record <b>S${record}</b></span><span>${build.wins ? '<b>' + pct(build.wins, info.n) + '</b> to beat it per dig' : 'No record breaks'}</span></div>
+  </div>` + oddsTable(info, record)
+  )
+}
+
+export function recordComparison(record, build) {
+  const gap = build.peak - record
+  const beats = number((100 * build.wins) / build.n, 2)
+  return (
+    '<div class="stage-compare">' +
+    tile('Highest stage', number(record), 'Your record') +
+    tile('Sample peak', number(build.peak), gap ? signed(gap) + ' vs record' : 'Tied record') +
+    tile('Beat record', beats + '%', number(build.wins) + ' of ' + number(build.n) + ' digs') +
+    '</div>'
+  )
+}
+
+export function projections(root, p, r, settings, displayed = r.pick) {
   const a = r.current,
     b = r.pick
-  const combat = player(p, b.stats)
+  const combat = player(p, displayed.stats)
   const efficiency = (row) => row.loot.slice(1).reduce((v, x, i) => v + x * settings.weights[i], 0)
   const goal = r.goal
   const fixed = [
@@ -57,12 +114,18 @@ export function projections(root, p, r, settings) {
   const metric = (name, v) => '<div><small>' + name + '</small><b>' + v + '</b></div>'
   root.innerHTML =
     '<h3>Build statistics</h3><div class="resultTiles">' +
-    tile('Avg. stage', number(b.avg, 2), 'Min ' + b.min + ' · Max ' + b.peak) +
+    tile(
+      'Avg. stage',
+      number(displayed.avg, 2),
+      'Min ' + displayed.min + ' · Peak ' + displayed.peak,
+    ) +
     tile('Your record', p.record, 'Highest stage') +
-    tile('Ticks / dig', number(b.ticks), number(b.minutes, 2) + ' min') +
-    tile('Blocks / dig', number(b.broken), 'Speed ' + signed(b.speed)) +
+    tile('Ticks / dig', number(displayed.ticks), number(displayed.minutes, 2) + ' min') +
+    tile('Blocks / dig', number(displayed.broken), 'Speed ' + signed(displayed.speed)) +
     '</div><div class="head yieldHead"><h3>Projected yield</h3><select aria-label="Show yields per"><option value="ticks">Per 1k ticks</option><option value="minutes">Per minute</option><option value="dig">Per dig</option></select></div>' +
-    '<table class="payout"><thead><tr><th>Reward</th><th>Current</th><th>Build</th><th>Change</th></tr></thead><tbody></tbody></table>' +
+    '<table class="payout"><thead><tr><th>Reward</th><th>Current</th><th>' +
+    (r.goal.kind === 'push' ? 'Candidate' : 'Build') +
+    '</th><th>Change</th></tr></thead><tbody></tbody></table>' +
     '<details><summary>Combat stats</summary><div class="combat">' +
     [
       ['Stamina', combat.stamina],

@@ -12,7 +12,7 @@ test('standalone Pages worker handles submissions and falls back to static asset
   const dir=mkdtempSync(join(tmpdir(),'iom-beta-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   execFileSync(process.execPath,['release.mjs',dir+'/build'])
-  for (const [file,asset] of [['index.html','app.js'],['app.js','worker.js'],['app.js','baselines.js'],['plan-view.js','route-view.js'],['planner.js','rotation.js'],['setup.js','import-worker.js'],['import-worker.js','joint.js'],['setup.js','community-rules.js'],['admin.html','admin.css']])
+  for (const [file,asset] of [['index.html','app.js'],['app.js','worker.js'],['app.js','baselines.js'],['search.js','stage-odds.js'],['projections.js','stage-odds.js'],['plan-view.js','route-view.js'],['planner.js','rotation.js'],['setup.js','import-worker.js'],['import-worker.js','joint.js'],['setup.js','community-rules.js'],['admin.html','admin.css']])
     assert.ok(readFileSync(dir+'/build/'+file,'utf8').includes(asset+'?v='+toolkitVersion))
   const src=readFileSync(dir+'/build/_worker.js')
   const {default:worker}=await import('data:text/javascript;base64,'+src.toString('base64'))

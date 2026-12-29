@@ -1,3 +1,4 @@
+import { stageRecorder } from './stage-odds.js'
 import { summarize } from './baselines.js'
 import { objective, samples, modes } from './scoring.js'
 import { prepare } from './engine.js'
@@ -59,7 +60,8 @@ function neighbors(leaders, p, count, steps = [1, 2, 4, 8]) {
   return [...list.values()]
 }
 
-export function measure(p, stats, goal, seed, n, retain = false, advance) {
+export function measure(p, stats, goal, seed, n, retain = false, advance, trackStages = false) {
+  const recorder = trackStages ? stageRecorder(n) : null
   const run = prepare(p, stats, true),
     reward = objective(goal, p.asc)
   const units = [],
@@ -78,9 +80,10 @@ export function measure(p, stats, goal, seed, n, retain = false, advance) {
     wins = 0
   const cadence = Math.max(8, Math.ceil(n / 100))
   for (let i = 0; i < n; i++) {
-    const r = run((seed + i) >>> 0),
+    const r = run((seed + i) >>> 0, recorder?.enter),
       value = reward(r)
     if (!Number.isFinite(value)) throw Error('Choose a valid farming target.')
+    recorder?.finish(r.ticks)
     if (retain) {
       units.push(value)
       times.push(goal.basis === 'ticks' ? r.ticks / 1000 : r.seconds / 60)
@@ -103,6 +106,7 @@ export function measure(p, stats, goal, seed, n, retain = false, advance) {
   const score =
     goal.kind === 'push' ? floorSum / n : perTicks ? (1000 * total) / ticks : (60 * total) / seconds
   return {
+    ...(recorder ? { stageOdds: recorder.forecast(floors, p.record) } : {}),
     stats,
     score,
     avg: floorSum / n,
@@ -211,6 +215,7 @@ export function optimize({ profile: p, goal, mode, seed = 27013, iterations }, n
         n,
         holdout,
         holdout || n >= 500 ? send : null,
+        holdout && goal.kind === 'push',
       )
       rows.push(r)
       runs += n

@@ -1,3 +1,4 @@
+import { stageSummary } from './stage-odds.js'
 import { keys, names, upgrades, ores } from './tables.js'
 import { symbol, fragmentIcon } from './icons.js'
 import { confidenceLevels, interval } from './baselines.js'
@@ -40,11 +41,16 @@ export function baselineHTML(saved, confidence) {
     .map((k) => {
       const entry = saved[k],
         a = entry?.rate
-      const title = k === 'farm' ? 'Fragment efficiency' : 'Max stage'
+      const title = k === 'farm' ? 'Fragment efficiency' : 'Stage push'
+      const odds = k === 'push' && a ? stageSummary(a.floors) : null
       const status = a
         ? k === 'farm'
           ? amount(a.score) + ' pts / 1K ticks'
-          : 'Peak S' + a.peak + ' · Avg. ' + fmt(a.avg, 1)
+          : 'Likely S' +
+            odds.modes[0] +
+            (odds.modes.length > 1 ? ' (tie)' : '') +
+            ' · Top 10% S' +
+            odds.top
         : 'Quick search included'
       const source = entry
         ? { normal: 'Balanced', quick: 'Quick', deep: 'Deep' }[entry.mode] +
@@ -77,6 +83,9 @@ export function baselineHTML(saved, confidence) {
             (k === 'farm' ? 'points / 1K ticks' : 'mean stage') +
             ' ' +
             range(interval(a, confidence[k])) +
+            (odds
+              ? ' · Peak S' + odds.peak + ' (' + fmt(odds.peakHits) + ' of ' + fmt(a.n) + ')'
+              : '') +
             '</p></details>'
           : '') +
         '</div>'

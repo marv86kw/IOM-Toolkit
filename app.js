@@ -2,7 +2,7 @@ import { saveBaseline, baselineOf } from './baselines.js'
 import { loadProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
 import { getPreferences, advanced } from './settings.js'
-import { projections, recordComparison } from './projections.js'
+import { projections, recordComparison, stageReport } from './projections.js'
 import { planner } from './plan-view.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
@@ -569,14 +569,12 @@ function results(r) {
     (r.delta > 0 && delta ? '+' : '') +
     (delta || '–') +
     '</b></div></div>' +
-    recordComparison(p.record, b) +
+    (kind === 'push' ? '<section id="stageOdds"></section>' : recordComparison(p.record, b)) +
     (msg ? '<p class="sub">' + msg + '</p>' : '') +
-    '<div class="head barTitle"><h3>' +
-    (changed ? 'Candidate' : 'Current') +
-    ' allocation</h3><span class="sub">' +
+    '<div class="head barTitle"><h3 id="allocationTitle"></h3><span class="sub">' +
     number(b.n) +
     ' iterations each</span></div>' +
-    bars(b.stats, true) +
+    '<div id="resultBars"></div>' +
     (r.better && r.tied
       ? '<p class="sub">Two finalists performed similarly. Either split may work.</p>'
       : '') +
@@ -607,20 +605,62 @@ function results(r) {
     (r.better ? '<button class="primary" id="use">Use build</button>' : '') +
     '</div>'
   $('independent').onclick = () => runSearch(crypto.getRandomValues(new Uint32Array(1))[0])
-  projections($('projected'), p, r, preferences)
+  let displayed, buildName
+  function displayBuild(showCandidate) {
+    displayed = showCandidate ? b : a
+    buildName = showCandidate ? (r.better ? 'Recommended' : 'Candidate') : 'Current'
+    $('allocationTitle').textContent = buildName + ' allocation'
+    $('resultBars').innerHTML = bars(displayed.stats, true)
+    if ($('use')) $('use').hidden = !showCandidate
+    const period = $('projected').querySelector('select')?.value ?? preferences.basis
+    projections($('projected'), p, r, { ...preferences, basis: period }, displayed)
+  }
+  if (kind === 'push') {
+    const box = $('stageOdds')
+    box.innerHTML =
+      '<div class="odds-head"><h3>Stage odds</h3>' +
+      (changed
+        ? '<div role="group" aria-label="View stage odds"><button type="button">Current</button><button type="button">' +
+          (r.better ? 'Recommended' : 'Candidate') +
+          '</button></div>'
+        : '<small>Current build</small>') +
+      '</div><div id="oddsBody" aria-live="polite"></div>'
+    const buttons = box.querySelectorAll('button')
+    const select = (i) => {
+      buttons.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
+      displayBuild(i === 1)
+      $('oddsBody').innerHTML = stageReport(p.record, displayed)
+      $('out').querySelector('.planLink').lastChild.textContent =
+        'Open Planner · ' + (r.better ? 'recommended' : 'current') + ' build'
+    }
+    buttons.forEach((button, i) => (button.onclick = () => select(i)))
+    select(r.better ? 1 : 0)
+  } else displayBuild(changed)
   $('copy').onclick = async () => {
+    const odds = displayed.stageOdds
     const line =
       'IOM Tools · ' +
-      (r.better ? 'Recommended' : 'Candidate') +
+      buildName +
       ' · ' +
       unit() +
       ' · ' +
-      value(b.score) +
+      value(displayed.score) +
       '\n' +
-      keys.map((k, i) => k + ' ' + b.stats[i]).join(' / ')
+      keys.map((k, i) => k + ' ' + displayed.stats[i]).join(' / ') +
+      (odds
+        ? '\nMost likely S' +
+          odds.modes.join(' / S') +
+          ' · Top 10% S' +
+          odds.top +
+          ' · Peak S' +
+          odds.peak +
+          ' in ' +
+          number(odds.n) +
+          ' digs'
+        : '')
     try {
       await navigator.clipboard.writeText(line)
-      notify('Candidate copied')
+      notify(buildName + ' build copied')
     } catch {
       modal('Copy build', '<textarea readonly>' + line + '</textarea>')
     }

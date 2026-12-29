@@ -121,7 +121,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  return function run(seed) {
+  return function run(seed, onEnter) {
     const rng = new Rolls(seed)
     let stamina = a.stamina,
       speed = p.speed,
@@ -171,6 +171,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
     }
     while (stamina > 0) {
       if (++floor > 1000) throw Error('Run exceeds the tested stage range.')
+      onEnter?.(floor, ticks)
       fill(floor, rng)
       for (let i = 0; i < 24 && stamina > 0; i++) {
         const b = slots[path[i]]

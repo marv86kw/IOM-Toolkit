@@ -115,6 +115,12 @@ Custom weights are stored locally. At least one available rarity needs positive 
 
 ## Planner
 
+### Stage odds (v0.4.1)
+
+Stage push still optimizes mean finishing stage. On the fresh verification digs, **most likely** is the mode of the final stage. **Top 10%** is the highest stage reached or passed in at least 10% of digs. **Sample peak** includes its hit count and can vary with the sample size. The planner derives these stages from the same histogram.
+
+Each tick budget estimates the chance of entering a stage at least once from a fresh dig with automatic restarts. We assume independent digs with an unchanged build and initial speed pool. For each time t, add the number of successful digs entering by t to the sum of F(t − d) over missed digs of duration d, then divide by the sample count. Take F(t) = 0 for negative t. The first time F crosses each probability gives its budget. Rare, long waits use a coarser grid that rounds durations up. Fewer than five hits suppresses a budget. These are model predictions. Sampling uncertainty and differences from actual gameplay can affect them. Per-dig traces stay transient in the worker.
+
 ### Farm + Push (v0.4.0)
 
 Plan one to five levels, default three. Enter current balances and XP within this level under **Balances & XP**. Empty fields start at zero. No route changes the saved game.
