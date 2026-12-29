@@ -620,6 +620,9 @@ footer button {
     background-position: right 7px center;
   }
 }
+#capNote {
+  margin: 5px 0 14px;
+}
 .points {
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   margin-top: 0;

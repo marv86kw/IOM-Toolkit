@@ -431,6 +431,8 @@ export function editor(
       (manual ? '' : 'hidden') +
       '><h2>Build &amp; upgrades</h2>' +
       '<div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span id="used"></span></div>' +
+      '<label class="access-toggle"><input type="checkbox" id="capUpgrade">I bought 2× XP and +5 to all stat caps</label>' +
+      '<p class="sub" id="capNote" role="status"></p>' +
       '<div class="inputs points">' +
       names.map((k, i) => (cap[i] ? field('stats.' + i, k, p.stats[i], cap[i]) : '')).join('') +
       '</div>' +
@@ -461,6 +463,13 @@ export function editor(
     form.querySelector('#infernalAccess').onchange = (e) => {
       p.infernalArch = e.target.checked
       refreshCards()
+    }
+    // Edit the existing rank so imports, filters and manual corrections share one value.
+    form.querySelector('#capUpgrade').onchange = (e) => {
+      const rank = form.elements['up.45']
+      rank.value = e.target.checked ? '1' : '0'
+      rank.dispatchEvent(new Event('input', { bubbles: true }))
+      rank.dispatchEvent(new Event('change', { bubbles: true }))
     }
     refreshCards()
     form.querySelector('#rankAlert button').onclick = () => {
@@ -682,6 +691,21 @@ export function editor(
     const el = form.querySelector('#used')
     el.textContent = used + ' / ' + budget(p)
     el.className = used > budget(p) ? 'bad' : 'sub'
+    const toggle = form.querySelector('#capUpgrade')
+    const unlocked = p.record >= requiredStage[45]
+    toggle.disabled = toggle.closest('label').hidden = !unlocked
+    toggle.checked = p.up[45] === 1
+    const limits = caps(p)
+    limits.forEach((max, i) => {
+      const input = form.elements['stats.' + i]
+      if (input) input.max = max
+    })
+    const note = form.querySelector('#capNote')
+    note.textContent = unlocked
+      ? 'Stage ' + requiredStage[45] + ' · Mythic upgrade · STR and AGI cap at ' + limits[0]
+      : 'Strength and Agility cap at 50. The +5 upgrade unlocks at stage ' + requiredStage[45] + '.'
+    if (unlocked && !toggle.checked && p.stats.some((n, i) => n > limits[i] && limits[i] > 0))
+      note.textContent = 'Over the base cap. Check whether you bought the stage 42 Mythic upgrade.'
     for (const threshold of [38, 66]) {
       const choice = form.elements['ext.ob' + threshold + 'Claim']
       choice.disabled = !(p.ext.obelisk >= threshold)
@@ -783,7 +807,7 @@ export function editor(
       refreshCards()
       return
     }
-    if (!['asc', 'level', 'up.45'].includes(e.target.name)) return
+    if (!['asc', 'level'].includes(e.target.name)) return
     // Keep focus and the next click target when the user leaves a number input.
     if (e.target.name === 'level') {
       for (const k of [3, 4, 5]) {
@@ -793,12 +817,6 @@ export function editor(
           upgrades[k][0] + ' · ' + input.max
       }
       showUpgrades()
-      return
-    }
-    if (e.target.name === 'up.45') {
-      caps(p).forEach((max, i) => {
-        if (max) form.elements['stats.' + i].max = max
-      })
       return
     }
     if (e.target.name === 'asc') {

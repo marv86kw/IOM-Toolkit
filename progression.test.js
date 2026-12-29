@@ -1,14 +1,72 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, demo, parseSave } from './profile.js'
+import { blank, demo, parseSave, validate } from './profile.js'
 import { gradeLimit } from './intake.js'
-import { available } from './infer.js'
+import { available, infer } from './infer.js'
+import { budget, caps, player } from './player.js'
+import { resetProgress } from './joint.js'
 import { nextPrice } from './costs.js'
 import { bestWindow } from './rotation.js'
 import { plan } from './planner.js'
 import { prepare } from './engine.js'
-import { optimize } from './search.js'
+import { generate, optimize } from './search.js'
 import { target, defaults } from './scoring.js'
+
+test('Stage 42 unlocks the Mythic purchase. Rank 1 raises every unlocked cap on all three ascensions', () => {
+  for (const asc of [0, 1, 2]) {
+    const p = { ...blank(), asc, level: 94, record: 41 }
+    const base = [50, 50, 25, 25, 25, asc ? 10 : 0, asc === 2 ? 10 : 0]
+    assert.equal(nextPrice(p, 45), null)
+    assert.ok(!available(p).includes(45))
+    assert.deepEqual(caps(p), base)
+    p.record = 42
+    assert.ok(available(p).includes(45))
+    assert.equal(nextPrice(p, 45).cost, [5000, 25000, 50000][asc])
+    assert.deepEqual(caps(p), base)
+    const points = budget(p)
+    const xp = player(p).xp
+    p.stats[0] = 55
+    assert.throws(() => validate(p), /Str/)
+    assert.equal(infer(p, { goldMult: 3 }).fixed[45], 1)
+    p.up[45] = 1
+    assert.deepEqual(caps(p), base.map((v) => v && v + 5))
+    assert.equal(budget(p), points)
+    assert.equal(player(p).xp, xp * 2)
+    p.stats[5] = asc ? 13 : 0
+    const saved = parseSave(JSON.stringify({ format: 'iom-tools/1', profile: p }))
+    assert.deepEqual(saved.stats, p.stats)
+    p.stats[0] = 56
+    assert.throws(() => validate(p), /Str/)
+    if (asc < 2) {
+      resetProgress(saved, asc + 1)
+      assert.equal(caps(saved)[0], 50)
+      assert.equal(nextPrice(saved, 45), null)
+    }
+  }
+})
+
+test('Divinity above 10 also identifies the purchase when the maxed row is hidden', () => {
+  const p = { ...blank(), asc: 1, level: 80, record: 110, stats: [40, 0, 0, 0, 0, 13, 0] }
+  assert.equal(infer(p, { goldMult: 3 }).fixed[45], 1)
+  p.up[12] = 5
+  assert.equal(budget(p), 85)
+  assert.equal(caps(p)[0], 50)
+  assert.throws(() => validate(p), /Div/)
+  p.up[45] = 1
+  assert.equal(caps(p)[0], 55)
+  assert.equal(caps(p)[6], 0)
+  assert.equal(budget(p), 85)
+})
+
+test('Before Ascension, the optimizer can use all 55 Strength only after buying the cap upgrade', () => {
+  const p = { ...blank(), level: 70, record: 60 }
+  for (const rank of [0, 1]) {
+    p.up[45] = rank
+    const splits = generate(p, 10, () => 0.25)
+    assert.equal(Math.max(...splits.map((s) => s[0])), rank ? 55 : 50)
+    for (const stats of splits) validate({ ...p, stats })
+  }
+})
 
 test('shop unlocks track highest stage and Ascension independently of Arch level', () => {
   const p = { ...blank(), level: 92, record: 3, asc: 1 }

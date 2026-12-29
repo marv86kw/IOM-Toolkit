@@ -15,7 +15,8 @@ test('Pin the two labeled engine versions, including their shared random and blo
     'engine-051': '3903d06e029ba1dc83e98fa3d168222b648dcb2be2f4ff676c55b24371385f67',
     'player-051': 'f56c6ae6e18f8ea9be6b638815e36e3d0ca0130247583a5354c995f2147f2468',
     engine: '5a2bd968662ba971c404febf9d0450ddbd6a7d39f0fb70c758eed45ab80f7431',
-    player: 'e2fd4a1b8c15604701b069dfcfb0d5962168d09759081d1a5ed9c534956b537b',
+    // Allocation eligibility changed for upgrade 45. The v0.6.0 combat and reward formulas are unchanged.
+    player: 'e853a00a40426e32eea0dee50697603b6e8134e15c50f8ee1be9326566000421',
   }
   for (const [id, hash] of Object.entries(files))
     assert.equal(

@@ -113,3 +113,11 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Removed Gleaming from the XP calculation in sampled and expected rewards. The 16-block stage 70 check permits about 7K–9K XP. Summing displayed rewards gives 7.96K, versus 40.34K under the previous rule. XP Mod still applies.
 - Compare the previous Gleaming XP calculation in Model Lab or run the offline benchmark. Previous forecasts remain intact.
 - Improved recognition of compressed 8s and 9s in miner stats and Digsite counters. The Upgrades reader cross-checks conflicting ranks across contrast settings.
+
+## v0.6.1
+
+**Stage 42 stat caps** · 30 Dec 2026
+
+- Upgrade 45 now raises all unlocked stat caps by five before the first Ascension as well as after it. The optimizer and planner use the same limits as My Game.
+- Added the purchase checkbox beside Stat points. It updates the existing upgrade rank, so the XP bonus applies once.
+- The import wizard checks point limits against highest stage and Ascension. A build above the base caps can identify the upgrade even when the game hides maxed rows.

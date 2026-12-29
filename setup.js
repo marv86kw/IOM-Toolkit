@@ -12,10 +12,10 @@ import { correctionItems, correctionPanel } from './review-ui.js'
 import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
 import { available, infer, readings } from './infer.js'
-import { names, upgrades } from './tables.js'
+import { names, upgrades, requiredStage } from './tables.js'
 import { blank, validate, diggyKeys } from './profile.js'
 import { diggyFields, bindDiggy } from './intake.js'
-import { upCap } from './player.js'
+import { caps, upCap } from './player.js'
 
 const field = (name, label, v, max = 1e9, step = 1, min = 0) =>
   '<label><span>' +
@@ -228,7 +228,8 @@ export function setup(
         ${field('speed', 'Speed pool', base.speed, Number.MAX_SAFE_INTEGER)}
       </div>
       <div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span class="sub" id="allocation"></span></div>
-      <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i], 55)).join('')}</div>
+      <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i])).join('')}</div>
+      <div id="pointUpgrade" class="sub" role="status"></div>
       <div id="jointNote" class="sub"></div>
       ${check('autoSolve', 'Find missing bonuses & Enrage', !!scan)}
       ${check('rage', 'Enrage active in screenshot')}
@@ -342,14 +343,27 @@ export function setup(
   }
   function countPoints() {
     el('hestia').closest('label').hidden = el('asc').value === '0'
+    // The wizard can infer ownership from the entered points, even when maxed rows are hidden.
+    const asc = Number(el('asc').value)
+    const unlocked = el('record').valueAsNumber >= requiredStage[45]
+    const baseCaps = caps({ asc, up: {} })
+    const limits = unlocked ? caps({ asc, up: { 45: 1 } }) : baseCaps
     let used = 0
+    let aboveBase = false
     names.forEach((_, i) => {
       const input = el('pt' + i)
-      input.disabled = i >= 5 + Number(el('asc').value)
+      input.max = limits[i]
+      input.disabled = !limits[i]
       input.parentElement.hidden = input.disabled
-      if (!input.disabled) used += Number(input.value)
+      if (!input.disabled) {
+        used += Number(input.value)
+        if (input.valueAsNumber > baseCaps[i]) aboveBase = true
+      }
     })
     $('allocation').textContent = used + ' assigned'
+    $('pointUpgrade').textContent = !aboveBase ? '' : unlocked
+      ? 'These points require the 2× XP and +5 stat caps upgrade.'
+      : 'The +5 stat caps upgrade unlocks at stage ' + requiredStage[45] + '. Check Highest stage.'
   }
   function markManual(k) {
     const badge = document.createElement('small')
@@ -417,6 +431,7 @@ export function setup(
     try {
       originalScan = await readPanel(file)
       showScan(originalScan)
+      countPoints()
       el('autoSolve').checked = true
       jointNote()
       scanned = true
@@ -963,7 +978,7 @@ export function setup(
   form.oninput = (e) => {
     $('wizardError').hidden = true
     const name = e.target.name || ''
-    if (name === 'asc' || name.startsWith('pt')) countPoints()
+    if (name === 'asc' || name === 'record' || name.startsWith('pt')) countPoints()
     if (name === 'autoSolve') jointNote()
     if (accountKeys.includes(name)) {
       manual.add(name)

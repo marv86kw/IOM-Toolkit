@@ -18,7 +18,8 @@ export function cents(x) {
 }
 export const budget = (p) => p.level + (p.asc ? p.up[12] || 0 : 0)
 export function caps(p) {
-  const add = p.asc && p.up[45] ? 5 : 0
+  // The stage 42 Mythic upgrade is available even before Ascension I.
+  const add = p.up[45] === 1 ? upgrades[45][3] : 0
   return [
     50 + add,
     50 + add,

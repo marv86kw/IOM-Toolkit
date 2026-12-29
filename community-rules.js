@@ -46,7 +46,7 @@ export function cleanFeedback(data) {
 }
 
 // Ratings use a new random ID for each wizard, never a player or device ID.
-export const toolkitVersion = 'v0.6.0'
+export const toolkitVersion = 'v0.6.1'
 export const ratingReasons = {
   stats: 'Stat readings',
   cards: 'Block cards',
