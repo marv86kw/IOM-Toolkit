@@ -1,4 +1,5 @@
 // Planning is a forecast on a private copy. Each leg advances every balance together.
+import { rotation } from './rotation.js'
 import { nextBuys, levelXP } from './costs.js'
 import { caps, budget } from './player.js'
 import { blockIDs } from './tables.js'
@@ -143,7 +144,10 @@ function check(p, goal, mode, count, wallet, xp, pin) {
 export function plan(
   {
     profile,
-    goal,
+    goal = { kind: 'push' },
+    baselines,
+    weights,
+    confidence,
     mode = 'buys',
     count = 3,
     wallet = Array(7).fill(0),
@@ -155,6 +159,10 @@ export function plan(
   notify = () => {},
 ) {
   const p = structuredClone(profile)
+  if (mode === 'rotation') {
+    check(p, { kind: 'push' }, 'levels', count, wallet, xp, 0)
+    return rotation({ profile: p, count, wallet, xp, seed, baselines, weights, confidence }, notify)
+  }
   check(p, goal, mode, count, wallet, xp, pin)
   const bank = wallet.slice(),
     steps = []

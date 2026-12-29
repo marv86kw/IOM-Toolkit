@@ -1,3 +1,4 @@
+import { summarize } from './baselines.js'
 import { objective, samples, modes } from './scoring.js'
 import { prepare } from './engine.js'
 import { caps, budget } from './player.js'
@@ -126,7 +127,7 @@ export function measure(p, stats, goal, seed, n, retain = false, advance) {
 
 // Paired differences in floor reached, or linearized ratios of totals for farming.
 // Only the winner and the current build see these fresh seeds.
-export function compare(current, pick, kind) {
+export function compare(current, pick, kind, z = 1.96) {
   const n = pick.n,
     delta = pick.score - current.score
   function residual(x, i) {
@@ -136,7 +137,7 @@ export function compare(current, pick, kind) {
   }
   let ss = 0
   for (let i = 0; i < n; i++) ss += (residual(pick, i) - residual(current, i)) ** 2
-  const margin = 1.96 * Math.sqrt(ss / (n * (n - 1)))
+  const margin = z * Math.sqrt(ss / (n * (n - 1)))
   const enough =
     kind === 'push'
       ? pick.units.filter((floor, i) => floor > current.units[i]).length >= 5
@@ -230,6 +231,11 @@ export function optimize({ profile: p, goal, mode, seed, iterations }, notify = 
   const [current, pick] = evaluate([p.stats, shortlist[0].stats], 3, n4, true)
   const diff = compare(current, pick, goal.kind)
   for (const r of [current, pick]) {
+    if (
+      goal.kind === 'push' ||
+      (goal.kind === 'frag' && goal.index === 0 && goal.basis === 'ticks')
+    )
+      r.summary = summarize(r, goal.kind)
     delete r.units
     delete r.times
     delete r.floors

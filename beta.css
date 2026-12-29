@@ -126,3 +126,6 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
 #setup .correct-level select {width:100%;margin:10px 0}
 #setup .correct-level .answer-pills input {width:5rem;min-width:0}
 #setup .correct-level button {white-space:normal}
+#setup .value-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:6px;margin:8px 0 12px}
+#setup .value-grid.bonus-grid {grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}
+#setup .value-grid button {font-size:.92rem;min-height:44px;min-width:0;padding:0 3px;overflow-wrap:anywhere}

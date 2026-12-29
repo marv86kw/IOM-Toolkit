@@ -15,6 +15,15 @@ const releases = [
     version: toolkitVersion,
     date: '29 Dec 2026',
     changes: [
+      'Farm + Push plans one to five levels using both optimizer builds, with separate confidence settings.',
+      'Track ticks, upgrade costs, fragment balances and new stat points at every switch.',
+      'Tap upgrade levels directly. Enter the speed pool in My Game.',
+    ],
+  },
+  {
+    version: 'v0.2.0',
+    date: '29 Dec 2026',
+    changes: [
       'My Game checks bonuses and upgrades together. Each answer narrows the next question.',
       'Add optional Upgrades or Digsite screenshots and compare changes with your saved build.',
       'Compare your highest stage with the simulated peak. Sharing reviewed corrections is optional.',

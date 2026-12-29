@@ -68,7 +68,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     if (hasProgress) {
       const speed = next.speed
       resetProgress(next, tier)
-      if (info.speed) next.speed = speed
+      if (info.manual.has('speed')) next.speed = speed
       if (stats?.level) next.level = stats.level
       if (stats?.record) next.record = stats.record
       info.rows = {}
@@ -624,7 +624,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       }
     }
     if (part === 'up' && k in info.rows) info.rows[k] = value
-    if (part === 'speed') info.speed = ''
+    if (part === 'speed') info.manual.add('speed')
     if (part === 'asc') setTier(p, value)
     else if (mainKeys.includes(part)) p[part] = value
     else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy'))

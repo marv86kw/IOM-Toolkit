@@ -1,5 +1,4 @@
-import { pixels, captureFrom } from './pilot-read.js'
-import { number } from './pilot-data.js'
+import { pixels } from './pilot-read.js'
 import { rowChoices, upgradeRows, combineRows } from './upgrade-reader.js'
 import { upgrades, blockIDs, ores } from './tables.js'
 import { readings } from './infer.js'
@@ -8,17 +7,13 @@ import { cleanCorrections } from './corrections.js'
 export const extrasMarkup = `<div class="scan-extras">
   <button type="button" class="quiet" id="addRows">+ Upgrades screenshots</button>
   <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden id="rowFiles">
-  <button type="button" class="quiet" id="addSpeed">+ Digsite speed pool</button>
-  <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="speedFile">
   </div><div id="extraStatus" role="status" class="sub"></div>`
 
 export function extraScans(form, p, info, modal, done) {
   const $ = (id) => form.querySelector('#' + id)
   const status = $('extraStatus')
   const count = Object.keys(info.rows).length
-  status.textContent = [count ? count + ' upgrades checked' : '', info.speed || '']
-    .filter(Boolean)
-    .join(' · ')
+  status.textContent = count ? count + ' upgrades checked' : ''
   const load = (button, input, read) => {
     $(button).onclick = () => $(input).click()
     $(input).onchange = async (e) => {
@@ -39,16 +34,6 @@ export function extraScans(form, p, info, modal, done) {
       }
     }
   }
-  load('addSpeed', 'speedFile', async ([file]) => {
-    const raw = captureFrom(await pixels(file)).context?.speedPool
-    const amount = number(raw, true)
-    if (!amount)
-      throw Error('Speed pool unread. Use a full Digsite screenshot or enter it manually.')
-    // A live stage, banked seconds and a personal record are different counters.
-    p.speed = amount.value
-    info.speed = 'Speed pool ' + (amount.step ? '≈ ' : '') + raw + ' · check value'
-    done()
-  })
   load('addRows', 'rowFiles', async (files) => {
     if (files.length > 16) throw Error('Choose up to 16 screenshots per batch.')
     const samples = []

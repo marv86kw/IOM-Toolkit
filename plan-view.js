@@ -1,3 +1,12 @@
+import { loadBaselines, saveBaseline, profileKey } from './baselines.js'
+import {
+  ticks,
+  rotationFields,
+  baselineHTML,
+  routeSteps,
+  rotationHTML,
+  rotationText,
+} from './route-view.js'
 import { target, unit } from './scoring.js'
 import { icon, symbol, fragmentIcon } from './icons.js'
 import { keys, names, upgrades, ores, blockIDs } from './tables.js'
@@ -6,17 +15,10 @@ import { nextBuys, levelXP } from './costs.js'
 const currencies = ['Gems', ...ores.slice(1)]
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
 const amount = (n) => number(n >= 1000 ? Math.ceil(n - 1e-8) : n, 2)
+const planUnit = (goal) => unit(goal).replace('1k', '1K')
 const price = (t) => amount(t.cost)
 const title = (t) => upgrades[t.id][0] + ' · Lv ' + t.rank
 const cost = (t) => fragmentIcon(t.currency) + price(t) + ' ' + currencies[t.currency]
-const time = (m) => {
-  if (!Number.isFinite(m)) return 'Unavailable'
-  if (!m) return 'Now'
-  const min = Math.max(1, Math.round(m))
-  if (min < 60) return min + 'm'
-  const hours = Math.floor(min / 60)
-  return hours >= 24 ? number(hours / 24, 1) + 'd' : hours + 'h ' + (min % 60) + 'm'
-}
 function improvement(t, goal) {
   if (t.delta === undefined) return '—'
   const relative = goal.kind !== 'push' && t.before > 0
@@ -25,13 +27,7 @@ function improvement(t, goal) {
   return (
     (amount > 0 ? '+' : '') +
     value +
-    (relative
-      ? '%'
-      : goal.kind === 'push'
-        ? ' floors'
-        : goal.basis === 'ticks'
-          ? ' / 1k ticks'
-          : ' / min')
+    (relative ? '%' : goal.kind === 'push' ? ' floors' : ' / 1K ticks')
   )
 }
 const opt = (value, title) => '<option value="' + value + '">' + title + '</option>'
@@ -50,14 +46,28 @@ const chip = (label, n) => '<div><small>' + label + '</small><strong>' + n + '</
 const fmtStats = (stats) => stats.map((v, i) => keys[i] + ' ' + v).join(' / ')
 const byProfile = 'iom-tools:plan:v4'
 let remembered
+const planKey = (p) => JSON.stringify([profileKey(p), p.fragments])
 function last(profile) {
   try {
     const saved = remembered || JSON.parse(localStorage.getItem(byProfile))
     if (saved?.key === JSON.stringify(profile)) return saved
+    if (saved?.key === planKey(profile)) {
+      // Loadouts can change without resetting the player's balances or XP.
+      if (saved.answer?.mode !== 'rotation' && saved.stats !== JSON.stringify(profile.stats))
+        return { ...saved, answer: null }
+      return saved
+    }
   } catch {}
 }
 function remember(profile, request, answer, preferences) {
-  remembered = { key: JSON.stringify(profile), request, answer, preferences }
+  remembered = {
+    version: 5,
+    key: planKey(profile),
+    stats: JSON.stringify(profile.stats),
+    request,
+    answer,
+    preferences,
+  }
   try {
     localStorage.setItem(byProfile, JSON.stringify(remembered))
   } catch {}
@@ -94,14 +104,10 @@ function stepsHTML(r) {
         (meta ? '<small>' + meta + '</small>' : '') +
         (note ? '<small class="good">' + note + '</small>' : '') +
         '</span><span class="stepTime">' +
-        time(s.minutes) +
-        '<small>' +
-        number(s.ticks) +
-        ' ticks</small></span></summary>' +
+        (s.ticks ? ticks(s.ticks) + ' ticks' : 'Now') +
+        '</span></summary>' +
         '<div class="stepInfo"><p>' +
-        (s.wait
-          ? 'Farm ' + number(s.stepTicks) + ' ticks · ' + time(s.elapsed)
-          : 'Ready from balance') +
+        (s.wait ? 'Farm ' + ticks(s.stepTicks) + ' ticks' : 'Ready from balance') +
         '</p>' +
         (t
           ? '<p>' +
@@ -109,7 +115,7 @@ function stepsHTML(r) {
             ' ' +
             currencies[t.currency] +
             ' left · ' +
-            unit(r.goal) +
+            planUnit(r.goal) +
             ' ' +
             number(t.before, 3) +
             ' to ' +
@@ -147,7 +153,9 @@ function compareHTML(r) {
           '</small>' +
           '<small>' +
           (reachable
-            ? time(t.minutes) + ' · ' + number(t.ticks) + ' ticks'
+            ? t.ticks
+              ? ticks(t.ticks) + ' ticks'
+              : 'Now'
             : t.currency
               ? 'No drops sampled'
               : 'Over budget') +
@@ -177,11 +185,11 @@ function ratesHTML(r) {
   const a = r.first.rate
   return (
     '<div class="planSummary">' +
-    chip('Ticks / dig', number(a.ticks)) +
-    chip('XP / 1k ticks', number((1000 * a.xp) / a.ticks, 1)) +
+    chip('Ticks / dig', ticks(a.ticks)) +
+    chip('XP / 1K ticks', number((1000 * a.xp) / a.ticks, 1)) +
     chip('Speed / dig', (a.speed > 0 ? '+' : '') + number(a.speed)) +
     '</div>' +
-    '<table><thead><tr><th>Fragments</th><th>/ 1k ticks</th><th>/ min</th><th>End balance</th></tr></thead><tbody>' +
+    '<table><thead><tr><th>Fragments</th><th>/ 1K ticks</th><th>End balance</th></tr></thead><tbody>' +
     a.loot
       .slice(1)
       .map(
@@ -191,8 +199,6 @@ function ratesHTML(r) {
           currencies[i + 1] +
           '</td><td>' +
           number((v * 1000) / a.ticks, 3) +
-          '</td><td>' +
-          number(v / a.minutes, 3) +
           '</td><td>' +
           number(r.wallet[i + 1], 2) +
           '</td></tr>',
@@ -206,16 +212,14 @@ function ratesHTML(r) {
 
 function asText(r) {
   return [
-    'IOM Tools · ' + unit(r.goal) + ' · ' + time(r.minutes) + ' Arch time',
+    'IOM Tools · ' + planUnit(r.goal) + ' · ' + ticks(r.ticks) + ' ticks',
     fmtStats(r.start),
     ...r.steps.map(
       (s, i) =>
         i +
         1 +
         '. ' +
-        time(s.minutes) +
-        ' · ' +
-        number(s.ticks) +
+        ticks(s.ticks) +
         ' ticks · ' +
         (s.item
           ? title(s.item) +
@@ -240,31 +244,38 @@ function asText(r) {
 export function planner(
   root,
   p,
-  { kind, goal, label, notify, modal, bars, blockLabel, preferences },
+  { kind, goal, label, notify, modal, bars, blockLabel, preferences, searchFor },
 ) {
   const saved = last(p)
   const settings = saved?.request
+  const baselines = loadBaselines(p, preferences.weights)
+  const baselineStamp = () => JSON.stringify(baselines)
+  const compatible =
+    saved?.answer?.mode !== 'rotation' || JSON.stringify(saved.answer.opening) === baselineStamp()
   const $ = (id) => root.querySelector('#' + id)
   const buys = nextBuys(p)
   let worker = null,
     answer =
-      JSON.stringify(saved?.preferences) === JSON.stringify(preferences) ? saved?.answer : null,
-    path = settings?.mode || 'buys',
-    focus = settings?.goal.kind || kind
+      saved?.version === 5 &&
+      compatible &&
+      JSON.stringify(saved?.preferences) === JSON.stringify(preferences)
+        ? saved.answer
+        : null,
+    path = saved?.version === 5 ? settings.mode : 'rotation',
+    focus = settings?.goal?.kind || kind
   const bank = settings?.wallet || [0, ...(p.fragments || Array(6).fill(0))]
   root.innerHTML =
-    '<form class="panel" id="planForm"><h2>Upgrade planner</h2>' +
-    '<fieldset id="planFields"><div class="tabs" id="pathMode"><button type="button" value="buys">Next buys</button><button type="button" value="levels">Level path</button></div>' +
-    '<label>Objective<select id="planGoal">' +
+    '<form class="panel" id="planForm"><h2>Plan progression</h2>' +
+    '<fieldset id="planFields"><div class="tabs" id="pathMode"><button type="button" value="rotation">Farm + Push</button><button type="button" value="buys">Next buys</button><button type="button" value="levels">Level path</button></div>' +
+    rotationFields +
+    '<label id="singleGoal">Objective<select id="planGoal">' +
     Object.keys(label)
       .map((k) => opt(k, label[k]))
       .join('') +
     '</select></label>' +
     '<label id="specific" hidden><span></span><select id="planTarget"></select></label>' +
-    '<div class="planPair"><label><span id="spanLabel"></span><select id="span">' +
-    [1, 3, 5, 10].map((n) => opt(n, n)).join('') +
-    '</select></label>' +
-    '<label>Build<select id="source">' +
+    '<div class="planPair" id="spanPair"><label><span id="spanLabel"></span><select id="span"></select></label>' +
+    '<label id="buildSource">Build<select id="source">' +
     opt(0, 'Current') +
     opt(1, 'Quick search') +
     '</select></label></div>' +
@@ -284,19 +295,38 @@ export function planner(
     btn = $('planRun')
   const money = (i) => Number(f.elements['cash' + i]?.value || 0)
   const wallet = () => currencies.map((_, i) => money(i))
-  let pin = settings?.pin || 0
+  let pin = path === 'rotation' ? 0 : settings?.pin || 0
+  const confidence = () => ({ farm: +$('farmConfidence').value, push: +$('pushConfidence').value })
+  function updateBaselines() {
+    $('baseRows').innerHTML = baselineHTML(baselines, confidence())
+    for (const b of $('baseRows').querySelectorAll('[data-search]'))
+      b.onclick = () => searchFor(b.dataset.search)
+  }
   function showPin() {
     const t = buys.find((t) => t.id === pin)
-    $('pinNote').hidden = !t
+    $('pinNote').hidden = !t || path === 'rotation'
     $('pinNote').querySelector('span').textContent = t ? 'First · ' + title(t) : ''
   }
   function setPath() {
     for (const b of $('pathMode').children) b.setAttribute('aria-pressed', b.value === path)
+    const dual = path === 'rotation'
+    $('dual').hidden = !dual
+    $('singleGoal').hidden = $('buildSource').hidden = dual
+    $('spanPair').classList.toggle('single', dual)
+    const count = +$('span').value || settings?.count || 3
+    const options = dual ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 10]
+    $('span').innerHTML = options
+      .map((n) => opt(n, dual ? n + ' · to level ' + (p.level + n) : n))
+      .join('')
+    $('span').value = Math.min(dual ? 5 : 10, count)
     $('spanLabel').textContent = path === 'buys' ? 'Purchases' : 'Levels ahead'
+    targets(+$('planTarget').value || goal[focus])
+    updateBaselines()
+    showPin()
   }
   function targets(index) {
     const isBlock = focus === 'block'
-    $('specific').hidden = !isBlock && focus !== 'frag'
+    $('specific').hidden = path === 'rotation' || (!isBlock && focus !== 'frag')
     $('specific').querySelector('span').textContent = isBlock ? 'Block' : 'Fragment'
     if ($('specific').hidden) return
     const options = (isBlock ? blockIDs : ores)
@@ -322,6 +352,47 @@ export function planner(
     btn.innerHTML = icon('play') + 'Build plan'
   }
   function before() {
+    if (path === 'rotation') {
+      const need = ['farm', 'push'].filter((role) => !baselines[role])
+      const n = +$('span').value
+      let xp = -Number($('earned').value)
+      for (let i = 0; i < n; i++) xp += levelXP(p.level + i)
+      const count = buys.filter((t) => money(t.currency) >= t.cost).length
+      out.innerHTML =
+        '<div class="head"><h2>Level ' +
+        p.level +
+        ' → ' +
+        (p.level + n) +
+        '</h2><span class="sub">F' +
+        p.record +
+        ' record</span></div>' +
+        '<div class="planSummary">' +
+        chip('Baselines', 2 - need.length + ' / 2') +
+        chip('Ready to buy', count) +
+        chip('Level points', '+' + n) +
+        '</div>' +
+        '<div class="routePreview">' +
+        '<div>' +
+        symbol('frag') +
+        '<strong>Farm</strong><span>Fund upgrades</span></div>' +
+        '<div>' +
+        symbol('push') +
+        '<strong>Push</strong><span>Raise the record</span></div>' +
+        '<div>' +
+        symbol('xp') +
+        '<strong>Level up</strong><span>Allocate points</span></div></div>' +
+        '<p class="sub">' +
+        (need.length
+          ? 'Build plan runs a quick search for ' +
+            (need.length === 2 ? 'both builds' : 'the missing build') +
+            '.'
+          : 'Both optimizer builds are ready.') +
+        '</p>' +
+        '<p class="sub">XP remaining · ' +
+        number(Math.max(0, Math.ceil(xp))) +
+        '</p>'
+      return
+    }
     const preview = buys.filter((t) => t.currency || money(0) > 0)
     const affordable = preview.filter((t) => money(t.currency) >= t.cost)
     const list = [...affordable, ...preview.filter((t) => !affordable.includes(t))]
@@ -360,29 +431,35 @@ export function planner(
       (list.length > 6
         ? '<p class="sub">Showing 6 of ' + list.length + ' · Build a plan to compare all.</p>'
         : '') +
-      (list.length <= 6 ? '<p class="sub">Build a plan to compare gains and time.</p>' : '')
+      (list.length <= 6 ? '<p class="sub">Build a plan to compare gains and ticks.</p>' : '')
   }
   function summary() {
     $('balCount').textContent = wallet().some(Boolean) || +$('earned').value ? 'Entered' : 'Empty'
   }
   function reset() {
-    if (answer) {
-      remembered = null
-      try {
-        localStorage.removeItem(byProfile)
-      } catch {}
-    }
     answer = null
     summary()
     before()
+    remember(p, requestForForm(), null, preferences)
   }
   function result(tab = 'Route') {
     const r = answer
+    const header =
+      '<div class="head"><h2>' +
+      (r.mode === 'rotation' ? 'Farm + Push' : 'Upgrade path') +
+      '</h2><button type="button" id="planCopy" class="quiet">' +
+      icon('copy') +
+      'Copy</button></div>'
+    if (r.mode === 'rotation') {
+      out.innerHTML = header + rotationHTML(r, tab)
+      wireResult(r)
+      return
+    }
     const timeline = stepsHTML(r)
     const wins = r.first.rate.floors.filter((f) => f > p.record).length
     const sample = r.first.rate.floors.length
     const nextLevel = Number.isFinite(r.first.levelRuns)
-      ? number(r.first.levelRuns * r.first.rate.ticks) + ' ticks'
+      ? ticks(r.first.levelRuns * r.first.rate.ticks) + ' ticks'
       : '—'
     const odds =
       '<div class="chances"><span>At current rates · Level ' +
@@ -397,12 +474,10 @@ export function planner(
       sample +
       ' sims</b></span></div>'
     out.innerHTML =
-      '<div class="head"><h2>Upgrade path</h2><button type="button" id="planCopy" class="quiet">' +
-      icon('copy') +
-      'Copy</button></div>' +
+      header +
       '<div class="planSummary">' +
-      chip('Arch time', r.steps.length ? time(r.minutes) : '—') +
-      chip('Ticks', number(r.ticks)) +
+      chip('Ticks', ticks(r.ticks)) +
+      chip('Purchases', r.buys) +
       chip('End level', r.level) +
       '</div>' +
       '<div id="routeTabs" class="tabs">' +
@@ -417,7 +492,7 @@ export function planner(
         ? '<details class="openingBuild"><summary>Starting build · ' +
           number(r.first.base, 2) +
           ' ' +
-          unit(r.goal) +
+          planUnit(r.goal) +
           '</summary>' +
           bars(r.start, true) +
           '</details>' +
@@ -426,9 +501,7 @@ export function planner(
           timeline +
           '</div>' +
           (r.reason ? '<p class="sub caution">' + r.reason + '</p>' : '') +
-          (timeline
-            ? '<p class="sub">Cumulative Arch time and ticks · Expand a step for details.</p>'
-            : '') +
+          (timeline ? '<p class="sub">Cumulative ticks · Expand a step for details.</p>' : '') +
           (path === 'buys' && r.reason && r.level < 999
             ? '<button type="button" class="outlined" id="oneLevel">Plan the next level</button>'
             : '')
@@ -448,6 +521,9 @@ export function planner(
         reset()
         f.requestSubmit()
       }
+    wireResult(r)
+  }
+  function wireResult(r) {
     $('routeTabs').onclick = (e) => {
       if (e.target.tagName === 'BUTTON') result(e.target.textContent)
     }
@@ -459,19 +535,20 @@ export function planner(
         f.requestSubmit()
       }
     $('planCopy').onclick = async () => {
+      const text = r.mode === 'rotation' ? rotationText(r) : asText(r)
       try {
-        await navigator.clipboard.writeText(asText(r))
+        await navigator.clipboard.writeText(text)
         notify('Plan copied')
       } catch {
         modal('Copy plan', '<textarea readonly></textarea>')
-        document.querySelector('#sheet textarea').value = asText(r)
+        document.querySelector('#sheet textarea').value = text
       }
     }
   }
-  $('span').value = settings?.count || 3
+  for (const k of ['farm', 'push']) $(k + 'Confidence').value = settings?.confidence?.[k] || 85
   $('source').value = settings?.search ? '1' : '0'
   $('planGoal').value = focus
-  targets(settings?.goal.index ?? goal[focus])
+  targets(settings?.goal?.index ?? goal[focus])
   setPath()
   summary()
   showPin()
@@ -481,6 +558,7 @@ export function planner(
   $('pathMode').onclick = (e) => {
     if (!e.target.value) return
     path = e.target.value
+    if (path === 'rotation') pin = 0
     if (path === 'levels' && focus !== 'xp') {
       focus = 'xp'
       $('planGoal').value = focus
@@ -495,11 +573,24 @@ export function planner(
     reset()
   }
   f.oninput = (e) => {
+    if (e.target.id.endsWith('Confidence')) updateBaselines()
     if (e.target === $('planGoal')) {
       focus = e.target.value
       targets(goal[focus])
     }
     reset()
+  }
+  function requestForForm() {
+    return {
+      mode: path,
+      goal: target(focus, +$('planTarget').value, { ...preferences, basis: 'ticks' }),
+      count: +$('span').value,
+      wallet: wallet(),
+      xp: +$('earned').value,
+      pin,
+      search: $('source').value === '1',
+      confidence: confidence(),
+    }
   }
   f.onsubmit = (e) => {
     e.preventDefault()
@@ -509,16 +600,9 @@ export function planner(
       else before()
       return
     }
-    const planGoal = target(focus, +$('planTarget').value, preferences)
-    const request = {
-      mode: path,
-      goal: planGoal,
-      count: +$('span').value,
-      wallet: wallet(),
-      xp: +$('earned').value,
-      pin,
-      search: $('source').value === '1',
-    }
+    const request = requestForForm()
+    const planGoal = request.goal
+    const dual = path === 'rotation'
     if (request.xp >= levelXP(p.level)) {
       $('balances').open = true
       notify('XP this level must be below ' + number(Math.ceil(levelXP(p.level))) + '.')
@@ -539,7 +623,7 @@ export function planner(
       btn.classList.add('stop')
       out.innerHTML =
         '<h2>Building your path</h2><div class="planLive">' +
-        symbol(focus) +
+        symbol(dual ? 'frag' : focus) +
         '<div><strong role="status" id="phase">Simulating digs</strong><small id="pathCount"></small></div></div><progress aria-label="Plan progress" id="planProgress" max="' +
         request.count +
         '"></progress><div class="planSteps" id="latest"></div>'
@@ -548,7 +632,12 @@ export function planner(
         if (worker !== current) return
         if (data.error) return fail(data.error)
         if (data.progress) {
-          const { label, done, count, steps } = data.progress
+          const { label, done, count, steps, baseline } = data.progress
+          if (baseline) {
+            baselines[baseline.role] = baseline
+            saveBaseline(p, baseline)
+            updateBaselines()
+          }
           $('phase').textContent = label
           $('pathCount').textContent =
             done +
@@ -560,11 +649,13 @@ export function planner(
             (steps === 1 ? ' step' : ' steps')
           if (done) $('planProgress').value = done
           if (steps)
-            $('latest').innerHTML = stepsHTML({
-              goal: planGoal,
-              steps: data.progress.recent,
-              offset: steps - data.progress.recent.length,
-            })
+            $('latest').innerHTML = dual
+              ? routeSteps(data.progress.recent)
+              : stepsHTML({
+                  goal: planGoal,
+                  steps: data.progress.recent,
+                  offset: steps - data.progress.recent.length,
+                })
           return
         }
         answer = data.result
@@ -575,7 +666,12 @@ export function planner(
       current.onerror = () => {
         if (worker === current) fail('Planner unavailable. Reload and try again.')
       }
-      current.postMessage({ task: 'plan', profile: p, ...request })
+      current.postMessage({
+        task: 'plan',
+        profile: p,
+        ...(dual ? { baselines, weights: preferences.weights } : {}),
+        ...request,
+      })
     } catch (error) {
       fail(error.message)
     }

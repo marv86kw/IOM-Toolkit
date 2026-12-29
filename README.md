@@ -99,7 +99,7 @@ Ascension I and II require at least OB66. Higher levels stay unchanged. If the t
 
 ## Ticks and efficiency
 
-One timed attack costs one tick. The simulation counts ticks before resolving crosshair damage. Simultaneous Quake effects add no extra tick. Flurry and the speed pool shorten the elapsed time of a tick. Planner charges the expected ticks for whole digs, updates rates at each step and displays rounded cumulative counts.
+One timed attack costs one tick. The simulation counts ticks before resolving crosshair damage. Simultaneous Quake effects add no extra tick. Flurry and the speed pool shorten the elapsed time of a tick. Planner charges the expected ticks for whole digs, updates rates at each step and displays ticks in thousands (K) from 1,000 onward.
 
 Farming defaults to yield per 1,000 ticks. **Advanced** can switch the search to Archaeology minutes. Both calculate a ratio of total rewards to total exposure, including failures. Changing the period on the results table only changes the display. A dig is one full stamina cycle. The max floor is the highest one seen in the final sample.
 
@@ -115,7 +115,19 @@ Custom weights are stored locally. At least one available rarity needs positive 
 
 ## Planner
 
-**Next buys** compares available upgrades for any of the four objectives. **Level path** starts with XP and forecasts the next 1, 3, 5 or 10 levels. Change the objective to plan point spending around another yield. Neither view changes your saved game. The last completed plan is kept locally for the same profile. Copy shares only the plan text.
+### Farm + Push (v0.3.0)
+
+Plan one to five levels, default three. Enter current balances and XP within this level under **Balances & XP**. Empty fields start at zero. No route changes the saved game.
+
+- Finish **Floor push** and **Fragments → Efficiency** per 1,000 ticks in Archaeology, or let **Build plan** run a Quick search for each missing build. Only the recommended build (or the retained current build) from fresh verification is stored. Changing the record, level, ascension, speed pool, bonuses, upgrades or cards invalidates both. Fragment weights affect only Farm. Changing the active allocation preserves compatible baselines.
+- Each step spends estimated ticks for whole digs and credits XP and all six fragment types to one balance. Each upgrade debits its own currency. Purchases compete over the remaining XP horizon. Two shortlisted ranks are retested on 40 paired digs after a six-pair screen. The route allows four regular purchases plus Stat Points per level. Each new point from a purchase or level is tried in every legal stat on both builds, with a fresh retest of the two leading options. Earlier points stay allocated. Changed states use 96 new digs per build. This is a forward estimate with a 60-event limit.
+- Push gets one attempt window per level, up to 20% of the remaining estimated farm ticks, only if it can beat the record forecast from farming alone. At least five simulated digs must support the floor. The lower Wilson endpoint for per-dig success must give at least the selected chance of reaching it once across the charged independent attempts. Record-dependent bonuses update on the next step. The peak range uses the empirical distribution of the maximum over those attempts.
+- Farm and Push each default to 85%. **Builds** shows approximate confidence intervals for weighted reward per 1K ticks and average floor. Farm uses the standard error of the ratio of totals. Push also shows a Wilson interval for beating the record in one dig. Each setting controls the paired upgrade comparisons for its build. These intervals describe Monte Carlo uncertainty at a single state. They exclude model error and uncertainty accumulated over the full route.
+- **Route** shows incremental ticks. Expand a step for its split and cumulative ticks. **Income** lists credits, spending and closing balances. **Copy** exports plain text. The last plan and verification summaries are kept in the browser.
+
+### Single-objective views
+
+**Next buys** compares available upgrades for any of the four objectives. **Level path** starts with XP and forecasts the next one to five or ten levels. Change the objective to plan point spending around another yield. Neither view changes your saved game. The last completed plan is kept locally for the same profile. Copy shares only the plan text.
 
 - **Current** starts from the saved allocation. **Quick search** tries a new starting build and accepts it only after the optimizer's fresh comparison. Each earned point is tried in every legal stat using 16 common seeds. Points already allocated stay put.
 - **Balances & XP** accepts fragments, XP earned within this level, and an optional gem spending limit. Unspecified values start at zero. Gems have no simulated income. A backup may supply six numeric `profile.fragments` entries in Common through Divine order.
@@ -123,7 +135,7 @@ Custom weights are stored locally. At least one available rarity needs positive 
 - Each step samples 120 runs at the projected record and speed. The planner estimates whole runs to fund each purchase. All fragment types, XP and speed accrue simultaneously. Level changes, pool exhaustion or purchases trigger another estimate. The route stops after 40 events or, in Next buys, ten projected levels.
 - Candidates are screened on 20 paired runs. Gain divided by (1 + runs needed) favors useful upgrades available sooner. Up to three candidates with nonzero changes plus the player's pinned choice are retested on 120 fresh pairs. Automatic choices must pass the same gain check as the optimizer. These comparisons are estimates and do not establish a globally optimal path.
 - A record change requires a per-run 95% Wilson lower bound of at least 5% and a projected chance of at least 90% over the runs already charged to that step. Reaching one floor covers intermediate floors. New records take effect on the next step. No separate push time is added.
-- The XP curve from the reference Pathfinder is an estimate of 10 × 1.2^(level + 1). Fragment costs use two decimal places and the UI rounds large prices up for display. Times are Archaeology time at average yields, with no guarantee of hitting any specific milestone on schedule. Cards, idols, ascension and other external bonuses are held fixed. Update the profile after changing them.
+- The XP curve from the reference Pathfinder is an estimate of 10 × 1.2^(level + 1). Fragment costs use two decimal places and the UI rounds large prices up for display. Tick estimates assume average yields. Cards, idols, ascension and other external bonuses are held fixed. Update the profile after changing them.
 
 The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.net/) and the upgrade timeline in [CIFI Toolkit](https://www.cifi-toolkit.com/). The cost tables and XP curve derive from the MIT reference identified in the license notice.
 
@@ -133,7 +145,7 @@ In **My Game**, paste your game JSON and add your miner stats and card screensho
 
 The local reader matches numeric glyphs and separators on the miner stats and Digsite screens. It reads card border colors in the fixed Archaeology grid. You can correct the grades or restore a backup. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. Images stay on the device. Test data holds the two Digsite images for review until the sample is saved, removed or reset.
 
-**Upgrades screenshots** accepts overlapping full-width English captures. The reader checks current/max pairs, known word shapes and eligible level caps. Review the image crops, select any unknown names and resolve conflicting duplicates. A missed row stays unresolved. **Digsite speed pool** reads the possibly abbreviated counter. The record comes from Highest Stage in Miner Stats. The optimizer shows the chosen candidate’s highest simulated stage, difference from that record and share of verification digs strictly above it. Push ranking still uses average performance. Applying a build leaves the game record unchanged.
+**Upgrades screenshots** accepts overlapping full-width English captures. The reader checks current/max pairs, known word shapes and eligible level caps. Review the image crops, select any unknown names and resolve conflicting duplicates. A missed row stays unresolved. Enter **Speed pool** manually. Tap a possible value to confirm an upgrade, or type a value and use Enter or **Input value**. The record comes from Highest Stage in Miner Stats. The optimizer shows the chosen candidate’s highest simulated stage, difference from that record and share of verification digs strictly above it. Push ranking still uses average performance. Applying a build leaves the game record unchanged.
 
 The local import worker checks Enrage, bundles, eligible Obelisk claims, Founder, DC14, Mythic chests and total Infernals against the observed stats. Where possible, the gold crosshair multiplier bounds the Infernal count. Manual entries and imported bonuses take priority. The wizard ranks remaining questions by how much they divide the candidate combinations and uses shared readings to prioritize large groups. An answer narrows the next set. Saved levels that still fit can be confirmed together. Changed Ascension or a lower level starts a fresh progress draft. Only a save replaces the local profile.
 

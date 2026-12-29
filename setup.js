@@ -518,6 +518,7 @@ export function setup(
     const previous = prior?.ext[k]
     const start = previous != null && (!values || values.includes(previous)) ? previous : ''
     const small = !cap && values && values.length <= 6
+    const buttons = values && values.length <= 36 && !cap ? values : []
     const desc = cap
       ? 'Enter your actual count. The bonus caps at ' + cap + '.'
       : values
@@ -554,9 +555,33 @@ export function setup(
       (previous !== undefined
         ? '<p class="sub">Saved · ' + displayAnswer(k, previous) + '</p>'
         : '')
-    page('bonusStep', 'Check a bonus', 'Continue', 1)
+    page('bonusStep', 'Account bonus', 'Input value', 1)
     if (small) $('calculate').hidden = true
-    else el('bonusAnswer').required = true
+    else {
+      const field = el('bonusAnswer')
+      field.required = true
+      field.enterKeyHint = 'next'
+      if (buttons.length) {
+        $('bonusStep').querySelector('details')?.remove()
+        field
+          .closest('.inputs')
+          .insertAdjacentHTML(
+            'afterend',
+            '<div class="value-grid bonus-grid">' +
+              buttons
+                .map(
+                  (v) =>
+                    '<button type="button" class="outlined" data-answer="' +
+                    v +
+                    '">' +
+                    v +
+                    '</button>',
+                )
+                .join('') +
+              '</div>',
+          )
+      } else if (!field.value) field.focus({ preventScroll: true })
+    }
     for (const pill of $('bonusStep').querySelectorAll('[data-answer]'))
       pill.onclick = () => answerBonus(+pill.dataset.answer)
   }
@@ -593,7 +618,7 @@ export function setup(
           n +
           ' matching saved levels</button>'
         : '') +
-      '<h3>Check next</h3>' +
+      '<h3>Next upgrade</h3>' +
       question(first, domains[first], undefined) +
       (domains[first].length <= 4
         ? '<div class="answer-pills">' +
@@ -610,7 +635,14 @@ export function setup(
             )
             .join('') +
           '</div>'
-        : '') +
+        : '<div class="value-grid">' +
+          domains[first]
+            .map(
+              (v) =>
+                '<button type="button" class="outlined" data-level="' + v + '">' + v + '</button>',
+            )
+            .join('') +
+          '</div>') +
       (canMax
         ? '<button type="button" id="allMax" class="quiet full">Confirm remaining ' +
           pending.length +
@@ -641,10 +673,20 @@ export function setup(
         input.setCustomValidity(
           !v || domains[k].includes(+v) ? '' : 'Choose one of the listed levels.',
         )
-        $('calculate').textContent = v ? 'Check answer' : 'Review build'
+        $('calculate').textContent = v ? 'Input value' : 'Review build'
       }
-      input.onchange = () => {
-        if (input.value !== '' && input.validity.valid) useAnswers({ [k]: +input.value }, true)
+      if (input.tagName === 'SELECT') {
+        input.onchange = () => {
+          if (input.value !== '' && input.validity.valid) useAnswers({ [k]: +input.value }, true)
+        }
+      } else {
+        input.enterKeyHint = 'next'
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter' && input.value !== '') {
+            e.preventDefault()
+            if (input.reportValidity()) useAnswers({ [k]: +input.value }, true)
+          }
+        }
       }
     }
   }

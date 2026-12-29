@@ -1,3 +1,4 @@
+import { saveBaseline, baselineOf } from './baselines.js'
 import { loadProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
 import { getPreferences, advanced } from './settings.js'
@@ -62,7 +63,11 @@ function header(profile = p) {
   const badge = profile.source
   $('hero').innerHTML =
     '<div class="heroTitle"><h1>' +
-    (location.hash === '#game' ? 'My Game' : 'Archaeology') +
+    (location.hash === '#game'
+      ? 'My Game'
+      : location.hash === '#planner'
+        ? 'Planner'
+        : 'Archaeology') +
     '</h1><span class="badge"></span></div>' +
     '<div class="heroMeta"><span>Level <b>' +
     profile.level +
@@ -112,13 +117,17 @@ function edit(initial) {
   }
   editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
 }
-let exitPlanner
+let exitPlanner, temporaryBasis
 function route() {
   exitPlanner?.()
   exitPlanner = null
   const planning = location.hash === '#planner'
   const game = location.hash === '#game'
   if (worker) stop()
+  if ((planning || game) && temporaryBasis) {
+    preferences = { ...preferences, basis: temporaryBasis }
+    temporaryBasis = null
+  }
   header()
   $('navGame').classList.toggle('active', game)
   $('navOpt').classList.toggle('active', !game && !planning)
@@ -137,6 +146,18 @@ function route() {
       bars,
       blockLabel,
       preferences,
+      searchFor(role) {
+        kind = role === 'push' ? 'push' : 'frag'
+        if (kind === 'frag') {
+          goal.frag = 0
+          if (preferences.basis !== 'ticks') {
+            temporaryBasis = preferences.basis
+            preferences = { ...preferences, basis: 'ticks' }
+            notify('Using ticks for this planner baseline.')
+          }
+        }
+        go('optimizer')
+      },
     })
   } else {
     controls()
@@ -259,6 +280,7 @@ $('precision').oninput = (e) => setSamples(+e.target.value)
 setSamples(iterations[mode])
 $('advanced').onclick = () =>
   advanced(preferences, p.asc, modal, notify, (next) => {
+    temporaryBasis = null
     preferences = next
     historyByGoal.clear()
     controls()
@@ -477,7 +499,8 @@ function results(r) {
     '</p></details>' +
     '<a class="planLink" href="#planner">' +
     icon('layers') +
-    'Plan upgrades from saved build</a>' +
+    (baselineOf(r, p) ? 'Use this baseline in Planner' : 'Open upgrade planner') +
+    '</a>' +
     '<div class="head outcome"><span class="sub">' +
     r.count +
     ' builds · ' +
@@ -546,6 +569,7 @@ $('run').onclick = () => {
       clearInterval(timer)
       lock(false)
       data.result.duration = ((performance.now() - started) / 1000).toFixed(1)
+      saveBaseline(p, baselineOf(data.result, p))
       historyByGoal.set(resultKey(), data.result)
       results(data.result)
     }
