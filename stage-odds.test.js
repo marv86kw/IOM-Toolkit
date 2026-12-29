@@ -100,7 +100,7 @@ test('Recording entries leaves seeded gameplay and build scores unchanged', () =
     simulate = prepare(p),
     entries = []
   const observed = simulate(42, (s, t) => entries.push([s, t]))
-  assert.deepEqual(observed, simulate(42))
+  assert.deepEqual(observed, prepare(p)(42))
   assert.deepEqual(entries[0], [1, 0])
   assert.equal(entries.length, observed.floor)
   assert.ok(

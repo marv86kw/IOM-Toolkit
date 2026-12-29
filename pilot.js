@@ -277,7 +277,8 @@ async function loadShot(s, file) {
   paintShot(s)
   refresh()
   try {
-    const data = await pixels(file)
+    let size = ''
+    const data = await pixels(file,{digsite:true,info:({width,height,mode})=>{size=width+' × '+height+' · '+mode+' · '}})
     const { values, y, context } = captureFrom(data)
     shot.url = URL.createObjectURL(file)
     shot.values = values
@@ -291,7 +292,7 @@ async function loadShot(s, file) {
     }
     for (const k of allKeys) field(s, k).value = values[k] || context?.[k] || ''
     $('xpToggle').checked = sameLevel(pair())
-    shot.note = values.bank ? Object.keys(values).length + ' values read' : 'Check Banked Seconds'
+    shot.note = size + (values.bank ? Object.keys(values).length + ' values read' : 'Check Banked Seconds')
     if (!values.bank) manual = true
   } catch {
     shot.note = 'Try a full-width screenshot'
@@ -306,7 +307,7 @@ function init() {
   for (const [k, name] of Object.entries(contextLabels)) {
     $('contextRows').insertAdjacentHTML(
       'beforeend',
-      `<div class="row"><span class="item">${name}</span>${stages.map((s) => `<input id="${s}-${k}" inputmode="text" maxlength="22" autocomplete="off" placeholder="—" aria-label="${heading(s)} ${name}">`).join('')}</div>`,
+      `<div class="row"><span class="item">${name}${k === 'speedPool' ? ' ' + helpButton('speed') : ''}</span>${stages.map((s) => `<input id="${s}-${k}" inputmode="text" maxlength="22" autocomplete="off" placeholder="—" aria-label="${heading(s)} ${name}">`).join('')}</div>`,
     )
   }
   $('contextRows').oninput = refresh
@@ -819,14 +820,14 @@ $('help').onclick = () =>
   show(
     'How to test',
     `<ol>
-<li>Use My Game or an IOM Tools backup. Otherwise paste the stats export from your clipboard, then add screenshots of miner stats and the fixed-order Archaeology card grid. Review the results.</li>
+<li>Use My Game or an IOM Tools backup. Otherwise paste the stats export from your clipboard, then add screenshots of miner stats and the fixed-order Archaeology card grid. Turn on “Show unowned and completed cards” before taking the screenshot.</li>
 <li>Take a full-width screenshot with Banked Seconds and balances visible. You can start mid-dig.</li>
 <li>Use rabbit mode for about 20,000 banked seconds if available. Avoid upgrades, purchases, build changes and manual taps.</li>
 <li>Stop fast-forward and capture the same screen straight away. Add both images here.</li>
 <li>Check each reading, keeping any k or M suffix. Leave both inputs empty for any hidden reward. Only include XP if the level stayed the same.</li>
 
 <li>Review and save. Use After as next Before to continue the same build with one more screenshot. Submit only when ready.</li></ol>
-<p>Rates use the net drop in Banked Seconds. Automatic gains or attacks in real time can change that number. The speed pool is a separate counter.</p>`,
+<p>Rates use the net drop in Banked Seconds. Automatic gains or attacks in real time can change that number. The Speed Mod Pool is a separate counter.</p>`,
   )
 $('privacy').onclick = () =>
   show(

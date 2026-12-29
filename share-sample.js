@@ -5,7 +5,7 @@ export const endpoint = './api/samples'
 // Both screens share the same opt-in, payload preview and credit policy.
 export function shareSample(area, payload, { quick = false, onBusy = () => {}, onReceived }) {
   area.innerHTML = `
-    ${quick ? '' : '<strong>Contribute to the beta</strong><p>Share your readings and settings for private review. Screenshots stay on this device.</p>'}
+    ${quick ? '<strong>Help improve the sim</strong><p>Share good matches and misses alike. Only the numbers and build go to private review. Your screenshots stay here.</p>' : '<strong>Contribute to the beta</strong><p>Share your readings and settings for private review. Screenshots stay on this device.</p>'}
     <label class="credit-toggle"><input type="checkbox" id="dataCredit">Credit me on the Thank you page (optional)</label>
     <div id="creditEntry" hidden>
       <input aria-label="Discord username" class="discord-field" type="text" placeholder="Discord username" spellcheck="false" autocapitalize="none" maxlength="33" autocomplete="off">
@@ -15,7 +15,7 @@ export function shareSample(area, payload, { quick = false, onBusy = () => {}, o
     <details><summary>Exactly what will be sent</summary><pre></pre></details>
     <label class="check"><input id="dataConsent" type="checkbox">${
       quick
-        ? 'Same build, rabbit mode, no manual taps or purchases. I agree to share my readings, build and prediction for private review.'
+        ? 'Same build and level, rabbit mode, all abilities on Auto, no manual taps or purchases. I agree to share my readings, build and prediction for private review.'
         : 'I agree to share this data for storage and review.'
     }</label>
     <button class="primary" disabled>${quick ? 'Share results' : 'Submit for review'}</button><p role="status"></p>`

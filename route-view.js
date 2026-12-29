@@ -104,7 +104,7 @@ function points(s) {
 function action(s) {
   if (s.item) return ranks(s.item)
   if (s.level !== s.oldLevel) return 'Reach level ' + s.level
-  if (s.empty) return 'Speed pool depleted'
+  if (s.empty) return 'Speed Mod Pool depleted'
   return (s.role === 'farm' ? 'Farm to stage ' : 'Push to stage ') + s.record
 }
 function statsTable(s) {
@@ -149,7 +149,7 @@ export function routeSteps(steps) {
           ? '<p>' +
             s.confidence +
             (s.role === 'push'
-              ? '% projected peak range · S' + s.band.join('–S')
+              ? '% projected peak range · S' + s.band.join('–S') + '. Your best dig can fall outside this range.'
               : '% CI · ' + range(s.band) + ' pts / 1K ticks') +
             '</p>'
           : '') +
@@ -162,7 +162,7 @@ export function routeSteps(steps) {
         '</p>' +
         '<p>XP +' +
         amount(s.gain) +
-        ' · Speed pool ' +
+        ' · Speed Mod Pool ' +
         fmt(s.speed) +
         '</p>' +
         (s.item
@@ -254,7 +254,7 @@ function ledger(r) {
     r.level +
     ' · ' +
     fmt(r.speed) +
-    ' speed pool</p></div>'
+    ' Speed Mod Pool</p></div>'
   )
 }
 const chip = (name, v) => '<div><small>' + name + '</small><strong>' + v + '</strong></div>'

@@ -241,6 +241,7 @@ export function mediaPath(file) {
     /^images\/[a-z0-9.-]+\.(?:webp|png|jpg|gif)$/.test(file) && !file.includes('..'),
     'Invalid patch media',
   )
+  if (['images/guide-before.webp','images/guide-after.webp'].includes(file)) return file.slice(7)
   return 'patch-' + file.slice(7)
 }
 export function buildPatches() {

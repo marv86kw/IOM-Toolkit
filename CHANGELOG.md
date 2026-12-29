@@ -9,7 +9,7 @@ This file tracks changes to simulation rules, input handling, search and reporti
 **IOM Tools and the first beta** · 28 Dec 2026
 
 - Launched IOM Tools with four Archaeology goals, live build search and a comparison against your current allocation. Stage push and XP automatically maximize their scores.
-- Adapted lobogrande’s mining rules and incorporated SimenB’s proposed Obelisk and Founder Lounge bonuses. Added 180 seeded reference digs across six profiles.
+- Adapted lobogrande’s mining rules and incorporated SimenB’s proposed Obelisk and Founder tier bonuses. Added 180 seeded reference digs across six profiles.
 - Fixed the Block Bonker issue. The original Pathfinder used its S200 search limit as your record in push simulations. IOM Tools uses your saved highest stage and caps the damage and stamina bonus at S100.
 - Corrected Gleaming Floor scaling. A 63% upgrade on a 3× base now gives 4.89×.
 - Added My Game, JSON paste, manual edits and upgrade inference. Local screenshot readers recognize miner stats, the block card grid and Digsite counters.
@@ -121,3 +121,16 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Upgrade 45 now raises all unlocked stat caps by five before the first Ascension as well as after it. The optimizer and planner use the same limits as My Game.
 - Added the purchase checkbox beside Stat points. It updates the existing upgrade rank, so the XP bonus applies once.
 - The import wizard checks point limits against highest stage and Ascension. A build above the base caps can identify the upgrade even when the game hides maxed rows.
+
+## v0.6.2
+
+**Crosshairs, ability cooldowns and player comparisons** · 30 Dec 2026
+
+- Thanks to Adam for flagging the combat issues. Regular and gold auto-taps use the miner’s critical roll, with the gold multiplier applied once. A separate seeded draw selects an intact block. Uniform targeting and the 3.5-second opportunity interval remain assumptions.
+- Carry cooldown timers across consecutive digs in each build simulation. Active charges and durations remain dig-local. Refresh planner baselines and keep the v0.6.1 engine for controlled Model Lab comparisons.
+- Add a post-search Digsite check with screenshot examples, original forecasts, XP and fragment totals, individual rarities and an estimated 85% range. Raw reward rolls and partial digs inform the range. Sharing readings remains optional.
+- Detect embedded game windows from the image itself. Add local crop controls for ambiguous frames and manual entry for unreadable Digsite screenshots.
+- Read the right pane on split-screen desktop captures. Anchor the Archaeology heading separately from the grid. Leave uncertain stat digits for review.
+- Keep corrected grades in the draft through review and save. Separate the Archaeology count from Total Infernal Cards and read the latter from the Infernals header or an explicit game export field.
+- Respect the Founder checkbox during import and preserve legacy tier values. Add screenshot help for Mythic chests and Total Infernal Cards. Remind players to show unowned and completed cards before scanning.
+- Add an illustrated Speed Mod Pool hint. Explain why a recorded stage can exceed the sample peak or the planner’s projected range.

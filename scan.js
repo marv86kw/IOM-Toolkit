@@ -1,3 +1,4 @@
+import { readPixels } from './game-frame.js'
 // Local digit recognition for the English, two-column stats panel.
 // One normalized intensity pattern per glyph, 10 columns by 17 rows.
 const glyphs = {
@@ -52,13 +53,13 @@ const rows = [
   ['gleamMult', 611, 12, 'x'],
 ]
 const rowTop = (top, row) => top + Math.round(row * 24.1)
-function locate(gray) {
+function locate(gray, compact) {
   // Look for the repeated text bands and quiet line breaks. Then confirm
   // both columns with the expected separator dots, independent of the values.
   const h = gray.length / width,
     lines = new Float32Array(h)
   for (let y = 0; y < h; y++) {
-    for (let x = 58; x < 328; x++) if (gray[y * width + x] > 170) lines[y]++
+    for (let x = 58; x < 328; x++) if (gray[y * width + x] > (compact ? 148 : 170)) lines[y]++
   }
   let best = 0,
     start = -1
@@ -66,9 +67,18 @@ function locate(gray) {
     let score = 0
     for (let r = 0; r < 17; r++) {
       const t = rowTop(y, r)
-      if (lines[t + 1] > 8 && lines[t + 12] > 8 && lines[t - 3] < 5 && lines[t + 16] < 5) score++
+      if (
+        lines[t + (compact ? 3 : 1)] > 8 &&
+        lines[t + 12] > 8 &&
+        lines[t - 3] < 5 &&
+        lines[t + (compact ? 18 : 16)] < 5
+      )
+        score++
     }
     if (score < 11 || score <= best) continue
+    // An early-game panel has one fewer row. An empty first line would
+    // shift every field by one row while still passing the band test.
+    if (compact && (y < 12 || lines[y + 7] < 9 || lines[y - 12] > 8)) continue
     // A whole row offset can match equally many bands. Test the separator
     // geometry before accepting a candidate, not after selecting one.
     let marks = 0
@@ -77,10 +87,11 @@ function locate(gray) {
       let n = 0
       const pos = rowTop(y, r) * width + x - 20
       for (let yy = 1; yy <= 14; yy++)
-        for (let dx = -3; dx <= 3; dx++) if (gray[pos + yy * width + dx] > 159) n++
-      if (n > 0 && n < 24) marks++
+        for (let dx = -3; dx <= 3; dx++)
+          if (gray[pos + yy * width + dx] > (compact ? 137 : 159)) n++
+      if (n > 0 && n < (compact ? 35 : 24)) marks++
     }
-    if (marks >= 15) {
+    if (marks >= (compact ? 9 : 15)) {
       best = score
       start = y
     }
@@ -134,11 +145,11 @@ export function digit(gray, cx, top, dark = false) {
   if (a[0] === '9' && ['3', '0'].includes(b[0]) && a[1] < 13 && b[1] - a[1] < 1.1) {
     const at = (y, x) => gray[(top + y) * width + cx + x]
     const sides = (y) => Math.max(at(y, 2), at(y, 3)) > 155
-    const loop = [3, 4, 5].every((y) =>
-      sides(y) && Math.max(at(y, -3), at(y, -2)) > 155 && at(y, 0) < 140)
+    const loop = [3, 4, 5].every(
+      (y) => sides(y) && Math.max(at(y, -3), at(y, -2)) > 155 && at(y, 0) < 140,
+    )
     const waist = [6, 7, 8].some((y) => [-1, 0, 1].every((x) => at(y, x) > 160))
-    const open = [9, 10, 11].every((y) =>
-      sides(y) && Math.max(at(y, -3), at(y, -2)) < 120)
+    const open = [9, 10, 11].every((y) => sides(y) && Math.max(at(y, -3), at(y, -2)) < 120)
     if (loop && waist && open) return '9'
   }
   // Recompressed panel text can leave 8 just ahead of 3. Require two
@@ -146,9 +157,11 @@ export function digit(gray, cx, top, dark = false) {
   if (!dark && a[0] === '8' && b[0] === '3' && a[1] < 13 && b[1] - a[1] < 1.1) {
     const closed = [2, 3, 4, 8, 9, 10].every((y) => {
       const i = (top + y) * width + cx
-      return Math.max(gray[i - 3], gray[i - 2]) > 170 &&
+      return (
+        Math.max(gray[i - 3], gray[i - 2]) > 170 &&
         Math.max(gray[i + 1], gray[i + 2]) > 170 &&
         Math.min(gray[i - 1], gray[i]) < 135
+      )
     })
     if (closed) return '8'
   }
@@ -161,19 +174,101 @@ export function digit(gray, cx, top, dark = false) {
   return a[0]
 }
 
-export function scanPanel(gray) {
-  const start = locate(gray)
+// A reduced desktop panel blends thin strokes into the brown background.
+// Match the shape of the strokes independently of the row's brightness.
+const compactPatterns = patterns.map(([k, values]) => [
+  k,
+  values.map((_, i) => {
+    let sum = 0
+    for (let y = -1; y <= 1; y++)
+      for (let x = -1; x <= 1; x++)
+        if ((i % 10) + x >= 0 && (i % 10) + x < 10)
+          sum += (values[i + x + 10 * y] || 0) * (x ? 1 : 2) * (y ? 1 : 2)
+    return sum / 16
+  }),
+])
+function compactDigit(gray, cx, top) {
+  const scores = new Map()
+  let light = 0,
+    lower = 0
+  for (let y = 0; y < 16; y++)
+    for (let x = -4; x <= 4; x++)
+      if (gray[(top + y) * width + cx + x] > 128) {
+        light++
+        if (y >= 10) lower++
+      }
+  // The dot is sometimes only a few faint pixels below the baseline.
+  if (light <= 3)
+    for (let y = 10; y < 17; y++)
+      for (let x = -3; x <= 3; x++) if (gray[(top + y) * width + cx + x] > 110) return '.'
+  if (!light) return ''
+  if (light <= 19 && light - lower <= 3) return '.'
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -3; dx <= 3; dx++) {
+      const px = []
+      let ss = 0
+      for (let y = -1; y < 16; y++)
+        for (let x = -5; x < 5; x++) {
+          const v = Math.max(0, gray[(top + dy + y) * width + cx + x + dx] - 99)
+          ss += v * v
+          px.push(v)
+        }
+      if (ss < 1) continue
+      for (const [k, template] of compactPatterns) {
+        if (k === '.') continue
+        let cross = 0,
+          norm = 0
+        for (let i = 0; i < 170; i++) {
+          cross += px[i] * template[i]
+          norm += template[i] ** 2
+        }
+        scores.set(k, Math.max(cross / Math.sqrt(ss * norm), scores.get(k) ?? 0))
+      }
+    }
+  const [a, b] = [...scores].sort((u, v) => v[1] - u[1])
+  if (!b || a[1] < 0.83) return '?'
+  // A real 8 or 6 has a bar through its center. A faint right edge can
+  // otherwise make a compressed 0 look like a 6. Leave near-ties for review.
+  if (
+    a[1] - b[1] < 0.04 &&
+    [a[0], b[0]].includes('0') &&
+    [a[0], b[0]].some((k) => k === '6' || k === '8')
+  ) {
+    const stroke = (x) => Math.max(...[5, 6, 7, 8, 9].map((y) => gray[(top + y) * width + cx + x]))
+    const middle = Math.min(stroke(-1), stroke(0), stroke(1))
+    if (middle < 130) return '0'
+    if (middle > 150 && [a[0], b[0]].includes('8')) return '8'
+  }
+  // Small screenshots often lose the foot of 2 or the upper loop of 9.
+  // A missing field can be reviewed without changing a build on a guess.
+  if (a[1] - b[1] < 0.07 && ((a[0] === '7' && b[0] === '2') || (a[0] === '3' && b[0] === '9')))
+    return '?'
+  if (a[1] - b[1] < 0.012 || (a[1] < 0.89 && a[1] - b[1] < 0.025)) return '?'
+  return a[0]
+}
+
+export function scanPanel(gray, compact = false) {
+  const found = locate(gray, compact)
+  const start = found === null ? null : found + Number(compact)
+
   if (start === null)
     throw Error(
       'No stats panel found. Use a full-width English stats screenshot or enter values below.',
     )
   const data = {}
+  // Without Crosshair Auto-Tap the two Gold rows move up by one.
+  const short =
+    compact &&
+    gray
+      .subarray(rowTop(start, 16) * width, (rowTop(start, 16) + 15) * width)
+      .every((v, i) => i % width < 58 || i % width > 328 || v < 148)
   for (const [key, x, row, suffix] of rows) {
-    const top = rowTop(start, row)
+    if (short && key === 'auto') continue
+    const top = rowTop(start, short && (key === 'gold' || key === 'goldMult') ? row - 1 : row)
     let value = '',
       end = false
     for (let j = 0; j < 9; j++) {
-      const ch = digit(gray, Math.round(x + 9.9 * j), top)
+      const ch = (compact ? compactDigit : digit)(gray, Math.round(x + 9.9 * j), top)
       if (ch === suffix) {
         end = true
         break
@@ -192,24 +287,11 @@ export function scanPanel(gray) {
 }
 
 export async function readPanel(file) {
-  if (file.size > 12e6) throw Error('Choose a screenshot under 12 MB.')
-  const image = await createImageBitmap(file)
-  try {
-    const height = Math.round((width * image.height) / image.width)
-    if (height < 410 || height > 2600) throw Error('Use a full-width portrait screenshot.')
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(image, 0, 0, width, height)
-    const pixels = ctx.getImageData(0, 0, width, height).data
-    const gray = new Uint8Array(width * height)
-    for (let i = 0; i < gray.length; i++)
-      gray[i] = Math.round(
-        0.299 * pixels[4 * i] + 0.587 * pixels[4 * i + 1] + 0.114 * pixels[4 * i + 2],
-      )
-    return scanPanel(gray)
-  } finally {
-    image.close()
-  }
+  const pixels = await readPixels(file)
+  const gray = new Uint8Array(pixels.length / 4)
+  for (let i = 0; i < gray.length; i++)
+    gray[i] = Math.round(
+      0.299 * pixels[4 * i] + 0.587 * pixels[4 * i + 1] + 0.114 * pixels[4 * i + 2],
+    )
+  return scanPanel(gray, !!pixels.cardHeading)
 }

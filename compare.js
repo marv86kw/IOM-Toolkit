@@ -1,6 +1,7 @@
 import { forecast, measured, differences } from './field-check.js'
 import { labels, contextLabels, stages, imported } from './pilot-data.js'
-import { captureFrom, pixels } from './pilot-read.js'
+import { captureFrom, pixels, families } from './pilot-read.js'
+import { compareGains } from './run-range.js'
 import { imageTarget } from './paste.js'
 import { helpButton } from './intake.js'
 import { icon } from './icons.js'
@@ -48,13 +49,15 @@ function store(draft) {
 }
 export function comparisonLabel(profile) {
   const draft = own(profile) && restore(profile)
-  document.querySelector('#compareDig small').textContent = draft
+  const message = draft
     ? draft.readings.before && draft.readings.after
       ? 'Review your comparison'
       : draft.readings.before
         ? 'Add your after screenshot'
         : 'Add your before screenshot'
-    : 'Compare before & after screenshots'
+    : 'Add before and after shots to check XP and fragments'
+  for (const label of document.querySelectorAll('#compareDig small, #checkBuild small'))
+    label.textContent = message
 }
 
 function tile(side) {
@@ -66,7 +69,7 @@ function tile(side) {
     </button>
     <input type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="${title} screenshot">
     <button type="button" data-paste-image aria-label="Paste ${side} screenshot">${icon('copy')} Paste</button>
-    <small role="status"></small>
+    <small role="status"></small><small class="image-size"></small><button type="button" class="adjust" hidden>Adjust crop</button>
   </div>`
 }
 
@@ -75,7 +78,7 @@ function readingTable() {
     <tbody>${Object.entries(fields)
       .map(
         ([k, name]) =>
-          `<tr><th scope="row">${name}</th>${stages
+          `<tr><th scope="row">${name}${k === 'speedPool' ? ' ' + helpButton('speed') : ''}</th>${stages
             .map(
               (side) =>
                 `<td><input type="text" maxlength="22" autocomplete="off" spellcheck="false" placeholder="—"
@@ -86,22 +89,32 @@ function readingTable() {
       .join('')}</tbody></table>`
 }
 
-function report(view, rates, prediction) {
+function report(view, rates, prediction, bands) {
   const { entry, warnings } = view
-  const rows = differences(entry, rates)
+  const rows = compareGains(differences(entry, rates), entry, view.replay.asc, bands)
   const bank = entry.rows.bank
   const approx = rows.some((r) => r.approximate)
+  const label = (key) => (key === 'fragments' ? 'Fragments' : labels[key])
+  const table = (
+    items,
+    name,
+  ) => `<table aria-label="${name}"><thead><tr><th>Gain</th><th>Sim</th><th>Actual</th><th>Error</th></tr></thead>
+    <tbody>${items
+      .map(
+        ({ key, actual, predicted, approximate, error, band, status }) =>
+          `<tr class="gain"><th scope="row">${label(key)}</th><td>${amount(predicted)}</td><td><b>${approximate ? '≈' : ''}${amount(actual)}</b></td><td>${percent(error)}</td></tr>
+      ${band ? `<tr class="range-note"><td colspan="4"><span class="range-${status}">${status}${status === 'Unclear' ? ' · rounded' : ' range'}</span> ${amount(band[0])} – ${amount(band[1])}</td></tr>` : ''}`,
+      )
+      .join('')}</tbody></table>`
+  const top = rows.filter((r) => ['xp', 'fragments'].includes(r.key))
+  const other = rows.filter((r) => !top.includes(r))
+  const all = top.some((r) => r.key === 'fragments')
   return `<div class="head"><h3>${bank.abbreviated ? '≈ ' : ''}${bank.delta.toLocaleString('en-US')} banked seconds</h3>
-     <small>${prediction ? 'Search · ' + Number(prediction.n).toLocaleString('en-US') : 'Replay · ' + digs} digs</small></div>
-    <table aria-label="Predicted and actual gains"><thead><tr><th>Gain</th><th>Predicted</th><th>Actual</th><th>Sim error</th></tr></thead>
-      <tbody>${rows
-        .map(
-          ({ key, actual, predicted, approximate, error }) =>
-            `<tr><th scope="row">${labels[key]}</th><td>${amount(predicted)}</td><td><b>${amount(actual)}</b></td><td>${approximate && error != null ? '≈' : ''}${percent(error)}</td></tr>`,
-        )
-        .join('')}</tbody></table>
-    <small>+ means the sim ran high, − means low.${rows.some((r) => r.error == null) ? ' No percentage for zero gain.' : ''}
-    ${approx ? '≈ uses rounded counters.' : ''}</small>
+    <small>${prediction ? 'Search · ' + Number(prediction.n).toLocaleString('en-US') : 'Replay · ' + digs} digs</small></div>
+    ${table(all ? top : rows, 'Predicted and actual gains')}
+    <small>${bands ? 'Ranges show the middle 85% of simulated gains. ' : ''}+ means the sim ran high, − means low. ${approx ? '≈ uses rounded counters.' : ''} ${rows.some((r) => r.error == null) ? 'No percentage for zero gain.' : ''}</small>
+    ${all ? `<details><summary>Fragments by rarity</summary>${table(other, 'Fragment gains')}</details>` : other.length ? '<p>Total unavailable. Check the missing or rounded fragment balances.</p>' : ''}
+    ${bands ? `<details class="explain-range"><summary>What’s the 85% range?</summary><p>We rolled the rewards on 256 digs, then sampled 400 stretches of play for your bank spend. The range shows the middle 85% of gains we’d expect for each row. ${prediction ? 'The sim column keeps your search estimate.' : 'The sim column uses a replay of your saved build.'}</p><p>Above or below describes your actual gain. Rounded bank readings widen the range. If rounding the bank or gain could change the answer, you’ll see “Unclear”. One unusual run can happen even with an accurate model.</p></details>` : '<p>Estimated range unavailable for this window. Try a 20K bank spend.</p>'}
     ${warnings
       .filter((w) => !w.startsWith('Banked seconds are abbreviated'))
       .map((w) => '<p>' + w + '</p>')
@@ -109,7 +122,7 @@ function report(view, rates, prediction) {
 }
 
 export function openComparison({ profile, result, displayed, applied, modal }) {
-  const title = 'Compare your results'
+  const title = 'How close was your sim?'
   const dialog = document.getElementById('dialog')
   if (!own(profile) || profile.pending?.length) {
     modal(
@@ -141,22 +154,37 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
   const fresh = () => ({
     signature: signature(profile),
     choices,
-    selected: Number(choices.length === 2 && displayed === result.pick && result.better),
+    selected: Number(choices.length === 2 && displayed === result.pick),
     readings: {},
     scans: {},
   })
-  let draft = restore(profile) ?? fresh()
+  const previous = restore(profile)
+  // If a search replaced an empty comparison, follow the new forecast.
+  // Never replace a partly captured pair without the player's choice.
+  const hasShots = stages.some((s) => previous?.readings[s])
+  let draft = current && !hasShots ? fresh() : (previous ?? fresh())
+  const different = previous && result && JSON.stringify(choices) !== JSON.stringify(draft.choices)
   modal(
     title,
     `<div id="digCheck">
-    <p class="check-intro">Add two Digsite screenshots. Images stay on this device.</p>
+    <p class="check-intro">See your XP and fragment gains against the sim. Screenshots stay on this device.</p>
+    <p id="oldCheck" hidden>Showing a saved comparison. Start over to use the latest search.</p>
     <fieldset>
       <div class="head"><strong>Build used in game</strong><small>Lv ${profile.level}</small></div>
       <div class="tabs" role="group" aria-label="Build used in game"></div>
       <div class="check-split"></div>
       <button id="changeShots" type="button" hidden><span></span>Change shots</button>
+      <div class="check-intro">
+        <ol class="check-steps"><li>Screenshot the Digsite with XP, fragments and banked seconds visible.</li>
+        <li>Spend about 20K banked seconds in rabbit mode with Auto on. Keep the same build and level. Avoid taps and purchases.</li>
+        <li>Pause fast-forward and take the same shot again.</li></ol>
+        <details class="sample-shots"><summary>See example screenshots</summary>
+          ${stages.map((s) => `<button type="button" data-guide="${s}"><img loading="lazy" alt="Digsite ${s}" src="./guide-${s}.webp">${heading(s)} ↗</button>`).join('')}
+        </details>
+      </div>
       <div class="check-shots">${stages.map(tile).join('')}</div>
-      <p class="check-tip">Spend about 20K banked seconds in rabbit mode. Keep the same build, with no manual taps or purchases.</p>
+      <p id="nextShot" class="check-tip"></p>
+      <button type="button" id="typeShots">Enter counters manually</button>
       <p id="checkProblem" role="alert"></p>
       <details id="readCheck"><summary>Check readings</summary>${readingTable()}</details>
     </fieldset>
@@ -167,6 +195,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
   )
   const root = document.getElementById('digCheck')
   const find = (s) => root.querySelector(s)
+  find('#oldCheck').hidden = !different
   const area = find('#submitArea'),
     out = find('#checkResults'),
     review = find('#readCheck')
@@ -174,11 +203,13 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
     controls = find('fieldset'),
     tabs = find('.tabs')
   let worker,
+    pending,
     sent = false,
     expanded = false
   const jobs = new Set()
   const alive = () => root.isConnected && dialog.open
   const stop = () => {
+    clearTimeout(pending)
     worker?.terminate()
     worker = null
   }
@@ -230,7 +261,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
     compact(false)
     find('.choose-shot').focus()
   }
-  function refresh() {
+  function refresh(typing = false) {
     stop()
     area.replaceChildren()
     out.replaceChildren()
@@ -239,11 +270,21 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
     const started = stages.some((s) => draft.readings[s])
     reset.hidden = !started
     reset.disabled = jobs.size > 0
+    find('#typeShots').disabled = jobs.size > 0
     review.hidden = !started
-    if (started) store(draft)
+    if (!sent && (started || selected().prediction)) store(draft)
     comparisonLabel(profile)
     for (const input of inputs)
       input.disabled = !draft.readings[input.dataset.side] || jobs.has(input.dataset.side)
+    find('#typeShots').hidden = full
+    find('#nextShot').textContent =
+      started && !full
+        ? 'Saved in this tab. Reopen here to add the ' +
+          (draft.readings.before ? 'after' : 'before') +
+          ' shot.'
+        : !started
+          ? 'Phone screenshot or emulator window · PNG, JPG or WebP'
+          : ''
     if (!full || jobs.size || sent) return compact(false)
     const error = (message) => {
       compact(false)
@@ -254,13 +295,14 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       const view = measured(build(), draft.readings, draft.scans)
       if (selected().prediction && Boolean(view.replay.speed) !== Boolean(profile.speed))
         throw Error(
-          'Speed pool differs from the search. Check the first reading or update My Game.',
+          'Speed Mod Pool differs from the search. Check the first reading or update My Game.',
         )
       compact(true)
       const prediction = selected().prediction
-      const show = (rates) => {
+      const show = (rates, bands) => {
         out.className = ''
-        out.innerHTML = report(view, rates, prediction)
+        out.innerHTML = report(view, rates, prediction, bands)
+        if (!review.open && !expanded) dialog.scrollTop = 0
         if (!view.payload) {
           area.textContent = 'For sharing, use at least 1,000 banked seconds.'
           return
@@ -284,24 +326,35 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
           },
         })
       }
-      if (prediction) return show(prediction.rates)
       out.className = ''
-      out.textContent = 'Simulating your saved build…'
-      const task = (worker = new Worker(new URL('./replay.js', import.meta.url), {
-        type: 'module',
-      }))
-      task.onmessage = ({ data }) => {
-        if (task !== worker || !alive()) return
-        stop()
-        if (data.rates) show(data.rates)
-        else error('Unable to replay this build. Check your readings or run a search.')
+      out.textContent = 'Checking your results against the sim…'
+      const calculate = () => {
+        if (!alive()) return
+        const task = (worker = new Worker(new URL('./replay.js', import.meta.url), {
+          type: 'module',
+        }))
+        task.onmessage = ({ data }) => {
+          if (task !== worker || !alive()) return
+          stop()
+          if (data.rates) show(data.rates, data.bands)
+          else if (prediction) show(prediction.rates)
+          else error('Unable to replay this build. Check your readings or run a search.')
+        }
+        task.onerror = () => {
+          if (task !== worker) return
+          stop()
+          if (prediction) return show(prediction.rates)
+          error('Replay unavailable. Run a search and try again.')
+        }
+        task.postMessage({
+          task: 'comparison',
+          profile: view.replay,
+          bank: view.entry.rows.bank,
+          rates: prediction?.rates,
+        })
       }
-      task.onerror = () => {
-        if (task !== worker) return
-        stop()
-        error('Replay unavailable. Run a search and try again.')
-      }
-      task.postMessage({ task: 'rates', profile: view.replay })
+      if (typing) pending = setTimeout(calculate, 300)
+      else calculate()
     } catch (e) {
       error(e.message)
     }
@@ -327,28 +380,64 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       pick = tile.querySelector('.choose-shot'),
       file = tile.querySelector('input')
     const status = tile.querySelector('small')
-    async function read(files) {
+    const adjust = tile.querySelector('.adjust')
+    const imageSize = tile.querySelector('.image-size')
+    let source
+    adjust.onclick = () => read([source], true)
+    tile.forget = () => {
+      source = null
+      adjust.hidden = true
+      imageSize.textContent = ''
+    }
+    async function read(files, manual = false) {
       if (!files?.length || jobs.has(side) || controls.disabled || !alive()) return
       jobs.add(side)
-      pick.disabled = true
+      pick.disabled = adjust.disabled = true
       status.textContent = 'Reading…'
       refresh()
       try {
-        const { values, context } = captureFrom(await pixels(files[0]))
+        source = files[0]
+        adjust.hidden = false
+        imageSize.textContent = ''
+        const { values, context, uncertain } = captureFrom(
+          await pixels(source, {
+            adjust: manual,
+            digsite: true,
+            info({ width, height, frame, mode }) {
+              imageSize.textContent =
+                width +
+                ' × ' +
+                height +
+                (mode === 'Portrait' ? ' px' : ' · ' + mode + ' ' + frame.width + ' px wide')
+            },
+          }),
+        )
         if (!alive()) return
-        if (!context && !values.bank) throw Error('Use a full Digsite screenshot.')
+        if (!context && !values.bank && !families.some((k) => values[k]))
+          throw Error('Use a full Digsite screenshot.')
         expanded = false
         draft.scans[side] = values
         draft.readings[side] = { ...values, ...context }
         fill(side)
-        if (!values.bank) review.open = true
+        const missing = ['bank', 'xp', 'level', ...families.slice(0, profile.asc ? 6 : 5)].filter(
+          (k) => !draft.readings[side][k],
+        )
+        if (missing.length) {
+          review.open = true
+          status.textContent = 'Check ' + missing.map((k) => fields[k]).join(', ')
+        } else if (uncertain?.length) review.open = true
       } catch (e) {
-        status.textContent = draft.readings[side]
-          ? 'Couldn’t read. Previous shot kept.'
-          : 'Try a full Digsite shot.'
+        expanded = true
+        status.textContent =
+          (e.message === 'Crop cancelled.'
+            ? 'Crop cancelled.'
+            : source.size > 12e6
+              ? 'Limit 12 MB.'
+              : 'Try adjusting the crop.') +
+          (draft.readings[side] ? ' Previous readings kept.' : '')
       } finally {
         jobs.delete(side)
-        pick.disabled = false
+        pick.disabled = adjust.disabled = false
         if (alive()) refresh()
       }
     }
@@ -360,15 +449,24 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
     imageTarget(pick, heading(side), read)
     fill(side)
   })
+  find('#typeShots').onclick = () => {
+    for (const side of stages) draft.readings[side] ??= {}
+    expanded = true
+    review.open = true
+    refresh()
+    inputs.find((el) => !el.value)?.focus()
+  }
   review.oninput = ({ target }) => {
     const { side, counter } = target.dataset
     draft.readings[side][counter] = target.value.trim()
     paint(side)
-    refresh()
+    refresh(true)
   }
   reset.onclick = () => {
     store(null)
     draft = fresh()
+    find('#oldCheck').hidden = true
+    for (const tile of tiles) tile.forget()
     controls.disabled = false
     sent = false
     expanded = false

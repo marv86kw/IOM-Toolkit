@@ -4,13 +4,21 @@ import { measures, labels } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { player } from './player.js'
 import { prepare as prior } from './engine-051.js'
+import { prepare as previous } from './engine-061.js'
 import { prepare as current } from './engine.js'
 
 export const models = {
   old: { name: 'v0.5.1', rule: 'Gleaming XP · rolled', engine: prior, mean: false },
   oldMean: { name: 'v0.5.1 averaged', rule: 'Gleaming XP · averaged', engine: prior, mean: true },
-  raw: { name: 'v0.6.0 rolled', rule: 'Regular XP · rolled', engine: current, mean: false },
-  now: { name: 'v0.6.0', rule: 'Regular XP · averaged', engine: current, mean: true },
+  raw: { name: 'v0.6.0 rolled', rule: 'Regular XP · rolled', engine: previous, mean: false },
+  now: { name: 'v0.6.0 / 0.6.1', rule: 'Regular XP · averaged', engine: previous, mean: true },
+  taps: {
+    name: 'Crosshairs only',
+    rule: 'v0.6.2 with cooldown resets',
+    engine: (p, stats, avg) => current(p, stats, avg, { carryCooldowns: false }),
+    mean: true,
+  },
+  live: { name: 'v0.6.2', rule: 'Crosshairs + cooldowns · averaged', engine: current, mean: true },
 }
 export const keys = ['xp', 'fragments', 'ratio', ...measures.slice(0, -1)]
 export const names = { ...labels, xp: 'XP', fragments: 'All fragments', ratio: 'XP / fragment' }

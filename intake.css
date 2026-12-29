@@ -85,6 +85,8 @@ button.intake-pick {
   content: '';
 }
 button.shot-help {
+  position: relative;
+  vertical-align: middle;
   border: 1px solid #50546c;
   border-radius: 50%;
   min-height: 0;
@@ -538,4 +540,220 @@ dialog.shot-guide {
 .edit-shortcuts {
   justify-content: flex-start;
   margin: 8px 0 14px;
+}
+
+dialog.frame-editor {
+  width: min(540px, 96vw);
+  max-height: 93dvh;
+  background: #1a1c27;
+  color: #f5f5fc;
+  padding: 18px;
+  border: 1px solid #424559;
+  border-radius: 16px;
+  overflow: auto;
+}
+.frame-editor::backdrop {
+  background: #070814d9;
+}
+.frame-editor > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.frame-editor p,
+.frame-editor output {
+  color: #d0d1dd;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.frame-editor canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 38dvh;
+  margin: 12px auto;
+}
+.frame-editor .edges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 12px;
+}
+.frame-editor label {
+  display: grid;
+  min-width: 0;
+  font-size: 13px;
+  color: #d0d1dd;
+}
+.frame-editor input {
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  accent-color: #ffc264;
+}
+.frame-editor button {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.frame-editor button.primary {
+  background: #ffc264;
+  color: #15161e;
+}
+
+.speed-entry {
+  min-width: 0;
+}
+.speed-entry > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shot-guide .speed-example {
+  display: block;
+  width: 100%;
+  position: relative;
+  aspect-ratio: 709 / 180;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.shot-guide .speed-example img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  margin: 0;
+}
+.speed-example::after {
+  content: '';
+  position: absolute;
+  inset: 55% 56.2% 15.5% 22.8%;
+  border: 2px solid #ffcf72;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px #241813;
+}
+@media (min-width: 711px) {
+  #myUploads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1130px) {
+  #myUploads {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.founder-entry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  align-items: center;
+}
+.inputs .founder-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  color: var(--text);
+}
+.founder-toggle input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.founder-entry > label + label {
+  max-width: 210px;
+}
+.guided-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27px;
+  column-gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.inputs .guided-field > label {
+  display: contents;
+}
+.guided-field > label > span {
+  grid-area: 1 / 1;
+}
+.guided-field > label > input {
+  grid-area: 2 / 1 / 3 / 3;
+  min-width: 0;
+}
+.guided-field > button.shot-help {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.guided-field .shot-help::before,
+.speed-entry .shot-help::before {
+  right: -1px;
+}
+.guided-field,
+.speed-entry {
+  align-self: stretch;
+  grid-template-rows: 1fr auto;
+}
+.speed-entry {
+  display: grid;
+}
+.counter-example {
+  display: block;
+  position: relative;
+}
+.shot-guide .counter-example img {
+  height: auto;
+  max-height: none;
+  margin: 0;
+}
+.counter-example::after {
+  content: '';
+  position: absolute;
+  border: 2px solid #ffcf72;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #241813;
+  pointer-events: none;
+}
+.counter-example.chests::after {
+  inset: 9% 32% 9% 46.5%;
+}
+.counter-example.infernal::after {
+  inset: 10% 22% 83% 22%;
+}
+#cardTotalHint {
+  font-size: 0.875rem;
+  margin: 8px 0;
+}
+.card-corrections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.card-corrections .intake-lead {
+  margin: 0;
+  flex: 1 1 200px;
+}
+#editCards {
+  min-height: 40px;
+  font-size: 0.875rem;
+}
+.card-apply {
+  position: sticky;
+  bottom: -1px;
+  padding: 2px 0 8px;
+  background: #1c1e2a;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+}
+#verifyGrid select {
+  scroll-margin-block: 16px 130px;
 }

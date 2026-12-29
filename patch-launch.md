@@ -8,6 +8,6 @@
 
 ### Where the simulator started
 
-We started from lobogrande's Archaeology simulator and incorporated SimenB's proposed Founder Lounge and Obelisk bonuses. We ran 180 digs across six profiles with fixed random seeds to catch differences between the two simulators. To check the rules themselves, we compare the predictions with actual digs.
+We started from lobogrande's Archaeology simulator and incorporated SimenB's proposed Founder tier and Obelisk bonuses. We ran 180 digs across six profiles with fixed random seeds to catch differences between the two simulators. To check the rules themselves, we compare the predictions with actual digs.
 
 We changed how Gleaming scales. With a 3× base and a 63% upgrade, the multiplier is 3 × 1.63 = 4.89×. A later test in v0.6.0 changed which rewards receive it.

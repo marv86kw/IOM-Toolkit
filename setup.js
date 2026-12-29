@@ -14,7 +14,15 @@ import { readPanel } from './scan.js'
 import { available, infer, readings } from './infer.js'
 import { names, upgrades, requiredStage } from './tables.js'
 import { blank, validate, diggyKeys } from './profile.js'
-import { diggyFields, bindDiggy } from './intake.js'
+import {
+  speedField,
+  diggyFields,
+  bindDiggy,
+  founderField,
+  bindFounder,
+  guidedField,
+  helpButton,
+} from './intake.js'
 import { caps, upCap } from './player.js'
 
 const field = (name, label, v, max = 1e9, step = 1, min = 0) =>
@@ -47,8 +55,8 @@ const accountKeys = ['founder', 'chests', 'hestia', 'geoduck', 'archBundle', 'dc
 function fragmentFields(x) {
   return `<details id="bonusFields"><summary>Fragment bonuses</summary>
     <div class="inputs">
-      ${field('founder', 'Founder Lounge', x.founder, 13)}
-      ${field('chests', 'Mythic chests', x.chests, 1e12)}
+      ${founderField(x.founder)}
+      ${guidedField('chests', field('chests', titleOf('chests'), x.chests, 1e12))}
       ${field('hestia', 'Hestia idol', x.hestia, 3000)}
     </div>
     ${check('archBundle', 'Archaeology bundle', x.archBundle)}
@@ -212,6 +220,9 @@ export function setup(
 ) {
   const info = { manual: new Set(), rows: {}, ...context }
   const manual = new Set(info.manual)
+  // The checkbox is authoritative even when the player leaves it unchecked.
+  manual.add('founder')
+  if (!info.defer && (initial.totalInfChecked || initial.ext.totalInf > 0)) manual.add('totalInf')
   const prior = info.prior
   const base = initial.source === 'Example' ? blank() : structuredClone(initial)
   modal(
@@ -225,7 +236,7 @@ export function setup(
         ${field('level', 'Arch level', base.level, 999, 1, 1)}
         ${field('record', 'Highest stage', base.record, 999, 1, 1)}
         <label>Ascension<select name="asc"><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label>
-        ${field('speed', 'Speed pool', base.speed, Number.MAX_SAFE_INTEGER)}
+        ${speedField('setupSpeed', base.speed)}
       </div>
       <div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span class="sub" id="allocation"></span></div>
       <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i])).join('')}</div>
@@ -260,6 +271,7 @@ export function setup(
   </form>`,
   )
   const form = document.getElementById('setup')
+  bindFounder(form)
   bindDiggy(form)
   const dialog = form.closest('dialog')
   const $ = (id) => form.querySelector('#' + id)
@@ -361,9 +373,13 @@ export function setup(
       }
     })
     $('allocation').textContent = used + ' assigned'
-    $('pointUpgrade').textContent = !aboveBase ? '' : unlocked
-      ? 'These points require the 2× XP and +5 stat caps upgrade.'
-      : 'The +5 stat caps upgrade unlocks at stage ' + requiredStage[45] + '. Check Highest stage.'
+    $('pointUpgrade').textContent = !aboveBase
+      ? ''
+      : unlocked
+        ? 'These points require the 2× XP and +5 stat caps upgrade.'
+        : 'The +5 stat caps upgrade unlocks at stage ' +
+          requiredStage[45] +
+          '. Check Highest stage.'
   }
   function markManual(k) {
     const badge = document.createElement('small')
@@ -398,7 +414,7 @@ export function setup(
     const smart = el('autoSolve').checked
     el('rage').closest('label').hidden = smart
     $('jointNote').textContent = smart
-      ? 'Uses your points and selected Diggy status. Manual entries take priority.'
+      ? 'Check Founder and Diggy under Fragment bonuses. Manual entries take priority.'
       : ''
   }
   jointNote()
@@ -528,7 +544,7 @@ export function setup(
     }
     add('Arch level', prior.level, p.level)
     add('Highest stage', prior.record, p.record)
-    add('Speed pool', prior.speed, p.speed)
+    add('Speed Mod Pool', prior.speed, p.speed)
     names.forEach((k, i) => add(k, prior.stats[i], p.stats[i]))
     for (const k of Object.keys(p.ext)) add(titleOf(k), prior.ext[k], p.ext[k])
     for (const [k, v] of Object.entries(p.cards)) add(k + ' grade', prior.cards[k] || 0, v)
@@ -555,6 +571,9 @@ export function setup(
     $('bonusStep').innerHTML =
       '<h3>' +
       titleOf(k) +
+      (k === 'totalInf' || k === 'chests'
+        ? ' ' + helpButton(k === 'chests' ? k : 'infernal')
+        : '') +
       '</h3><p class="sub">' +
       desc +
       '</p>' +

@@ -1,6 +1,6 @@
 import { imageTarget } from './paste.js'
 // Shared input controls. Files stay in the tab and examples load only on request.
-import { slots, grades, pixels, statsFrom, cardsFrom } from './pilot-read.js'
+import { slots, grades, pixels, statsFrom, cardsFrom, infernalFrom } from './pilot-read.js'
 import { ores, blockIDs } from './tables.js'
 import { blockRange } from './engine.js'
 import { external } from './profile.js'
@@ -47,7 +47,46 @@ export function bindDiggy(root, onChange) {
   refresh()
 }
 
+// Saved profiles use zero for non-Founders. Only the numeric field is persisted.
+export function founderField(value, prefix = '', imported = false) {
+  const [title, max] = external.founder
+  const on = value !== 0
+  return `<div class="founder-entry wide">
+    <label class="founder-toggle"><input type="checkbox" data-founder ${on ? 'checked' : ''}>Founder</label>
+    <label ${on ? '' : 'hidden'}><span>${title}${imported ? ' <small class="imported">JSON</small>' : ''}</span>
+      <input type="number" name="${prefix}founder" min="1" max="${max}" step="1"
+        inputmode="numeric" required value="${Number.isFinite(value) ? value : ''}" ${on ? '' : 'disabled'}></label>
+  </div>`
+}
+
+export function bindFounder(root) {
+  const toggle = root.querySelector('[data-founder]')
+  const tier = toggle.closest('.founder-entry').querySelector('input[type=number]')
+  let previous = ''
+  toggle.onchange = () => {
+    if (!toggle.checked) previous = tier.validity.valid ? tier.value : ''
+    tier.disabled = tier.closest('label').hidden = !toggle.checked
+    tier.value = toggle.checked ? previous : '0'
+    tier.dispatchEvent(new Event('input', { bubbles: true }))
+    if (toggle.checked) tier.focus()
+  }
+}
+
+export function guidedField(key, markup) {
+  return `<div class="guided-field">${markup}${helpButton(key)}</div>`
+}
+
+export function speedField(id, value) {
+  return `<div class="speed-entry">
+    <div><label for="${id}">Speed Mod Pool</label>${helpButton('speed')}</div>
+    <input id="${id}" type="number" inputmode="numeric" name="speed" min="0"
+      max="${Number.MAX_SAFE_INTEGER}" step="1" required value="${Number(value)}"></div>`
+}
 const tips = {
+  speed: [
+    'Speed Mod Pool',
+    'On the Digsite, look immediately left of Banked Seconds. Here the counter reads 4.65m. Enter 4650000.',
+  ],
   json: [
     'Game JSON',
     'Export your stats in the game. The game copies them to your clipboard. Tap and hold in the text box, choose Paste, then tap Use JSON. On a computer, use Ctrl+V or ⌘V.',
@@ -56,9 +95,17 @@ const tips = {
     'Miner stats',
     'Open Archaeology and tap the bar chart. Include both columns, from Archaeology Level to Gold Crosshair Multi. Use the English panel.',
   ],
+  chests: [
+    'Mythic chests',
+    'Open Relics → Summary. Enter the middle chest count, 120 here. Leave out Mythic relics that rolled from regular chests.',
+  ],
+  infernal: [
+    'Total Infernal Cards',
+    'Open Cards → Infernals. Include the heading and the total just below it. Here, enter 313 for all sets. The 78 below counts only Ore Cards.',
+  ],
   cards: [
     'Archaeology cards',
-    'Open Cards and use fixed order. Show the Archaeology heading and all 28 slots, including empty slots and the last row. Dirt I goes first.',
+    'In Cards, turn on “Show unowned and completed cards” and use fixed order. Include the Archaeology heading and all 28 slots, from Dirt I to the last row.',
   ],
   before: [
     'Before the dig',
@@ -69,9 +116,14 @@ const tips = {
     'Use rabbit mode for about 20,000 banked seconds. Stop fast-forward and take the same view right away. Keep the same build and avoid purchases.',
   ],
 }
+const infernalSource = ['Infernals', 'All sets · optional', 'M12 2l8 11-8 9-8-9zM12 8l3 6-3 4-3-4z']
 const sources = {
   stats: ['Miner stats', 'Stats screenshot', 'M4 4v16h16M8 16v-5m5 5V5m5 11V8'],
-  cards: ['Block cards', 'Cards screenshot', 'M3 3h7v8H3zM14 3h7v8h-7zM3 15h7v6H3zM14 15h7v6h-7z'],
+  cards: [
+    'Block cards',
+    'Show unowned and completed cards',
+    'M3 3h7v8H3zM14 3h7v8h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+  ],
 }
 export function example(key) {
   const [title, hint] = tips[key]
@@ -84,13 +136,17 @@ export function example(key) {
     '</h2><button type="button" aria-label="Close example">×</button></div><p>' +
     hint +
     '</p>' +
-    (key === 'json'
-      ? '<small>The game export supplies account bonuses. To restore a full IOM Tools backup, choose Open file.</small>'
-      : '<img alt="' +
-        title +
-        ' example from the game" src="./guide-' +
-        key +
-        '.webp"><small>Example detail · Upload a full, uncropped portrait screenshot.</small>')
+    (key === 'infernal' || key === 'chests'
+      ? `<span class="counter-example ${key}"><img src="./guide-${key}.webp" alt="${key === 'infernal' ? 'Total Infernal Cards is 313. Infernal Ore Cards Owned is 78.' : 'Relics summary with the middle Mythic chest counter showing 120'}"></span>`
+      : key === 'speed'
+        ? '<span class="speed-example"><img src="./guide-before.webp" alt="Speed Mod Pool at 4.65m, highlighted to the left of Banked Seconds"></span>'
+        : key === 'json'
+          ? '<small>The game export supplies account bonuses. To restore a full IOM Tools backup, choose Open file.</small>'
+          : '<img alt="' +
+            title +
+            ' example from the game" src="./guide-' +
+            key +
+            '.webp"><small>Include the full game width. For PC screenshots, check the detected game window.</small>')
   document.body.append(pop)
   pop.querySelector('button').onclick = () => pop.close()
   pop.addEventListener('close', () => pop.remove(), { once: true })
@@ -98,7 +154,7 @@ export function example(key) {
 }
 export function helpButton(key) {
   return (
-    '<button type="button" class="shot-help" data-guide="' +
+    '<button type="button" class="shot-help" aria-haspopup="dialog" data-guide="' +
     key +
     '" aria-label="' +
     tips[key][0] +
@@ -146,9 +202,10 @@ function jsonCard(ready) {
 }
 
 export function inputTiles(container, status, onFile, busy = () => {}) {
+  const available = 'infernal' in status ? { ...sources, infernal: infernalSource } : sources
   container.innerHTML =
     jsonCard(status.json) +
-    Object.entries(sources)
+    Object.entries(available)
       .map(
         ([key, [title, , svg]]) =>
           '<div class="intake-card' +
@@ -195,7 +252,11 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
   for (const el of picks) {
     const key = el.dataset.pick
     const card = el.closest('.intake-card')
-    if (key !== 'json') el.querySelector('small').textContent = status[key] || sources[key][1]
+    if (key !== 'json') {
+      const hint = available[key][1]
+      el.querySelector('small').textContent =
+        key === 'cards' && status[key] ? status[key] + ' · ' + hint : status[key] || hint
+    }
     const accept =
       key === 'json' ? '.json,.txt,application/json,text/plain' : 'image/jpeg,image/png,image/webp'
     const read = async (file) => {
@@ -211,7 +272,9 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
         const result =
           key === 'json'
             ? await readJSON(file)
-            : (key === 'stats' ? statsFrom : cardsFrom)(await pixels(file))
+            : (key === 'stats' ? statsFrom : key === 'infernal' ? infernalFrom : cardsFrom)(
+                await pixels(file),
+              )
         if (!el.isConnected) return
         feedback.textContent = ''
         await onFile(key, result)
@@ -233,7 +296,7 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
       }
     }
     if (key === 'json') use.onclick = () => read(paste.value.trim())
-    else imageTarget(el, sources[key][0], (files) => read(files[0]))
+    else imageTarget(el, available[key][0], (files) => read(files[0]))
     el.onclick = () => {
       if (key !== 'json' && needsConfirmation()) return
       const file = document.createElement('input')
@@ -262,6 +325,18 @@ async function readJSON(file) {
   if ((typeof file === 'string' ? file.length : file.size) > 5e6)
     throw Error('Use a stats export under 5 MB.')
   return typeof file === 'string' ? file : file.text()
+}
+
+export const archCount = (cards) => Object.values(cards).filter((v) => v === 4).length
+export function setCardTotal(next, value, info) {
+  const count = archCount(next.cards)
+  next.totalInfChecked = value !== ''
+  next.from = next.from.filter((key) => key !== 'totalInf')
+  if (next.totalInfChecked) info.manual.add('totalInf')
+  else info.manual.delete('totalInf')
+  info.defer = !next.totalInfChecked && count > 0
+  // Keep the draft valid while the wizard works. Never save this lower bound.
+  next.ext.totalInf = info.defer ? count : Number(value)
 }
 
 // Null means the reader was unsure. A confirmed empty slot is zero.
@@ -298,7 +373,8 @@ export function cardReview(container, cards, change) {
         el.value === '' ? '?' : el.value === '0' ? '–' : el.title[0]
     }
     paint()
-    el.onchange = () => {
+    el.oninput = el.onchange = () => {
+      if (String(cards[key] ?? '') === el.value) return
       cards[key] = el.value === '' ? null : Number(el.value)
       paint()
       change()

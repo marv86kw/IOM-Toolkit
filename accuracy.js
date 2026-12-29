@@ -44,12 +44,12 @@ export function buildFor(entry) {
 }
 // The simulation clock and the field clock are distinct. Only compare rates.
 // Carry banked speed through dig resets, never infer a hit count from the bank.
-export function simulateRate(p, n = digs, averageRewards = true, options) {
+export function simulateRate(p, n = digs, averageRewards = true, options, engine = prepare) {
   let speed = p.speed,
     seconds = 0
   const sums = Object.fromEntries(measures.map((k) => [k, 0]))
   const state = { ...p },
-    run = prepare(state, state.stats, averageRewards, options)
+    run = engine(state, state.stats, averageRewards, options)
   for (let i = 0; i < n; i++) {
     state.speed = speed
     const result = run(170000 + i)

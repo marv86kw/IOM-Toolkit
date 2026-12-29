@@ -42,7 +42,7 @@ export const contextLabels = {
   stage: 'Stage',
   stamina: 'Stamina',
   maxStamina: 'Max stamina',
-  speedPool: 'Speed pool',
+  speedPool: 'Speed Mod Pool',
 }
 export function digContext(pair) {
   const result = {}

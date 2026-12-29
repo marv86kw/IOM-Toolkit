@@ -1,3 +1,4 @@
+import { helpButton } from './intake.js'
 import { loadBaselines, saveBaseline, profileKey } from './baselines.js'
 import {
   ticks,
@@ -44,7 +45,7 @@ const balance = (i, n) =>
   '"></label>'
 const chip = (label, n) => '<div><small>' + label + '</small><strong>' + n + '</strong></div>'
 const fmtStats = (stats) => stats.map((v, i) => keys[i] + ' ' + v).join(' / ')
-const byProfile = 'iom-tools:plan:v4'
+const byProfile = 'iom-tools:plan:v5'
 let remembered
 const planKey = (p) => JSON.stringify([profileKey(p), p.fragments])
 function last(profile) {
@@ -81,7 +82,7 @@ function stepsHTML(r) {
         ? title(t)
         : s.oldLevel !== s.level
           ? 'Reach level ' + s.level
-          : 'Speed pool depleted'
+          : 'Speed Mod Pool depleted'
       const points = s.points.map((k) => '+1 ' + names[k]).join(' · ')
       const record = s.record > s.previous ? 'Projected record S' + s.record : ''
       const note = [points, record, t && !t.better ? 'Uncertain gain' : '']
@@ -125,7 +126,7 @@ function stepsHTML(r) {
           : '') +
         '<p>' +
         fmtStats(s.stats) +
-        '</p><p>Speed pool ' +
+        '</p><p>Speed Mod Pool ' +
         number(s.speed) +
         ' · XP ' +
         number(s.xp, 1) +
@@ -406,7 +407,7 @@ export function planner(
         'To level ' + (p.level + 1),
         number(Math.max(0, Math.ceil(levelXP(p.level) - Number($('earned').value)))) + ' XP',
       ) +
-      chip('Speed pool', number(p.speed)) +
+      chip('Speed Mod Pool ' + helpButton('speed'), number(p.speed)) +
       '</div>' +
       (preview.length
         ? list

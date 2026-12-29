@@ -7,21 +7,21 @@ export const external = {
   obelisk: ['Obelisk level', 999, 0, 28],
   ob38Claim: ['OB38 · +5% fragments', 2, 0],
   ob66Claim: ['OB66 · +2 pp loot mod chance', 2, 0],
-  founder: ['Founder Lounge', 13, 0, 29],
+  founder: ['Founder tier', 13, 0, 29],
   diggyUnlocked: ['Diggy Diggy Hole unlocked', 1, 0],
   diggyLevel: ['Spell level', 50, 0],
   diggyPotency: ['Potency rank', 10, 0],
   axolotl: ['Axolotl quest rank', 11, -1, 5],
   dino: ['Dino quest rank', 11, -1, 6],
   geoduck: ['Geoduck tribute', 1, 0],
-  chests: ['Mythic chests owned', 1e12, 0, 8],
+  chests: ['Mythic chests', 1e12, 0, 8],
   bonker: ['Block Bonker', 1, 0, 12],
   avada: ['Avada Keda', 1, 0, 9],
   archBundle: ['Archaeology bundle', 1, 0, 15],
   ascBundle: ['Ascension bundle', 1, 0, 16],
   ability: ['Arch Ability card', 4, 0, 20],
   abilityPct: ['Infernal cooldown reduction (%)', 70, 0],
-  totalInf: ['Total infernal cards', 100000, 0],
+  totalInf: ['Total Infernal Cards', 100000, 0],
   infernalMulti: ['External infernal multiplier', 100, 0],
   hestia: ['Hestia idol', 3000, 0, 4],
   hades: ['Hades idol', 6666, 0, 21],
@@ -160,6 +160,8 @@ export function validate(p) {
       ))
   )
     throw Error('Expected six fragment balances.')
+  if (p.totalInfChecked !== undefined && typeof p.totalInfChecked !== 'boolean')
+    throw Error('Invalid Infernal total confirmation.')
   if (p.infernalArch !== undefined && typeof p.infernalArch !== 'boolean')
     throw Error('Invalid Infernal Arch unlock.')
   if (p.priorObelisk !== undefined) numeric(p.priorObelisk, 'Previous Obelisk', 0, 65)
@@ -168,7 +170,7 @@ export function validate(p) {
     p = { ...p, ext: { ...legacyDefaults, ...p.ext } }
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
-  numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
+  numeric(p.speed, 'Speed Mod Pool', 0, Number.MAX_SAFE_INTEGER)
   numeric(p.record, 'Highest stage', 1, 999)
   for (const [k, [label, max, min]] of Object.entries(external))
     numeric(p.ext[k], label, min, max, !['infernalMulti', 'abilityPct'].includes(k))
@@ -238,6 +240,9 @@ function importStats(data, prior) {
   if (fields.some((k) => components.includes(k)) && s.infernal_card_multi === undefined)
     p.ext.infernalMulti = 0
   take('infernalMulti', s.infernal_card_multi)
+  // The bonus multiplier is independent of the all-set card count.
+  take('totalInf', s.total_infernal_cards)
+  if (fields.includes('totalInf')) p.totalInfChecked = true
   if (!fields.length) throw Error('No supported game stats found.')
   p.from = fields
   p.source = /^v?\d+(\.\d+){1,3}$/.test(data.version) ? data.version : 'Game export'
@@ -253,7 +258,7 @@ export function parseSave(text, prior) {
   }
   if (!d || typeof d !== 'object') throw Error('Expected a JSON object.')
   // A progress update changes only supplied game values. It can carry a
-  // confirmed allocation without wiping a player's local cards or speed pool.
+  // confirmed allocation without wiping a player's local cards or Speed Mod Pool.
   if (d.format === 'iom-tools/progress-1') {
     const p = prior && prior.source !== 'Example' ? structuredClone(prior) : blank()
     const q = d.profile
@@ -268,6 +273,7 @@ export function parseSave(text, prior) {
         p.ext[key] = q.ext[key]
         p.from.push(key)
       }
+    if (p.from.includes('totalInf')) p.totalInfChecked = true
     if (p.from.includes('obelisk')) delete p.priorObelisk
     if (p.from.some((k) => components.includes(k)) && !p.from.includes('infernalMulti'))
       p.ext.infernalMulti = 0
@@ -280,6 +286,7 @@ export function parseSave(text, prior) {
     if (!q?.ext) throw Error('Incomplete backup.')
     for (const key of ['asc', 'level', 'speed', 'record', 'stats', 'up', 'cards']) p[key] = q[key]
     for (const key of Object.keys(p.ext)) p.ext[key] = q.ext[key] ?? p.ext[key]
+    if (q.totalInfChecked !== undefined) p.totalInfChecked = q.totalInfChecked
     if (q.infernalArch !== undefined) p.infernalArch = q.infernalArch
     if (q.priorObelisk !== undefined) p.priorObelisk = q.priorObelisk
     if (q.fragments !== undefined) p.fragments = q.fragments
@@ -309,9 +316,11 @@ export function parseSave(text, prior) {
   p.cards = q.cards || {}
   const raw = q.external_levels || {},
     legacy = q.external_upgrades || {}
+  // Earlier profile exports used the old account field labels as keys.
   const aliases = {
     axolotl: 'Axolotl Pet Quest Rank',
     dino: 'Dino Pet Quest Rank',
+    founder: 'Founder Lounge',
     chests: 'Geoduck Tribute',
     bonker: 'Block Bonker Skill',
     avada: 'Avada Keda- Skill',
@@ -320,11 +329,16 @@ export function parseSave(text, prior) {
   }
   for (const [k, [name, , , row]] of Object.entries(external)) {
     if (diggyKeys.includes(k)) continue
-    const v = raw[row] ?? legacy[aliases[k] ?? name] ?? legacy[name.replace('idol', 'Idol')]
+    const v =
+      raw[row] ??
+      legacy[aliases[k] ?? name] ??
+      legacy[name.replace('idol', 'Idol')] ??
+      (k === 'chests' ? legacy['Mythic chests owned'] : undefined)
     if (v !== undefined) p.ext[k] = Number(v)
   }
   p.ext.geoduck = Number(q.geoduck_unlocked ?? legacy['Geoduck Unlocked'] ?? p.ext.chests > 0)
   p.ext.totalInf = Number(base.total_infernal_cards ?? 0)
+  if (base.total_infernal_cards != null) p.totalInfChecked = true
   p.ext.abilityPct = Math.abs(Number(q.arch_ability_infernal_bonus ?? 0))
   p.source = 'Archaeology'
   return validate(p)

@@ -7,29 +7,14 @@ export const families = ids.slice(1)
 export const slots = ids.flatMap((id) => [1, 2, 3, 4].map((n) => id + n))
 export const grades = ['None', 'Standard', 'Gilded', 'Polychrome', 'Infernal']
 const W = 709
-export async function pixels(file) {
-  if (!file || file.size > 12e6) throw Error('Choose an image under 12 MB.')
-  const bitmap = await createImageBitmap(file)
-  try {
-    const canvas = document.createElement('canvas')
-    const h = Math.round((W * bitmap.height) / bitmap.width)
-    if (h < 240 || h > 2600) throw Error('Use a full-width portrait screenshot.')
-    canvas.width = W
-    canvas.height = h
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(bitmap, 0, 0, W, h)
-    return ctx.getImageData(0, 0, W, h).data
-  } finally {
-    bitmap.close()
-  }
-}
+export { readPixels as pixels } from './game-frame.js'
 export function gray(data) {
   const out = new Uint8Array(data.length / 4)
   for (let i = 0; i < out.length; i++)
     out[i] = Math.round(0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2])
   return out
 }
-export const statsFrom = (data) => scanPanel(gray(data))
+export const statsFrom = (data) => scanPanel(gray(data), !!data.cardHeading)
 
 function hasCardHeading(data, y) {
   for (const x of [14, 31, 196, 216]) {
@@ -76,12 +61,13 @@ function grade(data, cx, cy) {
 }
 
 export function cardsFrom(data) {
+  const heading = data.cardHeading ?? data
   const height = data.length / (4 * W)
   // English "Archaeology" has 11 separated bright letters on a short tab.
   for (let y = 0; y < height - 483; y++) {
-    if (!hasCardHeading(data, y)) continue
+    if (!hasCardHeading(heading, y)) continue
     const top = y
-    while (y < height && hasCardHeading(data, y)) y++
+    while (y < height && hasCardHeading(heading, y)) y++
     if (y - top < 24 || y - top > 40) continue
     let ink = 0,
       count = 0,
@@ -91,7 +77,7 @@ export function cardsFrom(data) {
     for (let x = 30; x < 197; x++) {
       let bright = false
       for (let j = top + 3; j < y - 2; j++)
-        if (data[(j * W + x) * 4 + 1] > 164) {
+        if (heading[(j * W + x) * 4 + 1] > (data.cardHeading ? 145 : 164)) {
           ink++
           bright = true
         }
@@ -124,7 +110,7 @@ export function cardsFrom(data) {
     })
     if (Object.values(values).filter((v) => v !== null).length >= 15) return values
   }
-  throw Error('Show the Archaeology heading and all 28 slots in fixed order.')
+  throw Error('Turn on “Show unowned and completed cards”. Include the Archaeology heading and all 28 slots in fixed order.')
 }
 
 // Thin gray edges on a compressed eight can throw off the template match.
@@ -136,8 +122,14 @@ function closedEight(lum, cx, top) {
     Math.max(at(y, -3), at(y, -2)) > 146 &&
     Math.max(at(y, 1), at(y, 2), at(y, 3)) > 146
   const bar = (y) => [-1, 0, 1].every((x) => at(y, x) > 148)
-  return loop(3) && loop(9) && loop(10) &&
-    [0, 1, 2].some(bar) && [5, 6, 7].some(bar) && [12, 13, 14].some(bar)
+  return (
+    loop(3) &&
+    loop(9) &&
+    loop(10) &&
+    [0, 1, 2].some(bar) &&
+    [5, 6, 7].some(bar) &&
+    [12, 13, 14].some(bar)
+  )
 }
 function lineOfDigits(lum, x, top, limit = 6) {
   let value = ''
@@ -212,6 +204,69 @@ function ink(lum, top, x1, x2, threshold = 127, h = 16) {
   }
   return groups
 }
+// The Infernals page has a centered two-line header. Only the second line
+// is the account total. Section counts and multipliers appear farther down.
+export function infernalFrom(data) {
+  const lum = gray(data)
+  const h = lum.length / W
+  const lines = []
+  for (let y = 0; y < Math.min(660, h); y++) {
+    let n = 0
+    for (let x = 80; x < 630; x++) if (lum[y * W + x] > 149) n++
+    if (n < 9) continue
+    const last = lines.at(-1)
+    if (last && y - last.end <= 2) last.end = y
+    else lines.push({ start: y, end: y })
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const title = lines[i - 1]
+    const { start, end } = lines[i]
+    if (
+      title.end - title.start < 27 ||
+      title.end - title.start > 36 ||
+      start - title.end < 14 ||
+      start - title.end > 24 ||
+      end - start < 12 ||
+      end - start > 18
+    )
+      continue
+    const large = ink(lum, title.start, 80, 630, 145, title.end - title.start + 1)
+    if (
+      large.length !== 19 ||
+      Math.abs(large[0].l - 108) > 6 ||
+      Math.abs(large.at(-1).r - 602) > 6 ||
+      large[8].l - large[7].r < 24 ||
+      large[12].l - large[11].r < 24
+    )
+      continue
+    const small = ink(lum, start, 80, 630, 145, end - start + 1)
+    // "Total Infernal Cards:" has 19 glyphs. Check the spaces and colon
+    // before decoding the centered suffix, whose position varies by length.
+    if (
+      small.length < 20 ||
+      small.length > 25 ||
+      Math.abs(small[0].l + small.at(-1).r - W) > 7 ||
+      small[5].l - small[4].r < 12 ||
+      small[13].l - small[12].r < 12 ||
+      small[18].r - small[18].l > 4 ||
+      small[19].l - small[18].r < 15
+    )
+      continue
+    const digits = small.slice(19)
+    let value = ''
+    for (const g of digits) {
+      if (g.last - g.first < 10 || g.r - g.l > 11) break
+      const ch = digit(lum, Math.round((g.l + g.r) / 2), start, true)
+      if (!/^[0-9]$/.test(ch)) break
+      value += ch
+    }
+    if (value.length === digits.length && +value <= 100000) return Number(value)
+  }
+  throw Error(
+    'Show the full Infernal Card Bonuses heading and Total Infernal Cards, or enter the total by hand.',
+  )
+}
+
 function normalizeDigit(lum, top, cx, dy = 1.14, dx = 1.24) {
   const tmp = new Uint8Array(W * 26)
   for (let y = -3; y <= 18; y++)
@@ -242,14 +297,26 @@ function largeDigit(lum, top, g) {
     base = stroke(0, 0, 14, 15)
   // A one-pixel baseline can fall on either scan line. Require the full
   // horizontal stroke and four side walls before treating it as a closed 8.
-  if (ul && ur && ll && lr && middle &&
-      [14, 15].some((y) => [-1, 0, 1].every((x) => stroke(x, x, y, y)))) return '8'
+  if (
+    ul &&
+    ur &&
+    ll &&
+    lr &&
+    middle &&
+    [14, 15].some((y) => [-1, 0, 1].every((x) => stroke(x, x, y, y)))
+  )
+    return '8'
   if (ul && ur && ll && lr && base) return middle ? '8' : '0'
   if (ul && ur && !ll && lr && base) return '9'
   if (ul && !ur && ll && lr && base) return '6'
   // A two finishes with a long baseline. A seven ends in a narrow stem.
-  if (!ul && ur && !lr && [14, 15].some((y) =>
-      [-3, -2, -1, 0, 1, 2].every((x) => stroke(x, x, y, y)))) return '2'
+  if (
+    !ul &&
+    ur &&
+    !lr &&
+    [14, 15].some((y) => [-3, -2, -1, 0, 1, 2].every((x) => stroke(x, x, y, y)))
+  )
+    return '2'
   const votes = {}
   for (const shift of [0, -0.48, 0.48]) {
     for (const scale of [1.12, 1.16]) {
@@ -305,7 +372,62 @@ function dimLevel(lum, top) {
 }
 
 export function captureFrom(data) {
-  const lum = gray(data)
+  const base = gray(data)
+  const raw = captureLuma(base)
+  // Interpolation on resized windows dims the narrow strokes. Try several
+  // levels on the same image. Drop contested fields without a majority.
+  if (
+    raw.values.bank &&
+    raw.values.xp &&
+    raw.context?.level &&
+    families.every((k) => raw.values[k]) &&
+    !data.rescaled
+  )
+    return raw
+  const trials = [raw]
+  function addTrials(luma, factors) {
+    for (const factor of factors) {
+      const boosted = new Uint8ClampedArray(luma.length)
+      for (let i = 0; i < luma.length; i++) boosted[i] = (luma[i] - 26) * factor + 26
+      trials.push(captureLuma(boosted))
+    }
+  }
+  addTrials(base, data.narrow ? [1.27, 1.36, 1.56, 1.68] : [1.18, 1.27, 1.38])
+  if (data.alternate) addTrials(gray(data.alternate), [1.36, 1.56, 1.68])
+  const candidates = trials.filter((v) => v.y != null)
+  if (!candidates.length) return raw
+  const uncertain = []
+  function consensus(which) {
+    const output = {}
+    const keys = new Set(candidates.flatMap((v) => Object.keys(v[which] || {})))
+    for (const key of keys) {
+      const votes = new Map()
+      for (const t of candidates) {
+        const value = t[which]?.[key]
+        if (value != null) votes.set(value, 1 + (votes.get(value) || 0))
+      }
+      const [best, next] = [...votes].sort((a, b) => b[1] - a[1])
+      if (!best) continue
+      // At small window sizes the dim level digits lose strokes even
+      // when the brighter counter readings agree.
+      if (
+        (next && best[1] <= next[1]) ||
+        (data.narrow && best[1] < 2) ||
+        (data.smallText && key === 'level')
+      ) {
+        uncertain.push(key)
+        continue
+      }
+      output[key] = best[0]
+    }
+    return output
+  }
+  const values = consensus('values')
+  const context = candidates.some((c) => c.context) ? consensus('context') : null
+  return { values, context, y: candidates[0].y, uncertain }
+}
+
+function captureLuma(lum) {
   const stripe = readStripe(lum)
   const { values, y } = stripe
   if (y === null) return stripe

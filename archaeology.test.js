@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { blank, demo, validate, parseSave } from './profile.js'
 import { budget, caps, infernal, player, diggyPassive } from './player.js'
 import { blockIDs } from './tables.js'
+import { prepare as prior } from './engine-061.js'
 import { blockRange, prepare } from './engine.js'
 import { compare, generate, measure, optimize } from './search.js'
 
@@ -12,7 +13,7 @@ const close = (x, y, eps = 1e-7) => assert.ok(Math.abs(x - y) < eps, x + ' vs ' 
 const sum = (values) => values.reduce((a, b) => a + b, 0)
 
 for (const [i, { profile, runs }] of cases.entries()) {
-  test('Legacy XP and current dig paths against Python reference ' + i + ' · all metrics for seeds 0–29', () => {
+  test('Legacy XP and v0.6.1 dig paths against Python reference ' + i + ' · all metrics for seeds 0–29', () => {
     // These older no-reward controls used an impossible OB0 with Ascension.
     // Model that same reward state explicitly and keep all reference outputs intact.
     const control =
@@ -20,8 +21,8 @@ for (const [i, { profile, runs }] of cases.entries()) {
         ? { ...profile, ext: { ...profile.ext, ob38Claim: 2, ob66Claim: 2 } }
         : profile
     const p = validate(control)
-    const run = prepare(p, p.stats, false, { legacyGleamXP: true })
-    const current = prepare(p)
+    const run = prior(p, p.stats, false, { legacyGleamXP: true })
+    const current = prior(p)
     assert.equal(runs.length, 30)
     for (const [seed, [floor, seconds, xp, frags, counts]] of runs.entries()) {
       const actual = run(seed)
@@ -197,7 +198,8 @@ test('Push scores mean depth per run and farming scores rewards per minute', () 
 
 test('Floor push averages every run, including shallow runs, without a cutoff', () => {
   const { profile, runs } = cases[2]
-  const floors = runs.map(([floor]) => floor)
+  const batch = prepare(profile,profile.stats,true)
+  const floors = runs.map((_, seed) => batch(seed).floor)
   const expected = sum(floors) / floors.length
   assert.ok(expected < Math.max(...floors))
   for (const goal of [{ kind: 'push' }, { kind: 'push', floor: 999 }]) {

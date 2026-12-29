@@ -1,6 +1,19 @@
 import { extraScans, extrasMarkup } from './review-ui.js'
 import { minimumAscension, resetProgress } from './joint.js'
-import { limitCards, inputTiles, cardReview, diggyFields, bindDiggy } from './intake.js'
+import {
+  archCount,
+  setCardTotal,
+  limitCards,
+  inputTiles,
+  cardReview,
+  speedField,
+  diggyFields,
+  bindDiggy,
+  bindFounder,
+  founderField,
+  guidedField,
+  helpButton,
+} from './intake.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades, requiredStage } from './tables.js'
@@ -89,12 +102,51 @@ export function editor(
     '" ' +
     (on ? 'checked' : '') +
     '>Infernal Arch cards unlocked</label>'
+  function ownedCards(current) {
+    return Object.fromEntries(
+      blockIDs.map((key) => [
+        key,
+        current[key] || info.originalCards?.[key] || info.prior?.cards[key] || 0,
+      ]),
+    )
+  }
+  function syncCards() {
+    let changed = false
+    for (const el of form.querySelectorAll('select[name^="cards."]')) {
+      const key = el.name.slice(6)
+      if (el.value === '' || (p.cards[key] ?? 0) === +el.value) continue
+      p.cards[key] = +el.value
+      changed = true
+    }
+    if (changed) {
+      reviewedStats = false
+      if (p.source === 'Example') p.source = 'Manual'
+      const input = form.elements['ext.totalInf']
+      if (info.defer || (!p.ext.totalInf && !p.totalInfChecked && hasInfernal(p.cards))) {
+        setCardTotal(p, '', info)
+        input.value = ''
+        const tip = form.querySelector('#draftTip')
+        tip.hidden = false
+        tip.textContent = info.defer
+          ? 'Enter Total Infernal Cards or review miner stats.'
+          : 'Tap Save game to keep your changes.'
+        input.required = false
+      }
+      refreshCards()
+    }
+  }
   function refreshCards() {
     const input = form.querySelector('#infernalAccess')
     input.closest('label').hidden = !p.asc
     input.checked = !!(p.infernalArch || hasInfernal(p.cards))
     input.disabled = hasInfernal(p.cards)
-    limitCards(form, p.asc, p.record, input.checked, p.cards)
+    limitCards(
+      form,
+      p.asc,
+      stats?.record || (info.prior || p.record > 1 ? p.record : null),
+      input.checked,
+      ownedCards(p.cards),
+    )
   }
   // Never mix demonstration bonuses into a player's first import.
   let p = initial.source === 'Example' ? blank() : structuredClone(initial)
@@ -165,9 +217,39 @@ export function editor(
         }
         return
       }
+      if (next.from.includes('totalInf')) {
+        info.defer = false
+        info.manual.delete('totalInf')
+      }
       receivedJSON = true
       reviewedStats = false
       updateDraft(next)
+    } else if (key === 'infernal') {
+      modal(
+        'Check Total Infernal Cards',
+        '<p>Compare this number with the line under Infernal Card Bonuses. It includes every card set. ' +
+          helpButton('infernal') +
+          '</p>' +
+          '<label>All sets<input type="number" required inputmode="numeric" min="' +
+          archCount(p.cards) +
+          '" max="100000" id="confirmTotal" value="' +
+          value +
+          '"></label>' +
+          '<p class="sub">Archaeology Infernals in this build · ' +
+          archCount(p.cards) +
+          '</p>' +
+          '<button class="primary full" id="applyTotal" type="button">Use total</button>',
+      )
+      document.getElementById('applyTotal').onclick = () => {
+        const input = document.getElementById('confirmTotal')
+        if (!input.reportValidity()) return
+        if (p.source === 'Example') p = blank()
+        setCardTotal(p, input.value, info)
+        reviewedStats = false
+        document.getElementById('dialog').close()
+        updateDraft(p)
+        form.querySelector('#editCards').scrollIntoView({ block: 'nearest' })
+      }
     } else if (key === 'stats') {
       info.statScan = structuredClone(value)
       stats = value
@@ -190,27 +272,38 @@ export function editor(
     filter = ''
     render()
   }
-  function reviewCards(scan) {
-    const originalCards = structuredClone(scan)
+  function reviewCards(scan, editing = false) {
+    const originalCards = editing ? info.originalCards : structuredClone(scan)
     const next = p.source === 'Example' ? blank() : structuredClone(p)
     modal(
       'Check block cards',
-      '<div id="verifyGrid"></div><div class="inputs">' +
+      '<div class="inputs">' +
         select('cardAsc', 'Ascension', next.asc, ['None', 'I', 'II']) +
-        '<label id="countBox">Total infernal cards · all sets<input type="number" min="0" max="100000" id="allCards"></label></div>' +
+        guidedField(
+          'infernal',
+          '<label id="countBox"><span>Total Infernal Cards</span><input type="number" inputmode="numeric" min="0" max="100000" id="allCards"></label>',
+        ) +
+        '</div>' +
         access(
           'reviewInfernal',
           next.infernalArch || hasInfernal(scan) || hasInfernal(next.cards),
         ) +
-        '<p class="sub" id="cardHint"></p><button type="button" class="primary full" id="applyGrid">Apply cards</button>',
+        '<p class="sub" id="cardTotalHint"></p>' +
+        '<label class="access-toggle"><input type="checkbox" id="earlierCards">I own cards from a higher stage</label>' +
+        '<div id="verifyGrid"></div><div class="card-apply"><p class="sub" id="cardHint" role="status"></p><button type="button" class="primary full" id="applyGrid">Apply cards</button></div>',
     )
     const box = document.getElementById('verifyGrid')
     const asc = document.querySelector('[name="cardAsc"]')
     const total = document.getElementById('allCards')
     const hint = document.getElementById('cardHint')
     const apply = document.getElementById('applyGrid')
-    total.value = info.defer ? '' : next.ext.totalInf || ''
-    total.placeholder = 'Auto from miner stats'
+    total.value =
+      info.defer || (!next.totalInfChecked && !next.ext.totalInf) ? '' : next.ext.totalInf
+    total.placeholder = 'All sets'
+    const earlier = document.getElementById('earlierCards')
+    earlier.onchange = check
+    const owned = ownedCards(next.cards)
+    for (const [key, grade] of Object.entries(originalCards || {})) if (grade) owned[key] = grade
     let edited = false
     const minimum = () => minimumAscension(scan, stats)
     asc.value = Math.max(next.asc, minimum())
@@ -221,17 +314,20 @@ export function editor(
       unlock.disabled = hasInfernal(scan)
       if (unlock.disabled) unlock.checked = true
       const record = stats?.record || (info.prior || next.record > 1 ? next.record : null)
-      limitCards(box, +asc.value, record, unlock.checked, originalCards)
-      const count = Object.values(scan).filter((v) => v === 4).length
+      earlier.closest('label').hidden = !record
+      limitCards(box, +asc.value, earlier.checked ? null : record, unlock.checked, owned)
+      const count = archCount(scan)
       const missing = Object.values(scan).filter((v) => v === null).length
       const required = minimum()
-      const needsTotal = count > 0 || next.ext.totalInf > 0
-      document.getElementById('countBox').hidden = !needsTotal
+      document.getElementById('cardTotalHint').textContent =
+        'Archaeology Infernals · ' +
+        count +
+        '. For the total across all sets, open Cards → Infernals.'
       const message = missing
         ? 'Choose a grade for ' + missing + ' unread slots.'
         : +asc.value < required
           ? 'Choose Ascension ' + (required === 2 ? 'II' : 'I') + ' or check the grades.'
-          : needsTotal && total.value !== '' && (!total.validity.valid || +total.value < count)
+          : !total.validity.valid || (total.value !== '' && +total.value < count)
             ? 'Open Infernals and enter Total Infernal Cards across all sets. The grid shows ' +
               count +
               ' in Archaeology.'
@@ -240,8 +336,8 @@ export function editor(
       hint.textContent =
         message ||
         (count && !total.value
-          ? 'Leave the total blank to calculate it from miner stats.'
-          : 'Confirm your ascension and all 28 grades.')
+          ? 'Add an Infernals screenshot after applying, enter the total here or review miner stats.'
+          : 'Apply to your draft, then tap Save game to keep these grades.')
     }
     cardReview(box, scan, check)
     total.oninput = () => {
@@ -251,26 +347,22 @@ export function editor(
     asc.onchange = check
     check()
     apply.onclick = () => {
+      for (const el of box.querySelectorAll('[data-card]'))
+        scan[el.dataset.card] = el.value === '' ? null : +el.value
       check()
       if (apply.disabled) return
       setTier(next, +asc.value)
       next.cards = scan
       next.infernalArch = Boolean(+asc.value && unlock.checked)
-      info.originalCards = originalCards
-      info.defer = !total.value && Object.values(scan).includes(4)
-      // Keep the draft structurally valid while its missing total awaits inference.
-      // This lower bound is never accepted for saving or exporting.
-      if (info.defer) {
-        info.manual.delete('totalInf')
-        next.ext.totalInf = Object.values(scan).filter((v) => v === 4).length
-      } else if (total.value) {
-        if (edited) info.manual.add('totalInf')
-        next.ext.totalInf = +total.value
-      } else next.ext.totalInf = 0
-      scannedCards = true
+      if (!editing) info.originalCards = originalCards
+      if (edited || !total.value || +total.value !== next.ext.totalInf)
+        setCardTotal(next, total.value, info)
+      if (!editing) scannedCards = true
+      info.cardsEdited = true
       reviewedStats = false
       document.getElementById('dialog').close()
       updateDraft(next)
+      form.querySelector('#editCards').scrollIntoView({ block: 'nearest' })
     }
   }
   function render() {
@@ -367,6 +459,8 @@ export function editor(
         ? '<div class="edit-shortcuts"><button class="quiet" type="button" id="jumpBuild">Stat points</button><button class="quiet" type="button" id="jumpUpgrades">Upgrades</button><button class="quiet" type="button" id="jumpCards">Cards</button></div>'
         : '') +
       '<div class="intake-tiles" id="myUploads"></div>' +
+      '<div class="card-corrections"><button type="button" class="outlined" id="editCards">Edit card grades</button>' +
+      '<p class="intake-lead" id="draftTip" role="status"></p></div>' +
       '<div class="inputs basics">' +
       field('level', 'Arch level', p.level, 999, 1) +
       field('record', 'Highest stage', p.record, 999, 1) +
@@ -374,7 +468,7 @@ export function editor(
       '</div><div id="rankAlert" class="held-stat" hidden><span></span> <button type="button" class="quiet">Clear locked ranks</button></div>' +
       extrasMarkup +
       (info.reset
-        ? '<p class="held-stat">Level or Ascension changed · check points and speed pool again.</p>'
+        ? '<p class="held-stat">Level or Ascension changed · check points and Speed Mod Pool again.</p>'
         : '') +
       (info.prior
         ? '<p class="sub resume-note">Updating saved game · Level ' +
@@ -385,10 +479,12 @@ export function editor(
           info.prior.asc +
           '</p>'
         : '') +
-      '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div><p class="sub">The wizard can check Founder, chests, Infernals, bundles and DC14. Check Diggy and your ability card here.</p>' +
+      '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div><p class="sub">Use the middle chest counter in Relics → Summary. Leave out Mythic rolls from regular chests.</p>' +
       '<div class="inputs basics">' +
-      extFields(['founder', 'chests', 'totalInf']) +
-      field('speed', 'Speed pool', p.speed, Number.MAX_SAFE_INTEGER) +
+      founderField(p.ext.founder, 'ext.', p.from.includes('founder')) +
+      guidedField('chests', extFields(['chests'])) +
+      guidedField('infernal', extFields(['totalInf'])) +
+      speedField('profileSpeed', p.speed) +
       extFields(['ability', 'abilityPct']) +
       '</div><div class="bonus-options">' +
       ['archBundle', 'ascBundle', 'dc14', 'dc17'].map(toggle).join('') +
@@ -426,7 +522,7 @@ export function editor(
       '<button type="button" class="quiet" id="readStats">' +
       (stats ? (reviewedStats ? 'Recheck stats' : 'Review stats →') : 'Find upgrades manually') +
       '</button></div>' +
-      '<p class="intake-lead" id="draftTip"></p></section>' +
+      '</section>' +
       '<section class="panel edit" id="gameFields" ' +
       (manual ? '' : 'hidden') +
       '><h2>Build &amp; upgrades</h2>' +
@@ -488,12 +584,13 @@ export function editor(
       if (!stats && Object.keys(info.rows).length) manual = true
       render()
     })
-    if (info.defer) {
+    if (info.defer || (!p.ext.totalInf && !p.totalInfChecked && !p.from.includes('totalInf'))) {
       const t = form.elements['ext.totalInf']
       t.defaultValue = t.value = ''
       t.required = false
-      t.placeholder = 'Auto from stats'
+      t.placeholder = info.defer ? 'Enter total or review stats' : 'Optional'
     }
+    bindFounder(form)
     bindDiggy(form, (values) => Object.assign(p.ext, values))
     const mark = (name, text, style = 'fill-label') => {
       const badge = document.createElement('small')
@@ -508,10 +605,22 @@ export function editor(
       if (stats?.[k] && info.statScan?.[k] === p[k]) mark(k, 'Scan', 'imported')
     const backup = p.source === 'Backup' || p.source === 'Archaeology'
     form.querySelector('#readStats').hidden = !manual && !stats
-    form.querySelector('.bottom').hidden = !manual && !backup && !existing
+    const changedCards =
+      info.cardsEdited || info.manual.has('totalInf') || p.from.includes('totalInf')
+    form.querySelector('.bottom').hidden = !manual && !backup && !existing && !changedCards
+    form.querySelector('#editCards').onclick = () => {
+      syncCards()
+      reviewCards(Object.fromEntries(blockIDs.map((id) => [id, p.cards[id] ?? 0])), true)
+    }
     form.querySelector('#backup').hidden = !existing && !manual && !backup
     const tip = form.querySelector('#draftTip')
-    tip.textContent = backup ? 'Backup loaded' : ''
+    tip.textContent = info.defer
+      ? 'Enter Total Infernal Cards, upload Infernals or review miner stats before saving.'
+      : changedCards
+        ? 'Card changes are in your draft. Tap Save game to keep them.'
+        : backup
+          ? 'Backup loaded'
+          : ''
     tip.hidden = !tip.textContent
     const reviewLink = document.querySelector('#hero .review-link')
     if (reviewLink)
@@ -533,12 +642,16 @@ export function editor(
               ? 'Progress loaded'
               : '',
         stats: stats ? Object.keys(stats).length + ' values read' : backup && 'In backup',
+        infernal:
+          !info.defer && (p.totalInfChecked || p.ext.totalInf)
+            ? p.ext.totalInf + ' across all sets'
+            : '',
         cards: scannedCards ? '28 grades checked' : backup && 'In backup',
       },
       readFile,
       (busy) => {
         for (const el of form.querySelectorAll(
-          '#saveBuild,#openFields,#fresh,#example,#readStats,#backup,#addRows',
+          '#saveBuild,#editCards,#openFields,#fresh,#example,#readStats,#backup,#addRows',
         ))
           el.disabled = busy
       },
@@ -570,6 +683,7 @@ export function editor(
         form.querySelector('#gamePaste').focus()
         return
       }
+      syncCards()
       const invalid = form.querySelector('.import-panel :invalid')
       if (invalid) {
         const details = invalid.closest('details')
@@ -619,6 +733,7 @@ export function editor(
     }
     form.querySelector('#backup').onclick = () => {
       try {
+        syncCards()
         if (info.defer)
           throw Error('Review your miner stats or enter total Infernal cards before exporting.')
         exportData(validate(p))
@@ -725,14 +840,30 @@ export function editor(
     const value =
       el.type === 'checkbox' ? Number(el.checked) : el.value === '' ? NaN : Number(el.value)
     if (part === 'ext') info.manual.add(k)
+    if (part === 'cards') {
+      syncCards()
+      update()
+      return
+    }
     if (part === 'ext' && k === 'totalInf') {
-      info.defer = el.value === '' && Object.values(p.cards).includes(4)
-      el.required = !info.defer
-      if (info.defer) {
-        p.ext.totalInf = Object.values(p.cards).filter((v) => v === 4).length
-        info.manual.delete(k)
-        return
-      }
+      setCardTotal(p, el.value, info)
+      const tile = form.querySelector('[data-pick="infernal"]')
+      tile.querySelector('small').textContent = p.totalInfChecked
+        ? p.ext.totalInf + ' across all sets'
+        : 'All sets · optional'
+      tile.querySelector('em').textContent = p.totalInfChecked ? 'Replace' : 'Upload'
+      tile.closest('.intake-card').classList.toggle('done', p.totalInfChecked)
+      const tip = form.querySelector('#draftTip')
+      tip.hidden = false
+      tip.textContent = info.defer
+        ? 'Enter Total Infernal Cards or review miner stats.'
+        : 'Tap Save game to keep your changes.'
+      form.querySelector('.bottom').hidden = false
+      el.required = false
+      el.closest('label').querySelector('small.imported')?.remove()
+      reviewedStats = false
+      update()
+      return
     }
     if (part === 'up') {
       if (k in info.rows) info.rows[k] = value
@@ -801,7 +932,10 @@ export function editor(
       if (select.options[2])
         select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
     }
-    if (e.target.name.startsWith('cards.')) refreshCards()
+    if (e.target.name.startsWith('cards.')) {
+      syncCards()
+      update()
+    }
     if (e.target.name === 'record') {
       showUpgrades()
       refreshCards()
@@ -844,6 +978,7 @@ export function editor(
       if (changed) notify('Locked values adjusted. Cancel to revert.')
     }
     if (e.target.name === 'asc') {
+      if (info.defer) setCardTotal(p, '', info)
       if (!p.asc) delete p.infernalArch
       filter = 'all'
       if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
@@ -857,6 +992,18 @@ export function editor(
       if (form.querySelector('#gamePaste').value.trim()) {
         notify('Use the pasted JSON or clear it before saving.')
         form.querySelector('#gamePaste').focus()
+        return
+      }
+      syncCards()
+      if (info.defer || p.ext.totalInf < archCount(p.cards)) {
+        const total = form.elements['ext.totalInf']
+        total.focus()
+        total.scrollIntoView({ block: 'center' })
+        notify(
+          'Enter Total Infernal Cards across all sets, at least ' +
+            archCount(p.cards) +
+            ', or upload Infernals.',
+        )
         return
       }
       const invalid = form.querySelector(':invalid')
@@ -873,12 +1020,23 @@ export function editor(
         return
       }
       if (stats && !reviewedStats && !manual) {
-        showFields()
-        notify('Check the build or use Review stats to find upgrades. Save again when ready.')
+        modal(
+          'Save with current upgrade levels?',
+          '<p>Your card grades will be saved. The miner screenshot also contains stats you can use to find upgrade levels.</p>' +
+            '<div class="draft-actions"><button type="button" class="outlined" id="reviewBeforeSave">Review stats</button>' +
+            '<button type="button" class="primary" id="saveCurrent">Save game</button></div>',
+        )
+        document.getElementById('reviewBeforeSave').onclick = () => {
+          document.getElementById('dialog').close()
+          form.querySelector('#readStats').click()
+        }
+        document.getElementById('saveCurrent').onclick = () => {
+          document.getElementById('dialog').close()
+          reviewedStats = true
+          form.requestSubmit()
+        }
         return
       }
-      if (info.defer)
-        throw Error('Review your miner stats or enter total Infernal cards before saving.')
       if (lockedRanks().length) {
         showUpgrades()
         form.querySelector('#rankAlert').scrollIntoView({ block: 'center' })

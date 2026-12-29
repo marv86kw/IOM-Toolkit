@@ -27,6 +27,7 @@ export function modelGuide(mode, input) {
     <details><summary>How a dig works</summary>
       <p>Each dig starts at S1. The engine fills 24 positions from a fixed layout or the stage’s block odds. The miner works across rows, reversing direction each row. Armor penetration reduces the armor on each block before damage is calculated.</p>
       <p>One timed swing costs one tick. Crosshair and Quake damage add no extra ticks. Critical hits, ability timing, speed and stamina refunds can change which blocks break before stamina runs out.</p>
+      <p>Adam flagged two combat issues. Regular and gold auto-taps both roll crits, then gold multiplies the damage. We model an opportunity every 3.5 seconds and pick uniformly among intact blocks. Timing and targeting odds are estimates. Cooldowns persist between digs of the same build. Active charges and buffs reset.</p>
       <p>XP Mod increases XP. Gleaming and Loot Mod multiply fragments together. Search uses their expected multipliers to reduce noise. For example, a 20% chance of triple loot gives 1.4× on average.</p>
     </details>
     <details><summary>How the search picks a build</summary>
@@ -41,7 +42,7 @@ export function modelGuide(mode, input) {
     </details>
     <details><summary>Stage odds and ticks</summary>
       <p>Most likely is the most common finish. Top 10% is the highest stage reached or passed in at least one in ten digs. The sample peak may have occurred only once.</p>
-      <p>The 50%, 80% and 90% columns estimate the ticks for reaching a stage at least once. The calculation combines the full length of each failed dig with the time to first enter the stage on a success. It assumes automatic restarts with the same build and starting speed pool.</p>
+      <p>The 50%, 80% and 90% columns estimate the ticks for reaching a stage at least once. The calculation combines the full length of each failed dig with the time to first enter the stage on a success. It assumes automatic restarts with the same build and starting Speed Mod Pool.</p>
       <p>For example, at 10% per dig, seven independent digs give a 52.2% chance of at least one hit. With fewer than five observed hits, the table withholds a tick estimate.</p>
     </details>
     <details><summary>When the planner switches builds</summary>
@@ -55,7 +56,7 @@ export function modelGuide(mode, input) {
       <p>Diggy Diggy Hole multiplies fragment gain by 1 plus its passive bonus. The bonus is 15% × (1 + 0.05 × spell level) × (1 + 0.05 × potency rank). Exact in-game rounding still needs confirmation.</p>
     </details>
     <details><summary>Validation and credits</summary>
-      <p>Tests compare six profiles across 30 seeds each against Python reference digs. They check stages, time, fragments and block counts. The original XP fixtures use a separate replay of the previous rule. More iterations reduce sampling noise. Player observations help identify differences from the game itself.</p>
+      <p>The v0.6.1 compatibility tests compare six profiles across 30 seeds each against Python reference digs. They check stages, time, fragments and block counts. The original XP fixtures use a separate replay of the previous rule. More iterations reduce sampling noise. Player observations help identify differences from the game itself.</p>
       <p>Replays use 128 seeded digs and average reward rolls. On a recorded Gleaming stage, the XP balance rose by about 8K across 16 blocks. Applying the 5.07× bonus to XP would have predicted about 40K. The model now applies that bonus to fragments alone. Longer XP forecasts still need validation.</p>
       <p>IOM Tools uses a JavaScript engine adapted from lobogrande’s mining rules and SimenB’s Obelisk and Founder changes. CIFI Toolkit and Hunter Simulator inspired the search display. IOM Tools is an independent fan project.</p>
       <a href="./NOTICE.txt" target="_blank" rel="noopener">Source credits and upstream MIT license ↗</a>

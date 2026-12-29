@@ -863,7 +863,7 @@ function analyze(event) {
   const menu = $('source')
   menu.replaceChildren(new Option('Current replay · ' + toolkitVersion, ''))
   menu.add(new Option('Raw rolls · ' + toolkitVersion, 'raw'))
-  menu.add(new Option('Previous rule · Gleaming XP', 'stacked'))
+  menu.add(new Option('Current combat · legacy Gleaming XP', 'stacked'))
   for (const key of saved) menu.add(new Option('Saved ' + key, key))
   menu.value = source
   const total = records.filter(
@@ -1146,7 +1146,7 @@ function comparisons(windows, rewards) {
           w.asc +
           ' · Stamina ' +
           w.stamina +
-          ' · Speed pool ' +
+          ' · Speed Mod Pool ' +
           num(w.speed),
       ),
       make('p', 'STR / AGI / PER / INT / LCK / DIV / COR'),

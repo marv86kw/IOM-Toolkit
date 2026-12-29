@@ -138,7 +138,7 @@ test('streamed kills reproduce complete dig gains without changing timing or RNG
     frags += f
     broken++
   })
-  assert.deepEqual(tracked, run(30))
+  assert.deepEqual(tracked, prepare(p)(30))
   close(xp, tracked.xp)
   close(
     frags,

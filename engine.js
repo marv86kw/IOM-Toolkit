@@ -60,8 +60,30 @@ export function creditedBlock(p, a, id) {
   return base
 }
 
-// Build immutable block templates once, before rolling any runs.
-export function prepare(p, allocation = p.stats, averageRewards = false, { legacyGleamXP = false } = {}) {
+// Each prepared simulator represents one sequence of digs on a single build.
+// New builds and independent trials start with a fresh set of cooldowns.
+// The extra stream for targeting leaves each ordinary combat roll independent of
+// how many blocks happen to be left when a crosshair lands.
+export function pickTarget(slots, i, aim) {
+  let target = slots[path[i]],
+    remaining = 1
+  for (let j = i + 1; j < path.length; j++) {
+    const other = slots[path[j]]
+    if (other.hp > 0 && aim.next() < 1 / ++remaining) target = other
+  }
+  return target
+}
+
+export function tapMultiplier(gold, goldMult, critical, angry) {
+  return (gold ? goldMult : 1) * critical(angry)
+}
+
+export function prepare(
+  p,
+  allocation = p.stats,
+  averageRewards = false,
+  { legacyGleamXP = false, carryCooldowns = true } = {},
+) {
   const a = player(p, allocation)
   // Conditional means are valid only for rolls that cannot change the dig.
   // Still consume each draw to preserve the exact world/combat sequence.
@@ -132,7 +154,10 @@ export function prepare(p, allocation = p.stats, averageRewards = false, { legac
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  return function run(seed, onEnter, onBreak) {
+  // Only timers persist. Active charges and buff durations are dig-local.
+  let cooldowns = [0, 0, 0]
+  return function run(seed, onEnter, onBreak, onCast) {
+    const aim = a.auto ? new Rolls(seed ^ 0x3abe551e) : null
     const rng = new Rolls(seed)
     let stamina = a.stamina,
       speed = p.speed,
@@ -144,7 +169,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false, { legac
     let rage = 0,
       flurry = 0,
       quake = 0
-    const timers = [0, 0, 0],
+    const timers = cooldowns.slice(),
       frags = new Float64Array(7),
       counts = new Uint32Array(28)
     function collect(b) {
@@ -170,6 +195,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false, { legac
       for (let k = 0; k < a.skills; k++) {
         if (timers[k] > 0) timers[k] -= dt
         for (let chain = 0; timers[k] <= 0 && chain < 100; chain++) {
+          onCast?.(k, seconds)
           if (k === 0) rage += a.duration
           if (k === 1) {
             flurry += a.duration
@@ -201,9 +227,17 @@ export function prepare(p, allocation = p.stats, averageRewards = false, { legac
           if (cross >= 3.5) {
             cross -= 3.5
             if (rng.next() < a.auto) {
-              const bonus = rng.next() < a.gold ? a.goldMult * critical(angry) : 1
-              b.hp -= Math.max(1, (hit - b.armor) * bonus)
-              if (b.hp <= 0) break
+              // An auto-tap can land away from the miner. Uniform selection
+              // among intact blocks and the 3.5 s cadence are approximations.
+              const target = pickTarget(slots, i, aim)
+              const bonus = tapMultiplier(rng.next() < a.gold, a.goldMult, critical, angry)
+              target.hp -= Math.max(1, (hit - target.armor) * bonus)
+              if (target !== b && target.hp <= 0) collect(target)
+              if (b.hp <= 0) {
+                // Time still passed. The normal break path below pays this block once.
+                tick(dt)
+                break
+              }
             }
           }
           tick(dt)
@@ -225,6 +259,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false, { legac
     }
     if (!Number.isFinite(xp + seconds + stamina) || seconds <= 0)
       throw Error('Invalid run. Check My Game.')
+    if (carryCooldowns) cooldowns = timers
     return { floor, xp, seconds, counts, frags, speed, ticks }
   }
 }

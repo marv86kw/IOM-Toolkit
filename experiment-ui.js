@@ -1,6 +1,9 @@
 import { compare, models, methods, keys, names } from './experiment.js'
 const combos = {
-  release: ['old', 'now', 'Release defaults'],
+  combat: ['now', 'live', 'v0.6.1 vs v0.6.2'],
+  cross: ['now', 'taps', 'Crosshair changes only'],
+  ability: ['taps', 'live', 'Cooldown carryover only'],
+  release: ['old', 'now', 'v0.5.1 vs v0.6.0'],
   gleam: ['oldMean', 'now', 'Gleaming rule only'],
   average: ['raw', 'now', 'Reward averaging only'],
   rolls: ['old', 'raw', 'Both with rolled rewards'],
@@ -308,7 +311,29 @@ export function mountExperiment(
           mag(gain) +
           ' more XP than v0.6.0. '
         : ''
-    if (pair.value === 'average' || pair.value === 'oldavg') {
+    if (['combat', 'cross', 'ability'].includes(pair.value)) {
+      if (pair.value !== 'ability')
+        info.append(
+          text(
+            'p',
+            'Regular auto-taps can crit and gold multiplies that hit. A tap can break a different block while the miner keeps swinging. We assume each remaining block is equally likely. The exact targeting odds and timing still need testing.',
+          ),
+        )
+      if (pair.value !== 'cross')
+        info.append(
+          text(
+            'p',
+            'In v0.6.2 each new dig inherits the cooldowns left at the end of the previous dig. The first dig starts ready. Active charges and buffs still reset.',
+          ),
+        )
+      info.append(
+        text(
+          'p',
+          'Both use averaged rewards. Combat changes can alter the sequence of rolls even with matching seeds.',
+          'exquiet',
+        ),
+      )
+    } else if (pair.value === 'average' || pair.value === 'oldavg') {
       info.append(
         text(
           'p',
@@ -454,7 +479,7 @@ export function mountExperiment(
       ),
       text(
         'p',
-        'The release comparison uses the original Lab defaults for each engine. The two other replays isolate the rule change and the effect of averaging. All four start at the same seed and carry speed across digs. We scale their rates to each measured bank spend.',
+        'Choose a release pair or isolate one change. Every replay starts with the same seed and carries speed across digs. We scale their rates to each measured bank spend.',
       ),
       text(
         'p',

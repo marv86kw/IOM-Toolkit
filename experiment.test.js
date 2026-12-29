@@ -3,18 +3,20 @@ import assert from 'node:assert/strict'
 import { demo } from './profile.js'
 import { measured } from './field-check.js'
 import { replay, runExperiment, compare } from './experiment.js'
+import { prepare as previous } from './engine-061.js'
 import { simulateRate } from './accuracy.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { player } from './player.js'
 
-test('Pin the two labeled engine versions, including their shared random and block tables', () => {
+test('Pin the labeled engine versions, including their shared random and block tables', () => {
   const files = {
     random: '513c54c67ebf9f35aa099a1e7319ada8329418a4b47a787ad5fc2382c1a4e246',
     tables: 'f0c195483b3aea3613c63bf6060fa4a75bb6cad38b8838b911b7b92cbfe7d1fa',
     'engine-051': '3903d06e029ba1dc83e98fa3d168222b648dcb2be2f4ff676c55b24371385f67',
     'player-051': 'f56c6ae6e18f8ea9be6b638815e36e3d0ca0130247583a5354c995f2147f2468',
-    engine: '5a2bd968662ba971c404febf9d0450ddbd6a7d39f0fb70c758eed45ab80f7431',
+    'engine-061': '5a2bd968662ba971c404febf9d0450ddbd6a7d39f0fb70c758eed45ab80f7431',
+    engine: '972eee9a9efbee7f3f36309f23ef2c68671d0096e5ea1c98f8878b31c4c125da',
     // Allocation eligibility changed for upgrade 45. The v0.6.0 combat and reward formulas are unchanged.
     player: 'e853a00a40426e32eea0dee50697603b6e8134e15c50f8ee1be9326566000421',
   }
@@ -33,10 +35,13 @@ test('Original Lab defaults, raw and averaged controls match independent calls a
   const before = structuredClone(p)
   const r = replay(p, 128, 170000)
   assert.deepEqual(p, before)
-  assert.deepEqual(r.old, simulateRate(p, 128, false, { legacyGleamXP: true }))
-  assert.deepEqual(r.now, simulateRate(p, 128, true))
-  assert.deepEqual(r.oldMean, simulateRate(p, 128, true, { legacyGleamXP: true }))
-  assert.deepEqual(r.raw, simulateRate(p, 128, false))
+  const legacy = (mean,options) => simulateRate(p,128,mean,options,previous)
+  assert.deepEqual(r.live, simulateRate(p,128,true))
+  assert.deepEqual(r.taps, simulateRate(p,128,true,{carryCooldowns:false}))
+  assert.deepEqual(r.old, legacy(false, { legacyGleamXP: true }))
+  assert.deepEqual(r.now, legacy(true))
+  assert.deepEqual(r.oldMean, legacy(true, { legacyGleamXP: true }))
+  assert.deepEqual(r.raw, legacy(false))
   assert.equal(r.now.com, r.oldMean.com)
   const a = player(p)
   assert.ok(Math.abs(r.oldMean.xp / r.now.xp - 1 - a.gleam * (a.gleamMult - 1)) < 1e-8)

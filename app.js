@@ -1,3 +1,4 @@
+import { helpButton } from './intake.js'
 import { openComparison, comparisonLabel } from './compare.js'
 import { modelGuide } from './model-guide.js'
 import { saveBaseline, baselineOf } from './baselines.js'
@@ -440,9 +441,11 @@ function idle() {
     budget(p) +
     ' points</span></div>' +
     bars(p.stats) +
-    '<div class="pool"><span>Speed pool <b>' +
+    '<div class="pool"><span>Speed Mod Pool ' + helpButton('speed') + ' <b>' +
     number(p.speed) +
-    '</b></span><span>Infernal cards <b>' +
+    '</b></span><span>Total Infernal Cards ' + helpButton('infernal') + ' <b>' +
+    (p.ext.totalInf || p.from.includes('totalInf') || p.totalInfChecked ? number(p.ext.totalInf) : 'Not entered') +
+    '</b></span><span>Archaeology Infernals <b>' +
     Object.values(p.cards).filter((v) => v === 4).length +
     '</b></span></div>' +
     '<a class="planLink" href="#planner">' +
@@ -585,6 +588,8 @@ function results(r) {
       ? '<p class="sub">Two finalists performed similarly. Either split may work.</p>'
       : '') +
     '<section id="projected"></section>' +
+    '<button id="checkBuild" aria-haspopup="dialog" type="button">' + icon('upload') +
+    '<span><b>How close was your sim?</b><small></small></span><span aria-hidden="true">›</span></button>' +
     '<details><summary>Search details</summary><p class="sub">Approx. 95% range for the change &nbsp; ' +
     change(r.delta - r.margin) +
     ' to ' +
@@ -610,6 +615,8 @@ function results(r) {
     ' s</span>' +
     (r.better ? '<button class="primary" id="use">Use build</button>' : '') +
     '</div>'
+  $('checkBuild').onclick = () => $('compareDig').click()
+  comparisonLabel(p)
   $('independent').onclick = () => runSearch(crypto.getRandomValues(new Uint32Array(1))[0])
   let displayed, buildName
   function displayBuild(showCandidate) {

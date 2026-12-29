@@ -55,7 +55,7 @@ export function oddsTable(info, record) {
     <details><summary>How to read the odds</summary>
       <p>Most likely is the stage where the most digs ended.${info.modes.length > 1 ? ' Tied finishes at ' + info.modes.map((s) => 'S' + s).join(', ') + '.' : ''} Top 10% is the highest stage reached or passed in at least one in ten digs. The peak is the highest result in ${number(info.n)} digs.</p>
       <p>Per dig shows the chance of reaching that stage or higher. The other columns estimate ticks for at least one hit, starting fresh and restarting automatically. A 90% chance still leaves a 10% chance of missing.</p>
-      <p>Each failed dig costs all its ticks. A success counts only up to stage entry. Estimates assume the same build and starting speed pool each dig. Long waits are rounded up. Rare results are less certain.</p>
+      <p>Each failed dig costs all its ticks. A success counts only up to stage entry. Estimates assume the same build and starting Speed Mod Pool each dig. Long waits are rounded up. Rare results are less certain.</p>
     </details>
   </div>`
 }
@@ -68,8 +68,8 @@ export function stageReport(record, build) {
     ${tile('Most likely', 'S' + mode + (info.modes.length > 1 ? ' (tie)' : ''), pct(info.modeCount, info.n) + ' finish')}
     ${tile('Top 10%', 'S' + info.top, pct(info.topHits, info.n) + ' reached')}
     ${tile('Sample peak', 'S' + info.peak, number(info.peakHits) + ' of ' + number(info.n))}
-    <div class="personal-record"><span>Your record <b>S${record}</b></span><span>${build.wins ? '<b>' + pct(build.wins, info.n) + '</b> to beat it per dig' : 'No record breaks'}</span></div>
-  </div>` + oddsTable(info, record)
+    <div class="personal-record"><span>Your record <b>S${record}</b></span><span>${build.wins ? '<b>' + pct(build.wins, info.n) + '</b> to beat it per dig' : 'No breaks in this sample'}</span></div>
+  </div><p class="sub">You can beat the sample peak. It shows the best of ${number(info.n)} simulated digs with this build.</p>` + oddsTable(info, record)
   )
 }
 
@@ -117,7 +117,7 @@ export function projections(root, p, r, settings, displayed = r.pick) {
     tile(
       'Avg. stage',
       number(displayed.avg, 2),
-      'Min ' + displayed.min + ' · Peak ' + displayed.peak,
+      'Sample S' + displayed.min + '–S' + displayed.peak,
     ) +
     tile('Your record', p.record, 'Highest stage') +
     tile('Ticks / dig', number(displayed.ticks), number(displayed.minutes, 2) + ' min') +

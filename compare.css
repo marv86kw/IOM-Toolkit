@@ -255,3 +255,163 @@ dialog:has(#digCheck) {
     font-size: 13px;
   }
 }
+#checkBuild {
+  display: flex;
+  width: 100%;
+  margin: 16px 0 8px;
+  padding: 13px 14px;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  background: #1b302f;
+  border: 1px solid #33544e;
+  border-radius: 12px;
+  color: var(--mint);
+}
+#checkBuild:hover {
+  background: #203a37;
+}
+#checkBuild small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 13px;
+  color: #cfdfde;
+}
+#checkBuild b {
+  font-size: 15px;
+}
+#checkBuild svg,
+#compareDig svg {
+  flex: none;
+}
+#checkBuild span:last-child {
+  font-weight: 500;
+  margin-left: auto;
+  font-size: 23px;
+}
+#digCheck .check-steps {
+  padding-left: 21px;
+  margin: 10px 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+#digCheck .check-steps li {
+  margin: 5px 0;
+  padding-left: 3px;
+}
+#digCheck .check-steps li::marker {
+  font-weight: 700;
+  color: var(--gold);
+}
+#digCheck .sample-shots {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+#digCheck .sample-shots button {
+  width: 48%;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  padding: 8px 4px;
+  color: var(--soft);
+}
+#digCheck .sample-shots img {
+  width: 100%;
+  border-radius: 6px;
+}
+#digCheck .sample-shots summary,
+#digCheck #typeShots,
+#digCheck .adjust {
+  color: var(--mint);
+  font-size: 13px;
+}
+#digCheck #typeShots {
+  padding: 0;
+  min-height: 30px;
+}
+#digCheck .image-size {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--gray);
+}
+#digCheck .adjust {
+  min-height: 30px;
+}
+#digCheck table {
+  width: 100%;
+}
+#digCheck .gain th,
+#digCheck thead th:first-child {
+  text-align: left;
+}
+#digCheck .gain td,
+#digCheck thead th:not(:first-child) {
+  text-align: right;
+}
+#digCheck .gain > * {
+  padding: 10px 0 5px;
+}
+#digCheck .range-note {
+  border: 0;
+}
+#digCheck .range-note td {
+  text-align: left;
+  color: var(--soft);
+  font-size: 12px;
+  padding: 0 0 10px;
+}
+#digCheck .range-note span {
+  display: inline-block;
+  font-weight: 600;
+  margin-right: 6px;
+  color: var(--gold);
+}
+#digCheck .range-note .range-Within {
+  color: var(--mint);
+}
+#digCheck .range-note .range-Unclear {
+  color: var(--gray);
+}
+#digCheck #oldCheck {
+  color: var(--gold);
+}
+#digCheck .check-split span {
+  min-width: 0;
+}
+#digCheck #submitArea > strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+#digCheck #submitArea .credit-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+#digCheck #submitArea input[type='checkbox'] {
+  flex: none;
+}
+#digCheck #nextShot:empty {
+  display: none;
+}
+#digCheck details[open] > summary {
+  margin-bottom: 7px;
+}
+#digCheck .check-intro {
+  margin-top: 6px;
+}
+#digCheck #readCheck th {
+  text-align: left;
+}
+@media (max-width: 365px) {
+  #digCheck .check-split span {
+    font-size: 10px;
+  }
+  #digCheck .range-note td {
+    font-size: 11px;
+  }
+}

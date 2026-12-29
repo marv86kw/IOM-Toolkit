@@ -36,7 +36,7 @@ export function blockChecks(p) {
 
 // Envelope of two possible display rules applied consistently at both ends:
 // nearest display step or truncation. Not a confidence interval.
-function interval(row, bank = false) {
+export function interval(row, bank = false) {
   const start = number(row.before),
     end = number(row.after)
   if (!start || !end) return null
