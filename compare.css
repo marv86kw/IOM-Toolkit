@@ -1,0 +1,257 @@
+#compareDig {
+  width: 100%;
+  margin: 12px 0 -6px;
+  gap: 12px;
+  padding: 8px 5px;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--mint);
+  border-radius: 10px;
+  font-size: 14px;
+}
+#compareDig small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+}
+#compareDig > span:last-child {
+  margin-left: auto;
+  font-size: 23px;
+  font-weight: 400;
+}
+#compareDig:hover {
+  background: #69debd0a;
+  color: #afffdf;
+}
+dialog:has(#digCheck) {
+  width: min(550px, 96%);
+  padding: 21px 23px;
+}
+#digCheck {
+  font-size: 14px;
+}
+#digCheck p,
+#digCheck small {
+  color: var(--gray);
+  font-size: 13px;
+}
+#digCheck fieldset {
+  margin-top: 15px;
+}
+#digCheck .tabs {
+  margin-top: 7px;
+}
+
+.check-split {
+  display: flex;
+  justify-content: space-between;
+  margin: 9px 0 14px;
+  padding: 6px 0;
+  background: var(--inset);
+  border-radius: 10px;
+}
+.check-split span {
+  font-size: 11px;
+  color: var(--gray);
+  text-align: center;
+  flex: 1;
+}
+.check-split b {
+  font-size: 14px;
+  color: var(--text);
+  display: block;
+}
+#changeShots {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+  color: var(--mint);
+  min-height: 28px;
+}
+#changeShots span {
+  font-weight: 500;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.checked-pair :is(.check-intro, .check-tip, .check-shots) {
+  display: none;
+}
+#digCheck.checked-pair fieldset {
+  margin-top: 0;
+}
+#digCheck.checked-pair .check-split {
+  margin-bottom: 8px;
+}
+#digCheck.checked-pair details {
+  margin-top: 7px;
+  padding-top: 6px;
+}
+
+.check-shots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#digCheck .shot-tile {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  align-content: start;
+  padding: 11px 12px 6px;
+  border-radius: 12px;
+  background: var(--inset);
+}
+.shot-tile .choose-shot {
+  border-radius: 8px;
+  min-height: 45px;
+  border: 1px dashed #666a82;
+  margin-top: 4px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.shot-tile.read .choose-shot {
+  color: var(--mint);
+  border: 1px solid #31504f;
+}
+.shot-tile [data-paste-image] {
+  color: var(--soft);
+  font-size: 13px;
+  min-height: 34px;
+}
+.shot-tile [data-paste-image] svg {
+  height: 15px;
+  width: 15px;
+}
+.shot-tile button:not(.shot-help):hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.shot-tile small {
+  text-align: center;
+  padding-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.shot-tile small:empty {
+  display: none;
+}
+.check-tip {
+  margin: 11px 0;
+}
+#digCheck #checkResults:not(:empty) {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 13px;
+}
+#checkResults h3 {
+  font-size: 15px;
+  color: var(--mint);
+}
+#checkResults .head {
+  gap: 3px 8px;
+  margin-bottom: 7px;
+}
+#checkResults b {
+  color: var(--text);
+}
+#digCheck #checkProblem {
+  color: var(--gold);
+}
+#digCheck table {
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--soft);
+  margin: 7px 0;
+}
+#digCheck thead {
+  color: var(--gray);
+}
+#digCheck th {
+  font-weight: 500;
+}
+#digCheck tbody tr {
+  border-top: 1px solid var(--line);
+}
+#readCheck table {
+  table-layout: fixed;
+}
+#readCheck td {
+  padding: 3px 0 3px 5px;
+}
+#readCheck input {
+  min-height: 36px;
+  text-align: right;
+  font-size: 16px;
+  padding: 4px 6px;
+}
+#digCheck summary {
+  font-size: 14px;
+  color: var(--soft);
+}
+#digCheck pre {
+  max-height: 155px;
+  overflow: auto;
+  font-size: 12px;
+  background: var(--inset);
+  padding: 10px;
+}
+#digCheck #submitArea {
+  margin-top: 12px;
+}
+#digCheck .check {
+  display: flex;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--soft);
+  font-size: 13px;
+}
+#digCheck .check input {
+  margin: 2px 0 0;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--mint);
+}
+#digCheck .primary {
+  width: 100%;
+  margin: 12px 0 5px;
+}
+#digCheck [role='status']:not(:empty) {
+  color: var(--mint);
+}
+#resetCheck {
+  display: flex;
+  margin: 6px auto 0;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  dialog:has(#digCheck) {
+    padding: 12px 13px;
+  }
+  dialog:has(#digCheck) h2 {
+    font-size: 18px;
+  }
+  #digCheck .shot-tile {
+    padding-inline: 9px;
+  }
+  #digCheck #checkResults:not(:empty) {
+    padding: 10px 8px;
+  }
+  #digCheck table {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  #digCheck table {
+    font-size: 11px;
+  }
+  #digCheck #checkResults:not(:empty) {
+    padding: 10px 5px;
+  }
+  #digCheck .tabs button {
+    font-size: 13px;
+  }
+}

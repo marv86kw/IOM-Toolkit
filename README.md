@@ -23,6 +23,14 @@ Farming scores use yield per 1,000 ticks by default. You can change the weights 
 
 Screenshots and game exports stay in your browser. **Use build** updates your local profile. Export a backup before changing devices. Sharing reviewed test data, feedback or corrections is optional.
 
+## Compare a dig
+
+Under **Find best build**, select **Help improve accuracy** and choose the split you actually used. Add a Digsite screenshot before and after spending about 20K banked seconds in rabbit mode. Stay at the same Arch level and avoid manual taps, upgrades and purchases. You can start mid-dig.
+
+The comparison scales your search's final XP and fragment rates to the net banked seconds spent. Without a search it replays your saved build for 128 digs. Positive error means the model predicted too much. A pair of screenshots cannot establish the highest stage reached between them.
+
+Check the readings and keep the result private or opt in to sharing. The review queue accepts samples from 1,000 banked seconds. Model Lab independently replays accepted builds so it can compare model versions.
+
 ## Release history
 
 [Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [Latest changes](https://iom-tools.pages.dev/changelog#latest)

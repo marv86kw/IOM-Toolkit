@@ -1,0 +1,89 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { forecast, measured, differences } from './field-check.js'
+import { buildFor, evaluate } from './accuracy.js'
+import { demo } from './profile.js'
+import { player } from './player.js'
+import { measure } from './search.js'
+import { measures } from './pilot-data.js'
+import { contribution } from './submission.js'
+const p = { ...demo(), source: 'v2.2.66', private: 'remove-this', fragments: [5, 3, 1, 0, 0, 0] }
+const context = { level: String(p.level), maxStamina: String(player(p).stamina) }
+const pair = {
+  before: { ...context, bank: '30k', com: '123', div: '0', xp: '14k', speedPool: '5000' },
+  after: { ...context, bank: '10k', com: '523', div: '0', xp: '54k' },
+}
+const read = (before = {}, after = {}) =>
+  measured(
+    p,
+    {
+      before: { ...pair.before, ...before },
+      after: { ...pair.after, ...after },
+    },
+    {},
+  )
+
+test('XP and six fragment rates use optimizer time even when ranked by ticks', () => {
+  const row = measure(p, p.stats, { kind: 'xp', basis: 'ticks' }, 17, 20)
+  const pred = forecast(row)
+  assert.deepEqual(Object.keys(pred.rates), measures)
+  assert.equal(pred.n, 20)
+  assert.ok(Math.abs(pred.rates.xp - (row.xp * 1000) / 60) < 1e-7)
+  row.loot
+    .slice(1)
+    .forEach((v, i) =>
+      assert.ok(Math.abs(pred.rates[measures[i]] - (v * 1000) / (row.minutes * 60)) < 1e-7),
+    )
+  const diff = differences(read().entry, { xp: 1500, com: 25, div: 0.1 })
+  assert.deepEqual(
+    diff.map((r) => [r.key, r.predicted, r.actual, r.error]),
+    [
+      ['xp', 30000, 40000, -25],
+      ['com', 500, 400, 25],
+      ['div', 2, 0, null],
+    ],
+  )
+  assert.ok(diff.every((r) => r.approximate))
+  assert.throws(() => forecast({ ...row, minutes: 0 }))
+})
+
+test('quick comparisons produce replayable, sanitized contributions and preserve OCR corrections', () => {
+  const { payload } = measured(p, pair, { before: { com: '121', url: 'remove-this' }, after: {} })
+  assert.deepEqual(contribution(payload.profile, payload.windows), payload)
+  assert.equal(payload.profile.version, p.source)
+  assert.equal(payload.windows[0].reader.before.com, '121')
+  assert.equal(payload.windows[0].rows.com.before, '123')
+  assert.doesNotMatch(JSON.stringify(payload), /fragments|remove-this|consent|discord/)
+  const entry = { submission: payload, status: 'accepted', date: '2026-12-29', seq: 1 }
+  assert.equal(buildFor(entry).speed, 5000)
+  assert.equal(evaluate([entry], 'com', false).summary.observed, 20)
+  assert.equal(evaluate([entry], 'xp', false).summary.observed, 2000)
+  assert.equal(evaluate([entry], 'com', true).summary, null)
+  assert.equal(evaluate([{ ...entry, status: 'pending' }], 'com', false).summary, null)
+})
+
+test('two captures must describe the same verified profile and a real spend', () => {
+  for (const bad of [demo(), { ...p, pending: [3] }, { ...p, exampleBuild: true }])
+    assert.throws(() => measured(bad, pair, {}))
+  assert.throws(() => read({ level: '72' }), /level/)
+  assert.throws(() => read({}, { maxStamina: '27' }), /stamina/)
+  assert.throws(() => read({ xpCap: '10m' }, { xpCap: '12m' }), /XP/)
+  assert.throws(() => read({ bank: '5k' }), /decrease/)
+  assert.throws(() => read({ bank: '11k' }), /precision/)
+  assert.throws(() => read({}, { com: '89' }), /fell/)
+  assert.equal(read({ bank: '1300' }, { bank: '301' }).payload, null)
+  assert.ok(read({ bank: '1300' }, { bank: '300' }).payload)
+})
+
+test('partial or lower-resolution readings never invent gains', () => {
+  const { entry, warnings } = read({ level: '', rare: '13', epic: '230k' }, { epic: '231k' })
+  assert.ok(warnings.some((s) => s.includes('Rare')))
+  assert.equal(entry.rows.rare, undefined)
+  assert.equal(entry.rows.xp, undefined)
+  assert.equal(entry.rows.epic.delta, null)
+  assert.deepEqual(
+    differences(entry, { com: 20, div: 0 }).map((r) => r.key),
+    ['com', 'div'],
+  )
+  assert.equal(entry.rows.div.delta, 0)
+})

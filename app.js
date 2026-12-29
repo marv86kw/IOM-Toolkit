@@ -1,3 +1,4 @@
+import { openComparison, comparisonLabel } from './compare.js'
 import { modelGuide } from './model-guide.js'
 import { saveBaseline, baselineOf } from './baselines.js'
 import { loadProfile } from './saved.js'
@@ -34,6 +35,11 @@ const goal = { frag: 0, block: 12 }
 const historyByGoal = new Map()
 const activeGoal = () => target(kind, goal[kind], preferences)
 const resultKey = () => JSON.stringify(activeGoal())
+let displayedBuild, appliedBuild
+$('compareDig').onclick = () => openComparison({
+  profile: p, result: historyByGoal.get(resultKey()), displayed: displayedBuild,
+  applied: appliedBuild, modal,
+})
 function showCurrent() {
   const answer = historyByGoal.get(resultKey())
   if (answer) results(answer)
@@ -47,6 +53,7 @@ function notify(text) {
 }
 function persist(next) {
   historyByGoal.clear()
+  appliedBuild = null
   p = structuredClone(next)
   try {
     localStorage.setItem(storage, JSON.stringify(p))
@@ -62,6 +69,7 @@ function go(section) {
 }
 function header(profile = p) {
   const badge = /^v?\d+\./.test(profile.source) ? 'Game ' + profile.source : profile.source
+  comparisonLabel(p)
   $('hero').innerHTML =
     '<div class="heroTitle"><h1>' +
     (location.hash === '#game'
@@ -120,6 +128,7 @@ function leaveEditor(url = '#optimizer') {
 function edit(initial) {
   header(initial)
   const save = (next) => {
+    delete next.exampleBuild
     persist(next)
     if (!saved) return
     leaveEditor(saveTarget)
@@ -605,6 +614,7 @@ function results(r) {
   let displayed, buildName
   function displayBuild(showCandidate) {
     displayed = showCandidate ? b : a
+    displayedBuild = displayed
     buildName = showCandidate ? (r.better ? 'Recommended' : 'Candidate') : 'Current'
     $('allocationTitle').textContent = buildName + ' allocation'
     $('resultBars').innerHTML = bars(displayed.stats, true)
@@ -665,7 +675,8 @@ function results(r) {
   if ($('use'))
     $('use').onclick = () => {
       const old = p
-      persist({ ...p, source: p.source === 'Example' ? 'Manual' : p.source, stats: b.stats })
+      persist({ ...p, ...(p.source === 'Example' ? {source: 'Manual', exampleBuild: true} : {}), stats: b.stats })
+      appliedBuild = b
       header()
       controls()
       idle()

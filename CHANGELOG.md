@@ -82,3 +82,11 @@
 - Added this release history to the site and GitHub, with links to individual versions.
 - Expanded Model & credits with the dig sequence, build search, recommendation checks, stage odds and planner decisions.
 - Rewrote the repository overview for players and contributors. Simulation results are unchanged.
+
+## v0.5.0
+
+**Compare your Digsite results** · 29 Dec 2026
+
+- Added a before-and-after comparison below Find best build. Choose the build you used, then upload or paste two Digsite screenshots. You can return to the readings in the same tab.
+- Compare predicted XP and each fragment gain with the amount you earned over the banked seconds spent. Rounded readings are marked. A saved build without a search gets a fresh replay.
+- Choose whether to share the reviewed numbers and build settings with Model Lab. Images stay on your device and public credit is optional.

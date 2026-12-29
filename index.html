@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./planner.css" />
     <link rel="stylesheet" href="./results.css" />
+    <link rel="stylesheet" href="./compare.css" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23ffc567' d='M16 1 24 10 27 30H5L8 10Z'/%3E%3Cpath fill='%23a65619' d='M16 1v25l11 4-3-20Z'/%3E%3C/svg%3E"
@@ -83,6 +84,11 @@
             </div>
           </div>
           <button class="primary full" id="run"><i data-icon="play"></i>Find best build</button>
+          <button id="compareDig" aria-haspopup="dialog" type="button">
+            <i data-icon="upload"></i>
+            <span><b>Help improve accuracy</b><small>Compare before &amp; after screenshots</small></span>
+            <span aria-hidden="true">›</span>
+          </button>
         </section>
         <section id="out" class="panel"></section>
       </div>
