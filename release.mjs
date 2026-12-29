@@ -1,14 +1,14 @@
-import { changelogPage } from './changelog.mjs'
+import { writePatches } from './patches.mjs'
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync,existsSync} from 'node:fs'
 import { toolkitVersion } from './community-rules.js'
 const out = process.argv[2] || 'release'
 if(existsSync(out)) throw new Error('Choose an empty, new destination')
 mkdirSync(out,{recursive:true})
 // Explicit whitelist for the upload. No private bootstrap, fixture, report or save file.
-const files = 'compare.css diagnostics.js compare.js field-check.js share-sample.js changelog.html model-guide.js stage-odds.js baselines.js rotation.js route-view.js joint.js import-worker.js upgrade-reader.js corrections.js review-ui.js admin.html admin.css admin.js accuracy.js replay.js community-rules.js community.js community.css thanks.html paste.js intake.css intake.js guide-stats.webp guide-cards.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
+const files = 'compare.css diagnostics.js compare.js field-check.js share-sample.js patches.js patches.css model-guide.js stage-odds.js baselines.js rotation.js route-view.js joint.js import-worker.js upgrade-reader.js corrections.js review-ui.js admin.html admin.css admin.js accuracy.js replay.js community-rules.js community.js community.css thanks.html paste.js intake.css intake.js guide-stats.webp guide-cards.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
 for (const file of files.split(' ')) {
   const path=file
-  const content=file==='changelog.html' ? changelogPage() : readFileSync(path,'utf8')
+  const content=readFileSync(path,'utf8')
   if(/owner-profile|chatgpt\.site|saudkw|10006095|data:image\/(?:png|jpeg|webp)|\/workspace\//i.test(content)) throw new Error('Unexpected content in '+file)
   // Refresh the whole module graph together when the beta version changes.
   if (/\.(html|js)$/.test(file)) {
@@ -17,6 +17,7 @@ for (const file of files.split(' ')) {
     writeFileSync(out+'/'+file,tagged)
   } else copyFileSync(path,out+'/'+file)
 }
+writePatches(out)
 // Use the same module graph as local tests, including the WebAuthn verifier.
 import {build} from 'esbuild'
 await build({

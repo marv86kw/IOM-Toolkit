@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import { changelogPage } from './changelog.mjs'
+import { releases } from './changelog.mjs'
 import { toolkitVersion } from './community-rules.js'
 import { modelGuide } from './model-guide.js'
 import { iterations, samples } from './scoring.js'
@@ -10,8 +10,8 @@ const notes = readFileSync('CHANGELOG.md', 'utf8')
 const readme = readFileSync('README.md', 'utf8')
 
 test('Every version is linkable in launch order and the latest one matches the app', () => {
-  const page = changelogPage()
-  const ids = [...page.matchAll(/<article id="([^"]+)"/g)].map((m) => m[1])
+  const entries = releases()
+  const ids = entries.map((e) => e.id)
   assert.deepEqual(ids.slice(0, 10), [
     'launch',
     'v0.1.0',
@@ -25,18 +25,11 @@ test('Every version is linkable in launch order and the latest one matches the a
     'v0.4.2',
   ])
   assert.equal(ids.at(-1), toolkitVersion)
-  for (const id of ids) assert.ok(page.includes('href="#' + id + '"'))
-  assert.equal(page.match(/id="latest"/g).length, 1)
-  assert.match(page, /SimenB/)
-  assert.match(page, /Block Bonker/)
-  assert.equal(page.match(/<li>/g).length, notes.match(/^- /gm).length)
-  assert.throws(() => changelogPage(notes.replace(toolkitVersion, 'v0.0.0')))
-  assert.throws(() => changelogPage(notes.replace('## v0.1.2', '## v0.1.1')))
-  assert.ok(
-    changelogPage(notes + '\n- <em>Sample</em>\n').includes(
-      '&lt;em&gt;Sample&lt;/em&gt;',
-    ),
-  )
+  assert.match(notes, /SimenB/)
+  assert.match(notes, /Block Bonker/)
+  assert.equal(entries.flatMap((e) => e.items).length, notes.match(/^- /gm).length)
+  assert.throws(() => releases(notes.replace(toolkitVersion, 'v0.0.0')))
+  assert.throws(() => releases(notes.replace('## v0.1.2', '## v0.1.1')))
 })
 
 test('README links resolve and public notes exclude operations instructions', () => {

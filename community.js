@@ -9,15 +9,23 @@ function pageName() {
 const feedback = document.getElementById('feedback')
 if (feedback) feedback.onclick = openFeedback
 
-// Keep a search or unsaved edit open while the player browses release notes.
-// The ordinary link also works on its own, including modifier-clicks.
+// Keep active searches and unsaved inputs in place. Load only the small summary on demand.
 if (feedback) {
   const version = document.createElement('a')
+  const key = 'iom-tools:patch-read'
   version.className = 'version'
-  version.href = './changelog'
-  version.textContent = 'Changelog · ' + toolkitVersion
+  version.href = '/patches/'
+  version.textContent = 'Patch notes · ' + toolkitVersion
   version.setAttribute('aria-haspopup', 'dialog')
   feedback.closest('footer').querySelector('a').after(version)
+  function unread() {
+    try {
+      version.classList.toggle('unread', localStorage.getItem(key) !== toolkitVersion)
+    } catch {}
+  }
+  unread()
+  window.addEventListener('storage', unread)
+  window.addEventListener('pageshow', unread)
   version.onclick = async (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button) return
     event.preventDefault()
@@ -25,34 +33,39 @@ if (feedback) {
     dialog.id = 'releaseBox'
     dialog.setAttribute('aria-labelledby', 'releaseTitle')
     dialog.innerHTML = `
-      <div class="note-head"><h2 id="releaseTitle">Changelog</h2>
-      <button type="button" aria-label="Close changelog">×</button></div>
-      <a href="./changelog" target="_blank" rel="noopener">Full history ↗</a>
-      <div class="release-list" aria-live="polite">Loading releases…</div>`
+      <div class="note-head"><h2 id="releaseTitle">Patch notes · ${toolkitVersion}</h2>
+      <button type="button" aria-label="Close patch notes">×</button></div>
+      <div class="brief" aria-live="polite">Loading highlights…</div>
+      <a href="/patches/" target="_blank" rel="noopener">Full notes &amp; all versions ↗</a>`
     document.body.append(dialog)
     dialog.querySelector('button').onclick = () => dialog.close()
     dialog.onclose = () => dialog.remove()
     dialog.showModal()
-    const list = dialog.querySelector('.release-list')
+    const box = dialog.querySelector('.brief')
     try {
-      const response = await fetch('./changelog?v=' + toolkitVersion)
+      const response = await fetch('/patches/summary.json?v=' + toolkitVersion)
       if (!response.ok) throw Error()
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html')
-      const posts = [...page.querySelectorAll('.history-posts article')]
-      if (!posts.length) throw Error()
-      list.replaceChildren()
-      for (const post of posts) {
-        const row = document.createElement('details')
-        const summary = document.createElement('summary')
-        const label = document.createElement('b')
-        label.textContent = post.querySelector('.edition a').textContent
-        summary.append(label, post.querySelector('h2').textContent)
-        row.append(summary, post.querySelector('ul'))
-        row.open = post === posts.at(-1)
-        list.append(row)
+      const entry = await response.json()
+      if (entry.id !== toolkitVersion || !entry.summary.length) throw Error()
+      const heading = document.createElement('h3')
+      heading.textContent = entry.title
+      const list = document.createElement('ul')
+      for (const text of entry.summary) {
+        const item = document.createElement('li')
+        item.textContent = text
+        list.append(item)
+      }
+      const why = document.createElement('p')
+      why.textContent = entry.why
+      box.replaceChildren(heading, list, why)
+      if (dialog.open) {
+        version.classList.remove('unread')
+        try {
+          localStorage.setItem(key, toolkitVersion)
+        } catch {}
       }
     } catch {
-      list.textContent = 'Could not load release notes. Try the full history link.'
+      box.textContent = 'Could not load highlights. Open the full notes below.'
     }
   }
 }

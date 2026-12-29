@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { archive, buildPatches, mediaPath, note, page } from './patches.mjs'
+import { releases } from './changelog.mjs'
+import { toolkitVersion } from './community-rules.js'
+
+test('Every engineering release has a readable player note with its own share URL', () => {
+  const { pages, media } = buildPatches()
+  const entries = archive()
+  assert.equal(entries[0].id, toolkitVersion)
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    releases()
+      .reverse()
+      .map((e) => e.id),
+  )
+  const latest = JSON.parse(pages.get('patches/summary.json'))
+  assert.equal(latest.id, toolkitVersion)
+  assert.equal(latest.title, entries[0].title)
+  assert.ok(!pages.get('patches/summary.json').includes('images/'))
+  for (const entry of entries) {
+    const url = '/patches/' + entry.id + '/'
+    const html = pages.get(url.slice(1) + 'index.html')
+    assert.ok(html.includes('property="og:url" content="https://iom-tools.pages.dev' + url + '"'))
+    assert.ok(html.includes('data-copy="https://iom-tools.pages.dev' + url + '"'))
+    assert.ok(html.includes('property="og:description"'))
+    const poster = html.match(
+      /property="og:image" content="https:\/\/iom-tools.pages.dev\/patches\/([^"]+)/,
+    )[1]
+    assert.ok(media.has(poster))
+    const png = readFileSync(mediaPath(poster))
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630])
+    assert.ok(pages.get('changelog.html').includes('href="' + url + '"'))
+    assert.ok(!html.includes('owner_lab_reports'))
+    assert.doesNotMatch(html, /1000609|@gmail|IOM-96-|\/admin|owner key|passkey/i)
+    assert.doesNotMatch(entry.title, /\[.*\]/)
+    assert.equal((html.match(/<h1>/g) || []).length, 1)
+  }
+  assert.ok(!pages.get('patches/index.html').includes('passkey'))
+})
+test('Notes escape plain text and reject unsupported file paths, empty summaries and broken tables', () => {
+  const base = '# Test <em>x</em>\n\n- One\n- Two\n\n> Why\n\n'
+  const untrusted = note(base + '### More\n\n<script>Hi</script>', 'test')
+  assert.ok(page([untrusted], 'test').includes('&lt;em&gt;'))
+  assert.match(untrusted.html, /&lt;script&gt;/)
+  for (const invalid of [
+    '![x](../file.json)',
+    '![x](patch-../../file.png)',
+    '![x](https://example.com/file.jpg)',
+    '| A | B |\n| --- | --- |\n| C |',
+    '![x](patch-something.svg)',
+  ])
+    assert.throws(() => note(base + invalid, 'test'))
+  assert.throws(() => note('# Missing', 'test'))
+  const gif = note(base + '![Show motion](patch-motion.gif)', 'test')
+  assert.ok(gif.html.includes('Open recording') && !gif.html.includes('<img'))
+})
+test('Gleaming walkthrough matches its own 16 displayed block rewards', () => {
+  const r = archive().find((r) => r.id === 'v0.6.0')
+  const cells = [...r.html.matchAll(/<td>(\d+)<\/td><td>([0-9,.]+)<\/td>/g)]
+  assert.equal(
+    cells.reduce((n, m) => n + Number(m[1]), 0),
+    16,
+  )
+  const xp = cells.reduce((n, m) => n + Number(m[1]) * Number(m[2].replaceAll(',', '')), 0)
+  assert.equal(xp.toFixed(3), '7957.323')
+  assert.equal((xp * 5.07).toFixed(3), '40343.628')
+  assert.match(r.html, /7,957\.323/)
+  assert.match(r.html, /40,343\.628/)
+})

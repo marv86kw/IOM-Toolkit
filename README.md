@@ -2,7 +2,7 @@
 
 A community Archaeology simulator and build planner for **Idle Obelisk Miner**. Compare your current stat split with other builds, estimate how many ticks a new record might take, and decide what to buy next.
 
-[Open IOM Tools](https://iom-tools.pages.dev/#optimizer) · [Changelog](CHANGELOG.md) · [How the model works](https://iom-tools.pages.dev/?model) · [Test data](https://iom-tools.pages.dev/pilot)
+[Open IOM Tools](https://iom-tools.pages.dev/#optimizer) · [Patch notes](https://iom-tools.pages.dev/patches/) · [Technical changelog](CHANGELOG.md) · [How the model works](https://iom-tools.pages.dev/?model) · [Test data](https://iom-tools.pages.dev/pilot)
 
 ## Choose a goal
 
@@ -36,7 +36,7 @@ For a deeper check, [run a local reward study](BENCHMARK.md) on an example or a 
 
 ## Release history
 
-[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [Latest changes](https://iom-tools.pages.dev/changelog#latest)
+[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [Latest patch notes](https://iom-tools.pages.dev/patches/)
 
 The [full changelog](CHANGELOG.md) covers launch and every numbered beta release. It includes SimenB’s Obelisk and Founder changes and the [Block Bonker fix](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69). The original Pathfinder used its S200 search limit as the player record. IOM Tools uses your saved highest stage, with the bonus capped at S100.
 
@@ -65,7 +65,7 @@ Open [localhost](http://127.0.0.1:4176). The local server uses a temporary datab
 
 For a reproducible report, include the objective, search depth, iteration count, seed from **Search details**, and expected and observed results. Use **Feedback** on the site. Keep personal saves and screenshots out of public reports.
 
-Release notes live in [CHANGELOG.md](CHANGELOG.md). Add a section there and update the version in [community-rules.js](community-rules.js). The site builds its [changelog page](https://iom-tools.pages.dev/changelog) from that file.
+Keep engineering details in [CHANGELOG.md](CHANGELOG.md). Write one short Markdown file per release for players. See the [patch notes guide](PATCHES.md) and [template](PATCH-TEMPLATE.md).
 
 ## Credits
 

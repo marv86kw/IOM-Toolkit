@@ -1,6 +1,8 @@
-# IOM Tools changelog
+# IOM Tools technical changelog
 
-[Open the simulator](https://iom-tools.pages.dev/#optimizer) · [Browse releases on the site](https://iom-tools.pages.dev/changelog) · [Source credits](NOTICE.txt) · [Block Bonker patch](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69)
+[Open the simulator](https://iom-tools.pages.dev/#optimizer) · [Player patch notes](https://iom-tools.pages.dev/patches/) · [Source credits](NOTICE.txt) · [Block Bonker patch](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69)
+
+This file tracks changes to simulation rules, input handling, search and reporting. For implementation details, start with [the engine](engine.js), [the screenshot reader](scan.js), [the accuracy checks](accuracy.js) or [the reproducible benchmark](BENCHMARK.md).
 
 ## Launch
 
@@ -103,11 +105,11 @@
 
 **Upgrade screenshots and reward checks** · 29 Dec 2026
 
-- My Game reads Arch level and Highest Stage from miner stats. You can still edit both. The wizard handles percentage rounding near a display boundary and lets you adjust Hestia during the fragment check.
-- Add multiple Upgrades screenshots in one selection or in batches. Review overlapping rows, conflicting ranks and visible MAX readings. When maxed upgrades are hidden, confirm compatible suggestions before applying them.
+- The import wizard reads Arch level and Highest Stage from miner stats. You can still edit both. The wizard handles percentage rounding near a display boundary and lets you adjust Hestia during the fragment check.
+- Merge overlapping upgrade rows across batches, flag rank conflicts, and distinguish visible MAX buttons from hidden ranks that still require confirmation.
 - New replays average reward-only rolls on fixed combat seeds, using the same approach as search. Saved predictions remain unchanged. Model Lab can switch to raw rolls for comparison.
-- Model Lab supports an optional passkey for mobile access. My runs keeps personal comparisons separate from community results. Private reports open with their saved predictions and show combined results across runs.
+- Added WebAuthn verification and isolated personal replay reports from the community sample queue and aggregate counts. Combined results use sums across windows.
 - Model Lab separates XP per fragment from timing differences, shows the effect of abbreviated counters and estimates individual block readouts with full-precision multipliers.
-- Gleaming now multiplies fragments only. The XP balance on a recorded stage rose by about 8K, consistent with the block rewards. Applying Gleaming to XP predicted about 40K. XP Mod still applies.
+- Removed Gleaming from the XP calculation in sampled and expected rewards. The 16-block stage 70 check permits about 7K–9K XP. Summing displayed rewards gives 7.96K, versus 40.34K under the previous rule. XP Mod still applies.
 - Compare the previous Gleaming XP calculation in Model Lab or run the offline benchmark. Previous forecasts remain intact.
 - Improved recognition of compressed 8s and 9s in miner stats and Digsite counters. The Upgrades reader cross-checks conflicting ranks across contrast settings.

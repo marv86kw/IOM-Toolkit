@@ -61,7 +61,7 @@ export function modelGuide(mode, input) {
       <a href="./NOTICE.txt" target="_blank" rel="noopener">Source credits and upstream MIT license ↗</a>
     </details>
     <div class="model-links">
-      <a href="./changelog" target="_blank" rel="noopener">Changelog ↗</a>
+      <a href="/patches/" target="_blank" rel="noopener">Patch notes ↗</a>
       <a href="https://github.com/marv86kw/IOM-Toolkit" target="_blank" rel="noopener">Source on GitHub ↗</a>
     </div>
   </div>`
