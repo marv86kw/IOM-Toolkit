@@ -7,6 +7,7 @@
     <meta name="robots" content="noindex,nofollow" />
     <title>Owner · IOM Tools</title>
     <link rel="stylesheet" href="/admin.css" />
+    <link rel="stylesheet" href="/experiment.css" />
     <script type="module" src="/admin.js"></script>
   </head>
   <body>
@@ -82,6 +83,10 @@
             <select id="version" aria-label="Game version"></select>
             <label><input type="checkbox" id="exact" /> Exact counters only</label>
           </div>
+          <details class="card" id="compareModels" hidden>
+            <summary>Compare models · v0.5.1 vs v0.6.0</summary>
+            <div id="experiment"></div>
+          </details>
           <div id="results" aria-live="polite"></div>
           <div class="flex head" id="drill">
             <h2>Reward trends</h2>

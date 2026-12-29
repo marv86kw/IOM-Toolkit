@@ -1,3 +1,4 @@
+import { mountExperiment } from './experiment-ui.js'
 import { upgrades } from './tables.js'
 import { readings } from './infer.js'
 import { ratingReasons, toolkitVersion } from './community-rules.js'
@@ -145,7 +146,15 @@ async function api(action, obj) {
   if (!response.ok) throw Error('Request failed. Refresh before retrying.')
   return response.json()
 }
+let releaseComparison
+function clearExperiment() {
+  releaseComparison?.()
+  releaseComparison = null
+  $('compareModels').hidden = true
+  $('compareModels').open = false
+}
 function lock() {
+  clearExperiment()
   const previous = token
   revision++
   promptController?.abort()
@@ -476,6 +485,7 @@ const label = (r) =>
         : 'waiting'
     : r.status
 function select(page, preserve = false) {
+  clearExperiment()
   worker?.terminate()
   tab = page
   if (!preserve && (page === 'models' || location.hash === '#models'))
@@ -822,6 +832,27 @@ function analyze(event) {
       : inbox.samples
           .filter((r) => r.status === 'accepted')
           .map((r) => ({ seq: r.seq, status: r.status, date: r.date, submission: r.submission })))
+  if (event?.target !== $('reward')) {
+    const wasOpen =
+      $('compareModels').open && [$('version'), $('exact'), $('source')].includes(event?.target)
+    clearExperiment()
+    if (records.length) {
+      $('compareModels').hidden = false
+      $('compareModels').open = wasOpen
+      const scope = practice
+        ? 'Practice · synthetic'
+        : localReport
+          ? (localReport.stored ? 'My runs' : 'Local report') +
+            (localReport.reconstructed ? ' · reconstructed' : '')
+          : 'Accepted community runs'
+      releaseComparison = mountExperiment($('experiment'), {
+        records,
+        source: scope,
+        exact,
+        version,
+      })
+    }
+  }
   const saved = new Set(
     records.map((r) => predictionSource(r.submission.windows[0])).filter(Boolean),
   )
