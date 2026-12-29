@@ -12,12 +12,12 @@ import { keys, names, ores, blockIDs } from './tables.js'
 
 const $ = (id) => document.getElementById(id)
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
-const label = { push: 'Floor push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards' }
+const label = { push: 'Stage push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards' }
 const colors = ['#ff8a72', '#54d6ac', '#65baff', '#ba97ff', '#f6cd65', '#f598e6', '#a084d6']
 const tier = (i) => 1 + Math.floor(i / 7)
 function blockLabel(i) {
   const [first, last] = blockRange(i, p.asc)
-  return ores[i % 7] + ' T' + tier(i) + ' · F' + first + (isFinite(last) ? '–' + last : '+')
+  return ores[i % 7] + ' T' + tier(i) + ' · S' + first + (isFinite(last) ? '–' + last : '+')
 }
 let notice
 const { profile, saved: loaded, key: storage } = await loadProfile(notify)
@@ -60,7 +60,7 @@ function go(section) {
   else location.hash = section
 }
 function header(profile = p) {
-  const badge = profile.source
+  const badge = /^v?\d+\./.test(profile.source) ? 'Game ' + profile.source : profile.source
   $('hero').innerHTML =
     '<div class="heroTitle"><h1>' +
     (location.hash === '#game'
@@ -108,17 +108,105 @@ function exportData(profile) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
+let gameEditor,
+  openImport = false,
+  saveTarget
+function leaveEditor(url = '#optimizer') {
+  gameEditor?.remember()
+  gameEditor = null
+  location.href = url
+}
 function edit(initial) {
   header(initial)
   const save = (next) => {
     persist(next)
-    go('optimizer')
-    if (saved) notify('Saved on this device')
+    if (!saved) return
+    leaveEditor(saveTarget)
+    notify('Saved on this device')
   }
-  editor($('game'), initial, save, () => go('optimizer'), exportData, notify, modal, header)
+  gameEditor = editor(
+    $('game'),
+    initial,
+    save,
+    () => askToLeave('#optimizer'),
+    exportData,
+    notify,
+    modal,
+    header,
+    !openImport,
+  )
+  openImport = false
 }
+
+function askToLeave(url) {
+  if (!gameEditor.dirty()) return leaveEditor(url)
+  if ($('dialog').open) return
+  modal(
+    'Save changes?',
+    `<p>Your game has unsaved edits.</p>
+    <div class="draft-actions">
+      <button id="stayGame" class="quiet">Keep editing</button>
+      <button id="discardGame" class="quiet">Discard</button>
+      <button id="saveAndLeave" class="primary">Save game</button>
+    </div>`,
+  )
+  $('stayGame').onclick = () => $('dialog').close()
+  $('discardGame').onclick = () => {
+    $('dialog').close()
+    leaveEditor(url)
+  }
+  $('saveAndLeave').onclick = () => {
+    $('dialog').close()
+    saveTarget = url
+    try {
+      $('game').requestSubmit()
+    } finally {
+      saveTarget = undefined
+    }
+  }
+}
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href]')
+  if (
+    !gameEditor ||
+    !link ||
+    link.target ||
+    link.hasAttribute('download') ||
+    e.defaultPrevented ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.shiftKey ||
+    e.altKey ||
+    e.button
+  )
+    return
+  if (link.href === location.href) return
+  e.preventDefault()
+  askToLeave(link.href)
+})
+window.addEventListener('beforeunload', (e) => {
+  if (!gameEditor?.dirty() && !document.querySelector('dialog[open] #setup')) return
+  e.preventDefault()
+  e.returnValue = true
+})
+window.addEventListener('pagehide', () => gameEditor?.remember())
 let exitPlanner, temporaryBasis
 function route() {
+  if (gameEditor) {
+    if (location.hash === '#game') return
+    if ($('dialog').open) {
+      history.replaceState(history.state, '', '#game')
+      return
+    }
+    if (gameEditor.dirty()) {
+      const next = location.href
+      history.replaceState(history.state, '', '#game')
+      askToLeave(next)
+      return
+    }
+    gameEditor.remember()
+    gameEditor = null
+  }
   exitPlanner?.()
   exitPlanner = null
   const planning = location.hash === '#planner'
@@ -182,12 +270,14 @@ function modal(title, body) {
 $('about').onclick = () =>
   modal(
     'Model & credits',
-    '<p>Floor push maximizes the average floor reached before stamina runs out. Farming divides total rewards by ticks or Archaeology minutes, including failed digs. Each timed swing is one tick. Extra Quake and crosshair damage cost no extra ticks. Efficiency scores weighted fragments. Advanced changes the weights and yield unit.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
+    '<p>Stage push maximizes the average stage reached before stamina runs out. Farming divides total rewards by ticks or Archaeology minutes, including failed digs. Each timed swing is one tick. Extra Quake and crosshair damage cost no extra ticks. Efficiency scores weighted fragments. Advanced changes the weights and yield unit.</p><p>Cards & shards counts the chosen blocks. Actual drops depend on unlocks and chance. Dino changes idol caps only. Game speed is separate from Archaeology time.</p><p>Results are estimates. Supported inputs are listed in My Game. Stats exports omit the Archaeology build.</p><p>Independent community tool. Mining model adapted from lobogrande and contributors under MIT. Search inspired by CIFI Toolkit.</p><a class="link" href="./NOTICE.txt" target="_blank" rel="noopener">Source & license</a>',
   )
 $('import').onclick = () => {
   // Keep any unfinished paste, corrections and screenshots in this draft.
-  if (location.hash !== '#game') go('game')
-  else {
+  if (location.hash !== '#game') {
+    openImport = true
+    go('game')
+  } else {
     $('importTitleMain').scrollIntoView({ block: 'start' })
     $('importTitleMain').focus({ preventScroll: true })
   }
@@ -416,7 +506,7 @@ function progress(r) {
   $('tickCount').textContent = number(r.ticks) + ' ticks'
   if (r.leader) {
     $('liveSplit').innerHTML =
-      '<h3>Stage leader</h3><div class="miniBars">' +
+      '<h3>Search leader</h3><div class="miniBars">' +
       r.leader.stats
         .map(
           (n, i) =>
@@ -445,7 +535,7 @@ function results(r) {
     changed = b.stats.some((v, i) => v !== p.stats[i])
   const change = (v) =>
     kind === 'push'
-      ? number(v, 2) + ' floors'
+      ? number(v, 2) + ' stages'
       : value(v) + (r.goal.basis === 'ticks' ? ' / 1k ticks' : ' / min')
   const duration = r.duration
   const none = Math.max(a.score, b.score) === 0
@@ -487,6 +577,9 @@ function results(r) {
     number(b.n) +
     ' iterations each</span></div>' +
     bars(b.stats, true) +
+    (r.better && r.tied
+      ? '<p class="sub">Two finalists performed similarly. Either split may work.</p>'
+      : '') +
     '<section id="projected"></section>' +
     '<details><summary>Search details</summary><p class="sub">Approx. 95% range for the change &nbsp; ' +
     change(r.delta - r.margin) +
@@ -496,7 +589,10 @@ function results(r) {
     number(r.ticks) +
     ' simulated ticks · Seed ' +
     r.seed +
-    '</p></details>' +
+    '</p><p class="sub">Compared ' +
+    r.verified +
+    ' alternatives with your build on fresh digs. XP, loot and Gleaming bonuses use their expected values. Combat and stamina are sampled.</p>' +
+    '<button class="quiet" id="independent">Run with a different seed</button></details>' +
     '<a class="planLink" href="#planner">' +
     icon('layers') +
     (baselineOf(r, p) ? 'Use this baseline in Planner' : 'Open upgrade planner') +
@@ -510,6 +606,7 @@ function results(r) {
     ' s</span>' +
     (r.better ? '<button class="primary" id="use">Use build</button>' : '') +
     '</div>'
+  $('independent').onclick = () => runSearch(crypto.getRandomValues(new Uint32Array(1))[0])
   projections($('projected'), p, r, preferences)
   $('copy').onclick = async () => {
     const line =
@@ -547,7 +644,8 @@ function results(r) {
       }
     }
 }
-$('run').onclick = () => {
+$('run').onclick = () => runSearch(27013)
+function runSearch(seed) {
   if (worker) {
     stop()
     return
@@ -587,7 +685,7 @@ $('run').onclick = () => {
       goal: activeGoal(),
       iterations: Number($('iterations').value),
       mode,
-      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      seed,
     })
   } catch (e) {
     stop()

@@ -1,3 +1,4 @@
+import { imageTarget } from './paste.js'
 import { pixels } from './pilot-read.js'
 import { rowChoices, upgradeRows, combineRows } from './upgrade-reader.js'
 import { upgrades, blockIDs, ores } from './tables.js'
@@ -5,6 +6,7 @@ import { readings } from './infer.js'
 import { cleanCorrections } from './corrections.js'
 
 export const extrasMarkup = `<div class="scan-extras">
+  <button type="button" class="quiet" data-paste-image>Paste screenshot</button>
   <button type="button" class="quiet" id="addRows">+ Upgrades screenshots</button>
   <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden id="rowFiles">
   </div><div id="extraStatus" role="status" class="sub"></div>`
@@ -16,9 +18,13 @@ export function extraScans(form, p, info, modal, done) {
   status.textContent = count ? count + ' upgrades checked' : ''
   const load = (button, input, read) => {
     $(button).onclick = () => $(input).click()
-    $(input).onchange = async (e) => {
+    $(input).onchange = (e) => {
       const files = Array.from(e.target.files)
       e.target.value = ''
+      consume(files)
+    }
+    imageTarget($(button), 'Upgrades', consume)
+    async function consume(files) {
       if (!files.length) return
       const controls = Array.from(
         form.querySelectorAll('input:enabled,button:enabled,select:enabled,textarea:enabled'),
@@ -57,9 +63,7 @@ export function extraScans(form, p, info, modal, done) {
       }
     }
     if (!samples.length)
-      throw Error(
-        'No complete upgrade rows for this level. Check Arch level and Ascension, or fill manually.',
-      )
+      throw Error('No matching upgrade rows. Check highest stage, Arch level and Ascension.')
     status.textContent = count ? count + ' upgrades checked' : ''
     const previous = Object.entries(info.rows).map(([k, level]) => ({
       id: +k,
@@ -188,6 +192,8 @@ export function correctionPanel() {
       p.level +
       ', Ascension ' +
       p.asc +
+      ', highest stage ' +
+      p.record +
       ' and tool version. No screenshots or game JSON.</p>'
     for (const { kind, key, before, after, choices, evidence } of items) {
       const line = document.createElement('div')
@@ -232,6 +238,7 @@ export function correctionPanel() {
           consent: true,
           id,
           level: p.level,
+          record: p.record,
           asc: p.asc,
           items,
         }

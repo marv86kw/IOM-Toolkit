@@ -1,4 +1,4 @@
-import { upgrades, blockIDs, requiredLevel } from './tables.js'
+import { upgrades, blockIDs, requiredStage } from './tables.js'
 import { upCap } from './player.js'
 
 // A strict numeric allowlist. No profile, raw JSON, identifiers or files.
@@ -33,7 +33,7 @@ const statLimits = {
   gleamMult: 1e4,
 }
 export function cleanCorrections(data) {
-  const { id, level, asc, items } = data
+  const { id, level, record, asc, items } = data
   const numberIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max
   const reject = () => {
     throw Error('Invalid correction.')
@@ -45,6 +45,7 @@ export function cleanCorrections(data) {
     !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) ||
     !numberIn(level, 999) ||
     !level ||
+    (record !== undefined && (!numberIn(record, 999) || !record)) ||
     !numberIn(asc, 2) ||
     !Array.isArray(items) ||
     !items.length ||
@@ -73,7 +74,7 @@ export function cleanCorrections(data) {
       if (
         !/^\d{1,2}$/.test(key) ||
         !Object.hasOwn(upgrades, key) ||
-        level < (requiredLevel[key] || 0)
+        (record !== undefined && record < (requiredStage[key] || 0))
       )
         reject()
       max = upCap({ asc, level }, key)

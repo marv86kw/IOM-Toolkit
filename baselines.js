@@ -113,7 +113,7 @@ export function matches(p, role, entry, weights) {
   )
 }
 
-const storage = 'iom-tools:baselines:v1'
+const storage = 'iom-tools:baselines:v2'
 let memory
 function read(p) {
   let data = memory

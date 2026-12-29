@@ -14,7 +14,7 @@ function screen(p, rage = false) {
 }
 
 test('An early profile can be recovered without assuming that any upgrade is maxed', () => {
-  const p = { ...blank(), level: 3, stats: [3, 0, 0, 0, 0, 0, 0] }
+  const p = { ...blank(), level: 3, record: 3, stats: [3, 0, 0, 0, 0, 0, 0] }
   const observed = { stamina: 106, damage: 15, armorPen: 1, xp: 1.14, xpChance: 0.1, frag: 1.04 }
   const r = infer(p, observed)
   assert.deepEqual(r.fixed, { 3: 3, 4: 2, 5: 2, 9: 2, 10: 1, 11: 2 })
@@ -26,7 +26,7 @@ test('An early profile can be recovered without assuming that any upgrade is max
 })
 
 test('One additional known upgrade separates identical damage totals', () => {
-  const p = { ...blank(), level: 6 }
+  const p = { ...blank(), level: 6, record: 6 }
   const r = infer(p, { damage: 14 })
   assert.deepEqual(r.domains[9], [0, 2, 4])
   assert.deepEqual(r.domains[15], [0, 1, 2])
@@ -49,7 +49,7 @@ test('Invalid, contradictory or missing readings never produce inferred levels',
 })
 
 test('Gleaming floor upgrades multiply the base 3× bonus by the level percentage', () => {
-  const p = { ...blank(), asc: 2, level: 65, up: { 46: 21 } }
+  const p = { ...blank(), asc: 2, level: 65, record: 45, up: { 46: 21 } }
   assert.equal(+player(p).gleamMult.toFixed(2), 4.89)
   assert.equal(infer(p, { gleamMult: 4.89 }).fixed[46], 21)
 })
@@ -58,7 +58,7 @@ test('Predicted domains retain the real levels across progression and temporary 
   let seed = 487
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
   for (const level of [1, 3, 4, 5, 7, 9, 12, 18, 24, 32, 46, 59, 70, 90, 96]) {
-    const p = { ...blank(), level, asc: level < 32 ? 0 : level < 70 ? 1 : 2 }
+    const p = { ...blank(), level, record: level, asc: level < 32 ? 0 : level < 70 ? 1 : 2 }
     p.stats = [
       Math.ceil(level / 3),
       Math.floor(level / 3),
@@ -68,11 +68,11 @@ test('Predicted domains retain the real levels across progression and temporary 
       0,
       0,
     ]
+    if (p.asc) p.record=Math.max(level,47)
     for (const k of available(p)) p.up[k] = Math.floor(rand() * (upCap(p, k) + 1))
     if (p.asc) {
       p.ext.totalInf = 118
       p.ext.bonker = 1
-      p.record = 47
       p.cards = { com1: 4, rare1: 4, epic1: 4, leg1: 4 }
     }
     const rage = level % 2 === 1
@@ -148,7 +148,7 @@ test('Import review isolates a mismatch, keeps the reading and retries with corr
 })
 
 test('Inferred, confirmed and pending levels count each active upgrade once', () => {
-  const p = { ...blank(), level: 6, up: { 3: 2 } }
+  const p = { ...blank(), level: 6, record:6, up: { 3: 2 } }
   const original = structuredClone(p)
   const result = reviewLevels(p, { damage: 14 }, { answers: { 9: 2 } })
   assert.deepEqual(result.confirmed, [9])

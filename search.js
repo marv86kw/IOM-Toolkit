@@ -38,11 +38,11 @@ export function generate(p, count, rand) {
   return [...candidates.values()]
 }
 
-function neighbors(leaders, p, count) {
+function neighbors(leaders, p, count, steps = [1, 2, 4, 8]) {
   const list = new Map(leaders.map((s) => [s.join(','), s]))
   const limits = caps(p)
   // Interleave leaders so the first promising split cannot use up the search.
-  for (const step of [1, 2, 4, 8])
+  for (const step of steps)
     for (let offset = 1; offset <= 7; offset++)
       for (let donor = 0; donor <= 7; donor++) {
         const to = (donor + offset) % 7
@@ -60,7 +60,7 @@ function neighbors(leaders, p, count) {
 }
 
 export function measure(p, stats, goal, seed, n, retain = false, advance) {
-  const run = prepare(p, stats),
+  const run = prepare(p, stats, true),
     reward = objective(goal, p.asc)
   const units = [],
     times = [],
@@ -126,7 +126,7 @@ export function measure(p, stats, goal, seed, n, retain = false, advance) {
 }
 
 // Paired differences in floor reached, or linearized ratios of totals for farming.
-// Only the winner and the current build see these fresh seeds.
+// The last pass pairs each finalist with the current build on fresh seeds.
 export function compare(current, pick, kind, z = 1.96) {
   const n = pick.n,
     delta = pick.score - current.score
@@ -144,7 +144,7 @@ export function compare(current, pick, kind, z = 1.96) {
       : pick.units.filter(Boolean).length >= 5
   return { delta, margin, better: delta > margin && enough }
 }
-export function optimize({ profile: p, goal, mode, seed, iterations }, notify = () => {}) {
+export function optimize({ profile: p, goal, mode, seed = 27013, iterations }, notify = () => {}) {
   validate(p)
   if (!['push', 'xp', 'frag', 'block'].includes(goal.kind) || !Object.hasOwn(modes, mode))
     throw Error('Invalid search')
@@ -166,7 +166,14 @@ export function optimize({ profile: p, goal, mode, seed, iterations }, notify = 
     iterations === undefined ? [1, 4, 6, 7].map((i) => modes[mode][i]) : samples(mode, iterations)
   let x = seed >>> 0
   const random = () => (x = (Math.imul(1664525, x) + 1013904223) >>> 0) / 4294967296
-  const initial = generate(p, size, random)
+  // Reserve space for nearby changes to the saved build. Random draws alone
+  // often miss a one-point improvement even with a large verification budget.
+  const initial = neighbors([p.stats], p, Math.floor(size / 3), [1, 2])
+  const seen = new Set(initial.map((v) => v.join(',')))
+  for (const split of generate(p, size, random)) {
+    if (initial.length === size) break
+    if (!seen.has(split.join(','))) initial.push(split)
+  }
   const ids = new Map(),
     index = (s) => {
       const key = s.join(',')
@@ -223,13 +230,37 @@ export function optimize({ profile: p, goal, mode, seed, iterations }, notify = 
       if (leaders.length < k && leaders.every((s) => distance(r.stats, s) >= gap))
         leaders.push(r.stats)
   if (!leaders.some((s) => distance(s, p.stats) === 0)) leaders.push(p.stats)
-  const nearby = neighbors(leaders, p, local)
+  // Prioritize one-point moves from the leader before mixing alternatives.
+  // Preserve strong near-ties that a diversity filter alone would remove.
+  const core = neighbors([wide[0].stats], p, Math.floor(local / 2), [1])
+  const nearby = Array.from(
+    new Map(
+      [
+        ...leaders,
+        ...wide.slice(0, k).map((r) => r.stats),
+        ...core,
+        ...neighbors(leaders, p, local),
+      ].map((v) => [v.join(','), v]),
+    ).values(),
+  ).slice(0, local)
   const fine = evaluate(nearby, 1, n2).sort(rank)
   const best = fine.slice(0, finalists).map((r) => r.stats)
   if (!best.some((s) => distance(p.stats, s) === 0)) best.push(p.stats)
   const shortlist = evaluate(best, 2, n3).sort(rank)
-  const [current, pick] = evaluate([p.stats, shortlist[0].stats], 3, n4, true)
-  const diff = compare(current, pick, goal.kind)
+  // Independent verification on common seeds, correcting the two tests
+  // against current with Bonferroni. Do not spend a trial on a duplicate.
+  const candidates = shortlist.filter((r) => distance(p.stats, r.stats) > 0).slice(0, 2)
+  const [current, ...checks] = evaluate([p.stats, ...candidates.map((r) => r.stats)], 3, n4, true)
+  const z = checks.length === 2 ? 2.241403 : 1.96
+  const compared = checks
+    .sort(rank)
+    .map((row) => ({ row, test: compare(current, row, goal.kind, z) }))
+  const bestVerified = compared.find((t) => t.test.better)
+  const pick =
+    bestVerified?.row ?? (checks[0]?.score > current.score ? checks[0] : structuredClone(current))
+  const diff = bestVerified?.test ?? compare(current, pick, goal.kind, z)
+  const tied = checks.length === 2 && !compare(checks[1], checks[0], goal.kind).better
+  const verified = checks.length
   for (const r of [current, pick]) {
     if (
       goal.kind === 'push' ||
@@ -240,5 +271,18 @@ export function optimize({ profile: p, goal, mode, seed, iterations }, notify = 
     delete r.times
     delete r.floors
   }
-  return { current, pick, ...diff, runs, ticks, count: ids.size, shortlist, seed, goal, mode }
+  return {
+    current,
+    pick,
+    ...diff,
+    tied,
+    verified,
+    runs,
+    ticks,
+    count: ids.size,
+    shortlist,
+    seed,
+    goal,
+    mode,
+  }
 }

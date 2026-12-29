@@ -84,7 +84,7 @@ The simulator includes adapted MIT-licensed work. See NOTICE.txt.
 ## Bring your own build
 
 1. Choose **Import my stats**. My Game opens with the JSON paste box, miner stats and block cards. You can also choose an IOM Tools backup.
-2. In **My Game**, set the Archaeology level, highest floor, ascension, speed pool, current allocation, upgrades, cards and missing bonuses. Choose **Save game**. The profile stays in this browser on this device. **Export JSON** creates a portable backup.
+2. In **My Game**, set the Archaeology level, highest stage, ascension, speed pool, current allocation, upgrades, cards and missing bonuses. Choose **Save game**. The profile stays in this browser on this device. **Export JSON** creates a portable backup.
 3. Choose an objective and search depth. Only fragments and cards require a selection. Compare the candidate with your current allocation. **Use build** changes the local profile only. You can undo that change immediately.
 
 Game stats exports through v2.2.66 can provide Obelisk, two idols, two pet ranks, Lynx, two skill flags, Geoduck unlock, W4 Quest 22, gilded statues, Kromak and the external infernal multiplier. Main mining floor and speed are deliberately ignored. Pet ranks use −1 for locked. Confirm the Mythic chest count if asked. Multiple counts can produce the same displayed bonus. An imported external infernal multiplier takes precedence over its components. Editing a component switches to calculation.
@@ -101,7 +101,7 @@ Ascension I and II require at least OB66. Higher levels stay unchanged. If the t
 
 One timed attack costs one tick. The simulation counts ticks before resolving crosshair damage. Simultaneous Quake effects add no extra tick. Flurry and the speed pool shorten the elapsed time of a tick. Planner charges the expected ticks for whole digs, updates rates at each step and displays ticks in thousands (K) from 1,000 onward.
 
-Farming defaults to yield per 1,000 ticks. **Advanced** can switch the search to Archaeology minutes. Both calculate a ratio of total rewards to total exposure, including failures. Changing the period on the results table only changes the display. A dig is one full stamina cycle. The max floor is the highest one seen in the final sample.
+Farming defaults to yield per 1,000 ticks. **Advanced** can switch the search to Archaeology minutes. Both calculate a ratio of total rewards to total exposure, including failures. Changing the period on the results table only changes the display. A dig is one full stamina cycle. The max stage is the highest one seen in the final sample.
 
 **Fragments** starts on **Efficiency**. The score is the sum of the six fragment quantities multiplied by their respective weights, divided by the chosen exposure. Dirt has zero fragment drops. Balanced uses approximate square roots of tier 1 XP relative to Common, rounded for convenience. These are adjustable preferences, with no claim of in-game exchange value.
 
@@ -115,14 +115,15 @@ Custom weights are stored locally. At least one available rarity needs positive 
 
 ## Planner
 
-### Farm + Push (v0.3.0)
+### Farm + Push (v0.4.0)
 
 Plan one to five levels, default three. Enter current balances and XP within this level under **Balances & XP**. Empty fields start at zero. No route changes the saved game.
 
-- Finish **Floor push** and **Fragments → Efficiency** per 1,000 ticks in Archaeology, or let **Build plan** run a Quick search for each missing build. Only the recommended build (or the retained current build) from fresh verification is stored. Changing the record, level, ascension, speed pool, bonuses, upgrades or cards invalidates both. Fragment weights affect only Farm. Changing the active allocation preserves compatible baselines.
-- Each step spends estimated ticks for whole digs and credits XP and all six fragment types to one balance. Each upgrade debits its own currency. Purchases compete over the remaining XP horizon. Two shortlisted ranks are retested on 40 paired digs after a six-pair screen. The route allows four regular purchases plus Stat Points per level. Each new point from a purchase or level is tried in every legal stat on both builds, with a fresh retest of the two leading options. Earlier points stay allocated. Changed states use 96 new digs per build. This is a forward estimate with a 60-event limit.
-- Push gets one attempt window per level, up to 20% of the remaining estimated farm ticks, only if it can beat the record forecast from farming alone. At least five simulated digs must support the floor. The lower Wilson endpoint for per-dig success must give at least the selected chance of reaching it once across the charged independent attempts. Record-dependent bonuses update on the next step. The peak range uses the empirical distribution of the maximum over those attempts.
-- Farm and Push each default to 85%. **Builds** shows approximate confidence intervals for weighted reward per 1K ticks and average floor. Farm uses the standard error of the ratio of totals. Push also shows a Wilson interval for beating the record in one dig. Each setting controls the paired upgrade comparisons for its build. These intervals describe Monte Carlo uncertainty at a single state. They exclude model error and uncertainty accumulated over the full route.
+- Finish **Stage push** and **Fragments → Efficiency** per 1,000 ticks in Archaeology, or let **Build plan** run a Quick search for each missing build. Only the recommended build (or the retained current build) from fresh verification is stored. Changing the record, level, ascension, speed pool, bonuses, upgrades or cards invalidates both. Fragment weights affect only Farm. Changing the active allocation preserves compatible baselines.
+- Each step spends estimated ticks for whole digs and credits XP and all six fragment types to one balance. Each upgrade debits its own currency. Purchases compete over the remaining XP horizon. The planner screens gains in six paired digs, retests promising ranks in groups of three on 40 fresh pairs, and favors supported relative gains with lower cost and less waiting. A usable stat point is a fallback if no other rank demonstrates a gain. Each new point is tested on every legal stat on both builds. The two leading choices are retested. Existing allocations stay in place. Changed states use 96 new digs per build.
+- At each decision the planner compares farming to the next level, pushing now and farming to fund an upgrade first. It favors a higher supported stage, then weighted fragments per tick. A push can occupy the whole level. It stops to buy a funded upgrade, unlock a shop row, apply a Bonker increase, handle speed depletion or level up. Ranks are limited by actual caps and balances. It replans from each new state. This is a rolling forecast and can miss routes requiring several individually weak upgrades.
+- At least five simulated digs must support a new stage. The lower Wilson endpoint for per-dig success must give at least the selected chance of reaching it once across the charged independent attempts. The peak range uses the empirical distribution of the maximum over those attempts.
+- Farm and Push each default to 85%. **Builds** shows approximate confidence intervals for weighted reward per 1K ticks and average stage. Farm uses the standard error of the ratio of totals. Push also shows a Wilson interval for beating the record in one dig. Each setting controls the paired upgrade comparisons for its build. These intervals describe Monte Carlo uncertainty at a single state. They exclude model error and uncertainty accumulated over the full route.
 - **Route** shows incremental ticks. Expand a step for its split and cumulative ticks. **Income** lists credits, spending and closing balances. **Copy** exports plain text. The last plan and verification summaries are kept in the browser.
 
 ### Single-objective views
@@ -134,14 +135,16 @@ Plan one to five levels, default three. Enter current balances and XP within thi
 - **Compare** shows what the next rank costs, its effect, and the wait at initial rates. Select **First** to simulate that buy even if its gain is uncertain. **Income** shows starting yields and projected remaining balances.
 - Each step samples 120 runs at the projected record and speed. The planner estimates whole runs to fund each purchase. All fragment types, XP and speed accrue simultaneously. Level changes, pool exhaustion or purchases trigger another estimate. The route stops after 40 events or, in Next buys, ten projected levels.
 - Candidates are screened on 20 paired runs. Gain divided by (1 + runs needed) favors useful upgrades available sooner. Up to three candidates with nonzero changes plus the player's pinned choice are retested on 120 fresh pairs. Automatic choices must pass the same gain check as the optimizer. These comparisons are estimates and do not establish a globally optimal path.
-- A record change requires a per-run 95% Wilson lower bound of at least 5% and a projected chance of at least 90% over the runs already charged to that step. Reaching one floor covers intermediate floors. New records take effect on the next step. No separate push time is added.
+- A record change requires a per-run 95% Wilson lower bound of at least 5% and a projected chance of at least 90% over the runs already charged to that step. Reaching one stage covers intermediate floors. New records take effect on the next step. No separate push time is added.
 - The XP curve from the reference Pathfinder is an estimate of 10 × 1.2^(level + 1). Fragment costs use two decimal places and the UI rounds large prices up for display. Tick estimates assume average yields. Cards, idols, ascension and other external bonuses are held fixed. Update the profile after changing them.
 
 The planner draws on the [CIFI Hunter Stats Optimizer](https://cifi.mysticdrew.net/) and the upgrade timeline in [CIFI Toolkit](https://www.cifi-toolkit.com/). The cost tables and XP curve derive from the MIT reference identified in the license notice.
 
 ## Finding upgrade levels
 
-In **My Game**, paste your game JSON and add your miner stats and card screenshots. Check **Manual fill** and select **Review stats**. Hestia and Hades are read from the game export when available. Unread fields are highlighted separately from zero values. You can also start from **Enter manually**. Check the level, record, ascension, assigned points and Diggy status. Enrage can be checked automatically. A blank reading is ignored. Zero is a measurement.
+In **My Game**, paste your game JSON and add your miner stats and card screenshots. Choose files or paste images with Ctrl/Command + V or **Paste screenshot**. Choose the destination if several readers are available. Native JSON paste stays separate.
+
+Highest stage and Ascension determine visible upgrades. Gem caps still use Arch level. The Arch Infernal unlock is confirmed separately or inferred from an owned Infernal Arch card. Unseen cards use the first stage for their tier and family. Previously owned cards can carry across Ascension. The tab remembers open sections, filters and scroll position. Unsaved edits trigger a choice before navigating away. Check **Manual fill** and select **Review stats**. Hestia and Hades are read from the game export when available. Unread fields are highlighted separately from zero values. You can also start from **Enter manually**. Check the level, record, ascension, assigned points and Diggy status. Enrage can be checked automatically. A blank reading is ignored. Zero is a measurement.
 
 The local reader matches numeric glyphs and separators on the miner stats and Digsite screens. It reads card border colors in the fixed Archaeology grid. You can correct the grades or restore a backup. Cropping, language, layout and scaling can affect accuracy. Review the recognized values. Images stay on the device. Test data holds the two Digsite images for review until the sample is saved, removed or reset.
 
@@ -159,16 +162,16 @@ An `iom-tools/progress-1` update carries a profile with level, ascension, record
 
 | Objective | Score |
 | --- | --- |
-| Floor push | Highest average floor reached per run. Peak floor is shown separately. |
+| Stage push | Highest average stage reached per run. Peak stage is shown separately. |
 | XP | Total Archaeology XP per selected unit |
 | Fragments | Weighted Efficiency or one rarity across all tiers per selected unit |
 | Cards & shards | Blocks of the exact chosen rarity and tier mined per selected unit |
 
-The last objective measures opportunities for drops, assuming fixed drop odds per eligible block. It makes no prediction about cards or shards awarded. Floor ranges show the first and last possible appearances. Scripted floors can skip a block within a range. Each trial starts at floor 1 with the selected speed pool, runs until stamina is spent and includes time spent on failures. Minutes are Archaeology time. Wall-clock speed, manual resets and long-term evolution of the pool are outside this model.
+The last objective measures opportunities for drops, assuming fixed drop odds per eligible block. It makes no prediction about cards or shards awarded. Stage ranges show the first and last possible appearances. Scripted floors can skip a block within a range. Each trial starts at floor 1 with the selected speed pool, runs until stamina is spent and includes time spent on failures. Minutes are Archaeology time. Wall-clock speed, manual resets and long-term evolution of the pool are outside this model.
 
 ## Search and validation
 
-The worker explores different legal stat allocations, keeps distinct leaders, moves points between neighboring stats, reranks finalists and tests one candidate against the current allocation on fresh paired seeds. Transferred points cannot exceed the caps. Upgrades and bonuses remain fixed. The display counts distinct builds and all simulated runs. The search pattern draws on [CIFI Toolkit](https://cifi-toolkit.com/borge) and [Hunter Simulator](https://cifi.mysticdrew.net/hunter/index.html).
+The worker explores different legal stat allocations, keeps distinct leaders, moves points between neighboring stats, reranks finalists and tests up to two alternatives against the current allocation on fresh paired seeds. The initial search includes moves around the saved allocation. Repeating a search uses the same seed by default. Search details can start an independent rerun. Transferred points cannot exceed the caps. Upgrades and bonuses remain fixed. The display counts distinct builds and all simulated runs. The search pattern draws on [CIFI Toolkit](https://cifi-toolkit.com/borge) and [Hunter Simulator](https://cifi.mysticdrew.net/hunter/index.html).
 
 | Depth | Initial splits, up to | Neighbor group, up to | Fresh trials per build |
 | --- | ---: | ---: | ---: |
@@ -178,12 +181,14 @@ The worker explores different legal stat allocations, keeps distinct leaders, mo
 
 The optimizer accepts 100–20,000 iterations per final build. The first three passes scale with this number via `samples` in `scoring.js`. The count displayed in the controls is an upper bound that includes all passes. Fewer unique builds may be available. Planner uses its own short sampling budgets. The worker streams counts from real simulations, including progress within long tests.
 
-A candidate is recommended only when the paired change exceeds an approximate 95% margin and there are at least five paired runs where the candidate goes deeper for push, or five positive farming trials for the candidate. Farming uses a linearized ratio of totals. This is a stochastic search with sampling error. The range is approximate and can be unreliable for sparse observations. A search cannot guarantee the global optimum. The comparison shows the seed for reproducing the search with the same inputs in code.
+To reduce variance, the optimizer and planner use conditional means for XP, loot and Gleaming Floor rolls after rounding base rewards. These rolls cannot change which blocks break. Combat, speed and stamina remain random. Replay retains individual rolls. Search intervals describe estimates of mean performance, not the spread of individual digs.
+
+A candidate is recommended only when the paired change exceeds an approximate 95% margin (Bonferroni-adjusted for two alternatives) and there are at least five paired runs where the candidate goes deeper for push, or five positive farming trials for the candidate. Farming uses a linearized ratio of totals. This is a stochastic search with sampling error. The range is approximate and can be unreliable for sparse observations. A search cannot guarantee the global optimum. The comparison shows the seed for reproducing the search with the same inputs in code.
 
 - `profile.js` handles imports and validation. `player.js` applies caps and bonuses.
 - `tables.js`, `random.js` and `engine.js` define floor data, seeded rolls and the combat loop.
 - `search.js` and `worker.js` handle ranking, progress and comparison. The UI uses `app.js` and `editor.js`.
-- `oracle.json` contains six reference profiles and 30 Python runs each. Each row stores the highest floor, elapsed seconds, XP, fragments by rarity and block counts by ID. Tests use exact floors, times and counts and floating-point tolerances for XP and fragments.
+- `oracle.json` contains six reference profiles and 30 Python runs each. Each row stores the highest stage, elapsed seconds, XP, fragments by rarity and block counts by ID. Tests use exact floors, times and counts and floating-point tolerances for XP and fragments.
 
 Two older reference profiles combine Ascension with OB0. Their expected values are preserved by explicitly disabling the two rewards in those parity tests. Separate regression tests check that importing those profiles with default claims now matches OB66.
 

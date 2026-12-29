@@ -1,6 +1,8 @@
+import { imageTarget } from './paste.js'
 // Shared input controls. Files stay in the tab and examples load only on request.
 import { slots, grades, pixels, statsFrom, cardsFrom } from './pilot-read.js'
-import { ores } from './tables.js'
+import { ores, blockIDs } from './tables.js'
+import { blockRange } from './engine.js'
 import { external } from './profile.js'
 import { diggyPassive } from './player.js'
 
@@ -231,6 +233,7 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
       }
     }
     if (key === 'json') use.onclick = () => read(paste.value.trim())
+    else imageTarget(el, sources[key][0], (files) => read(files[0]))
     el.onclick = () => {
       if (key !== 'json' && needsConfirmation()) return
       const file = document.createElement('input')
@@ -299,6 +302,25 @@ export function cardReview(container, cards, change) {
       cards[key] = el.value === '' ? null : Number(el.value)
       paint()
       change()
+    }
+  }
+}
+
+// A previous ascension can leave the player with a card above today's record.
+// Keep that grade editable. A global Infernal total alone proves no Arch unlock.
+export function gradeLimit(key, asc, record, unlocked, owned = 0) {
+  if (asc === null) return unlocked ? 4 : 3
+  const start = blockRange(blockIDs.indexOf(key), asc)?.[0]
+  if (!start) return 0
+  if (record && record < start && !owned) return 0
+  return asc && unlocked ? 4 : 3
+}
+export function limitCards(root, asc, record, unlocked, owned) {
+  for (const el of root.querySelectorAll('[data-card],select[name^="cards."]')) {
+    const key = el.dataset.card || el.name.slice(6)
+    const max = gradeLimit(key, asc, record, unlocked, owned[key])
+    for (const option of el.options) {
+      option.hidden = option.disabled = Number(option.value) > max && !option.selected
     }
   }
 }

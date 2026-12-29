@@ -1,6 +1,6 @@
 // Upgrade prices and empirical XP curve adapted from the MIT reference in NOTICE.txt.
 import { upCap } from './player.js'
-import { requiredLevel, upgrades } from './tables.js'
+import { requiredStage, upgrades } from './tables.js'
 
 // Currency index (0 = gems, 1–6 = fragment rarity), growth, then base by ascension.
 const prices = {
@@ -65,7 +65,7 @@ export const levelXP = (level) => 10 * 1.2 ** (level + 1)
 
 export function nextPrice(p, id) {
   const rank = (p.up[id] || 0) + 1
-  if (!Object.hasOwn(upgrades, id) || p.level < (requiredLevel[id] || 0) || rank > upCap(p, id))
+  if (!Object.hasOwn(upgrades, id) || p.record < (requiredStage[id] || 0) || rank > upCap(p, id))
     return null
   if (id === 8) return { id, rank, currency: rank, cost: abilities[rank - 1][p.asc] }
   const [currency, growth, ...base] = prices[id]

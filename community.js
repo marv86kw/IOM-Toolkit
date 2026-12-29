@@ -15,6 +15,15 @@ const releases = [
     version: toolkitVersion,
     date: '29 Dec 2026',
     changes: [
+      'Farm + Push rechecks purchases and switches as stages unlock. No fixed push share or purchase quota.',
+      'Paste screenshots, resume edits and filter by highest stage and ascension.',
+      'Repeatable searches, averaged reward modifiers and a closer comparison of the finalists.',
+    ],
+  },
+  {
+    version: 'v0.3.0',
+    date: '29 Dec 2026',
+    changes: [
       'Farm + Push plans one to five levels using both optimizer builds, with separate confidence settings.',
       'Track ticks, upgrade costs, fragment balances and new stat points at every switch.',
       'Tap upgrade levels directly. Enter the speed pool in My Game.',
@@ -141,7 +150,9 @@ function openFeedback() {
       feedback: 'What worked well or felt confusing?',
       idea: 'What would make this tool more useful?',
     }[kind]
-    send.textContent = { bug: 'Send bug report', feedback: 'Send feedback', idea: 'Send idea' }[kind]
+    send.textContent = { bug: 'Send bug report', feedback: 'Send feedback', idea: 'Send idea' }[
+      kind
+    ]
     optIn.parentElement.hidden = !handle.value.trim()
     send.disabled = !message.value.trim()
   }

@@ -38,7 +38,7 @@ test('Starting speed, Flurry and free Quake damage do not convert seconds direct
 })
 test('Projected per-dig totals and rates agree with the same individual digs', () => {
   const p = demo(),
-    run = prepare(p),
+    run = prepare(p,p.stats,true),
     rows = Array.from({ length: 31 }, (_, i) => run(i))
   const ticks = total(rows.map((r) => r.ticks))
   const g = target('frag', 0, defaults)

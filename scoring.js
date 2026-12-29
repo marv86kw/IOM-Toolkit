@@ -41,7 +41,7 @@ export function objective(goal, asc) {
 }
 
 export function unit(goal) {
-  if (goal.kind === 'push') return 'Avg. floor'
+  if (goal.kind === 'push') return 'Avg. stage'
   const label =
     goal.kind === 'xp'
       ? 'XP'
@@ -60,7 +60,7 @@ export const modes = {
 export function maxSimulations(mode, n) {
   const [start, , , nearby, , finalists] = modes[mode]
   const [a, b, c, d] = samples(mode, n)
-  return start * a + nearby * b + (finalists + 1) * c + 2 * d
+  return start * a + nearby * b + (finalists + 1) * c + 3 * d
 }
 export const iterations = { quick: 250, normal: 1000, deep: 4000 }
 export function samples(mode, n) {

@@ -13,7 +13,7 @@ import { ticks, rotationText, rotationHTML } from './route-view.js'
 const sum = (xs) => xs.reduce((a, b) => a + b, 0)
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b)
 const forecast = (p, options = {}) => plan({ profile: p, mode: 'rotation', count: 1, ...options })
-const early = () => ({ ...blank(), level: 5, asc: 1, stats: [5, 0, 0, 0, 0, 0, 0] })
+const early = () => ({ ...blank(), level: 5, record:4, asc: 1, stats: [5, 0, 0, 0, 0, 0, 0] })
 
 test('only relevant, verified optimizer runs become reusable baselines', () => {
   const p = early()

@@ -1,3 +1,4 @@
+import { imageTarget } from './paste.js'
 import { captureFrom, pixels, slots } from './pilot-read.js'
 import {
   compare,
@@ -12,7 +13,15 @@ import {
   stages,
   version,
 } from './pilot-data.js'
-import { inputTiles, helpButton, cardReview, setupPrompt, diggyFields, bindDiggy } from './intake.js'
+import {
+  limitCards,
+  inputTiles,
+  helpButton,
+  cardReview,
+  setupPrompt,
+  diggyFields,
+  bindDiggy,
+} from './intake.js'
 import { readings as statLabels } from './infer.js'
 import { names } from './tables.js'
 import { diggyKeys } from './profile.js'
@@ -100,6 +109,7 @@ function updateSetup() {
   const need = missingSetup()
   const started = !!Object.keys(profile).length
   $('playerUploads').hidden = locked || readerOnly || full
+  document.querySelector('#profile [data-paste-image]').hidden = $('playerUploads').hidden
   $('setupHint').textContent = locked
     ? 'This build stays fixed for every sample in this batch.'
     : readerOnly
@@ -237,6 +247,7 @@ function paintShot(s) {
   box.classList.toggle('filled', !!shot.url)
   box.innerHTML = `<button aria-label="${title} screenshot" ${jobs.has(s) ? 'disabled' : ''}>${shot.url ? '' : icon('photo', 21)}${title}<small></small></button>`
   box.querySelector('small').textContent = shot.note
+  imageTarget(box.querySelector('button'), title, (files) => loadShot(s, files[0]))
   box.querySelector('button').onclick = () => choose(imageTypes, (f) => loadShot(s, f))
   if (!shot.url) box.insertAdjacentHTML('beforeend', helpButton(s))
   if (shot.url) {
@@ -393,7 +404,9 @@ function refresh() {
     ' · ' +
     { none: 'no taps', some: 'manual taps', unknown: 'taps unknown' }[$('taps').value]
   const error = Object.keys(errors)[0]
-  $('net').textContent = rows.bank ? (rows.bank.abbreviated ? '≈ ' : '') + fmt(rows.bank.delta) : '—'
+  $('net').textContent = rows.bank
+    ? (rows.bank.abbreviated ? '≈ ' : '') + fmt(rows.bank.delta)
+    : '—'
   $('rates').innerHTML = rates(rows)
   $('advice').textContent = jobs.size
     ? 'Reading on device…'
@@ -487,7 +500,10 @@ function review() {
     { before: shots.before.values, after: shots.after.values },
     { mode: $('mode').value, taps: $('taps').value, seconds: raw ? +raw : null },
   )
-  if (profile.level && Object.values(entry.digsite).some((x) => x.level && +x.level !== profile.level)) {
+  if (
+    profile.level &&
+    Object.values(entry.digsite).some((x) => x.level && +x.level !== profile.level)
+  ) {
     show(
       'Check your level',
       '<p>The setup and captures show different levels. Check your setup or start a new session.</p>',
@@ -624,7 +640,7 @@ function showSetup() {
     `<p>Check your readings. Edit any mistakes before applying.</p>
     <div id="scanned"></div><div id="cardTable"></div>
     <details id="extra"><summary>Build details &amp; stat points</summary>
-    <div class="fields"><label>Version<input id="version" placeholder="v2.2.66"></label><label>Arch level<input inputmode="numeric" id="level" placeholder="Optional"></label>
+    <div class="fields"><label>Game version<input id="version" placeholder="v2.2.66"></label><label>Arch level<input inputmode="numeric" id="level" placeholder="Optional"></label>
     <label>Ascension<select id="asc"><option value="">Unknown</option><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label></div>
     ${draft.base ? diggyFields(draft.base.bonuses) : ''}
     <details id="split"><summary>Allocated points <small id="splitNote">Optional</small></summary><div id="points" class="fields"></div></details></details>
@@ -664,7 +680,9 @@ function showSetup() {
     $('scanned').innerHTML = draft.screen
       ? `<h3>Stats · ${Object.keys(draft.screen).length} readings</h3>
     <label>Enrage <select class="select" id="rage"><option value="">Unsure</option><option value="on">Active</option><option value="off">Inactive</option></select></label>
-    <details open><summary>Check readings</summary><div class="fields">${Object.entries(draft.screen)
+    <details open><summary>Check readings</summary><div class="fields">${Object.entries(
+      draft.screen,
+    )
       .map(
         ([k, v]) =>
           `<label>${statLabels[k]?.slice(0, 2).join(' ') || (k === 'level' ? 'Arch level' : 'Highest stage')}<input inputmode="decimal" data-stat="${k}" value="${draft.confirmed[k] ?? ''}"></label>`,
@@ -693,12 +711,32 @@ function showSetup() {
     }
     if (draft.cards) {
       $('cardTable').innerHTML =
-        '<h3>Block cards</h3><div id="cardReview"></div>' +
+        '<h3>Block cards</h3><label class="access-toggle"><input type="checkbox" id="allowInfernal">Infernal Arch cards unlocked</label><div id="cardReview"></div>' +
         '<label class="check actions"><input type="checkbox" id="checkedCards">I checked all the card grades.</label>'
+      const owned = { ...draft.cards }
+      const access = $('allowInfernal')
+      const syncLimits = () => {
+        const asc = $('asc').value === '' ? null : +$('asc').value
+        access.closest('label').hidden = asc === 0
+        access.disabled = Object.values(draft.cards).includes(4)
+        if (access.disabled) access.checked = true
+        limitCards(
+          $('cardReview'),
+          asc,
+          draft.confirmed?.record || draft.screen?.record,
+          access.checked,
+          owned,
+        )
+      }
+      access.onchange = syncLimits
+      $('asc').onchange = syncLimits
+      content.querySelector('[data-stat="record"]')?.addEventListener('input', syncLimits)
       cardReview($('cardReview'), draft.cards, () => {
+        syncLimits()
         $('checkedCards').checked = false
         preview()
       })
+      syncLimits()
       $('checkedCards').checked = !!draft.verifiedCards
     }
     preview()
@@ -714,8 +752,9 @@ function showSetup() {
       }
       draft.allocation = points.map(Number)
     } else delete draft.allocation
-    if (v && !version.test(v)) throw Error('Check the version, for example v2.2.66.')
-    if (level && !/^[1-9]\d{0,2}$/.test(level)) throw Error('Enter an Archaeology level from 1 to 999.')
+    if (v && !version.test(v)) throw Error('Check the game version, for example v2.2.66.')
+    if (level && !/^[1-9]\d{0,2}$/.test(level))
+      throw Error('Enter an Archaeology level from 1 to 999.')
     const invalidRank = content.querySelector('.diggy input:invalid')
     if (invalidRank) {
       $('extra').open = true
@@ -759,7 +798,9 @@ function showSetup() {
         draft.base?.kind === 'backup' &&
         slots.some((k) => draft.cards[k] !== draft.base.cards[k])
       )
-        throw Error('Card grades differ from the backup. Verify the grid or start a separate setup.')
+        throw Error(
+          'Card grades differ from the backup. Verify the grid or start a separate setup.',
+        )
       profile = draft
       updateSetup()
       close()
@@ -808,7 +849,8 @@ async function getCounts() {
     })
     if (!res.ok) throw Error()
     const { pending, accepted, excluded } = await res.json()
-    if (![pending, accepted, excluded].every((n) => Number.isSafeInteger(n) && n >= 0)) throw Error()
+    if (![pending, accepted, excluded].every((n) => Number.isSafeInteger(n) && n >= 0))
+      throw Error()
     $('progress').textContent =
       fmt(pending) + ' pending · ' + fmt(accepted) + ' accepted · ' + fmt(excluded) + ' excluded'
     available = true

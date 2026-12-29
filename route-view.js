@@ -44,7 +44,7 @@ export function baselineHTML(saved, confidence) {
       const status = a
         ? k === 'farm'
           ? amount(a.score) + ' pts / 1K ticks'
-          : 'Peak F' + a.peak + ' · Avg. ' + fmt(a.avg, 1)
+          : 'Peak S' + a.peak + ' · Avg. ' + fmt(a.avg, 1)
         : 'Quick search included'
       const source = entry
         ? { normal: 'Balanced', quick: 'Quick', deep: 'Deep' }[entry.mode] +
@@ -74,7 +74,7 @@ export function baselineHTML(saved, confidence) {
             '</p><p>' +
             confidence[k] +
             '% CI · ' +
-            (k === 'farm' ? 'points / 1K ticks' : 'mean floor') +
+            (k === 'farm' ? 'points / 1K ticks' : 'mean stage') +
             ' ' +
             range(interval(a, confidence[k])) +
             '</p></details>'
@@ -96,7 +96,7 @@ function action(s) {
   if (s.item) return ranks(s.item)
   if (s.level !== s.oldLevel) return 'Reach level ' + s.level
   if (s.empty) return 'Speed pool depleted'
-  return 'Push to F' + s.record
+  return (s.role === 'farm' ? 'Farm to stage ' : 'Push to stage ') + s.record
 }
 function statsTable(s) {
   return (
@@ -116,7 +116,9 @@ export function routeSteps(steps) {
       const details = [
         s.item ? fragmentIcon(s.item.currency) + cost(s.item) : '',
         points(s),
-        s.record > s.previous && s.role !== 'push' ? 'Record F' + s.record : '',
+        s.record > s.previous && (s.item || s.empty || s.level !== s.oldLevel)
+          ? 'Record S' + s.record
+          : '',
       ].filter(Boolean)
       return (
         '<details class="step routeStep"><summary><span class="taskTag ' +
@@ -138,7 +140,7 @@ export function routeSteps(steps) {
           ? '<p>' +
             s.confidence +
             (s.role === 'push'
-              ? '% projected peak range · F' + s.band.join('–F')
+              ? '% projected peak range · S' + s.band.join('–S')
               : '% CI · ' + range(s.band) + ' pts / 1K ticks') +
             '</p>'
           : '') +
@@ -146,7 +148,7 @@ export function routeSteps(steps) {
         ticks(s.ticks) +
         ' ticks total · Level ' +
         s.level +
-        ' · F' +
+        ' · S' +
         s.record +
         '</p>' +
         '<p>XP +' +
@@ -175,7 +177,7 @@ function builds(r) {
         (i === 0 ? 'open' : '') +
         '><summary>Level ' +
         h.level +
-        ' · F' +
+        ' · S' +
         h.record +
         ' · ' +
         ticks(h.ticks) +
@@ -190,13 +192,13 @@ function builds(r) {
         '</small>' +
         '<p>Push · ' +
         fmt(h.avg, 1) +
-        ' avg. · F' +
+        ' avg. · S' +
         h.peak +
         ' sampled peak</p><small>' +
         r.confidence.push +
-        '% CI · Avg. floor ' +
+        '% CI · Avg. stage ' +
         range(h.push) +
-        '<br>Chance to beat F' +
+        '<br>Chance to beat S' +
         h.record +
         ' in one dig · ' +
         range(h.odds, true) +
@@ -257,7 +259,7 @@ export function rotationHTML(r, tab) {
     '<div class="planSummary">' +
     chip('Total ticks', ticks(r.ticks)) +
     chip('End level', r.level) +
-    chip('Record', 'F' + r.record) +
+    chip('Record', 'S' + r.record) +
     '</div>' +
     '<div id="routeTabs" class="tabs">' +
     ['Route', 'Builds', 'Income']
@@ -271,15 +273,15 @@ export function rotationHTML(r, tab) {
     (r.reason ? '<p class="sub caution">' + r.reason + '</p>' : '') +
     '<details class="planHelp"><summary>How this route works</summary>' +
     '<p>Ticks are attacks. Each row shows the extra ticks for that step. Banked seconds vary with speed and Flurry.</p>' +
-    '<p>Push gets up to one fifth of the remaining level’s estimated farm ticks when it can beat farming’s projected record. Each attempted dig earns XP and fragments. Points from levels and purchases go to both builds.</p>' +
-    '<p>Push confidence sets the interval for mean floor and the Wilson interval for record odds. The lower odds must support that same chance across the planned attempts. At least five simulated digs must reach the target. Peak ranges estimate the best stage across the planned attempts.</p>' +
+    '<p>Each level compares farming, pushing first and upgrading first. The planner favors the highest stage supported at your confidence, then weighted fragments per tick. Each attempted dig earns XP and fragments. Points from levels and purchases go to both builds.</p>' +
+    '<p>Push confidence sets the interval for mean stage and the Wilson interval for record odds. The lower odds must support that same chance across the planned attempts. At least five simulated digs must reach the target. Peak ranges estimate the best stage across the planned attempts.</p>' +
     '<p>Farm confidence sets the interval for weighted fragments per 1K ticks. Both settings affect purchase comparisons. Intervals estimate the current rates. They do not guarantee the entire route.</p>' +
-    '<p>Purchases consider the remaining levels, with up to four regular upgrades per level plus stat points. XP costs and future balances are estimates. My Game stays unchanged.</p></details>'
+    '<p>Purchases weigh verified gains against cost and time left across all selected levels. The route is recalculated at stage unlocks, purchases and level changes. XP costs and future balances are estimates. My Game stays unchanged.</p></details>'
   )
 }
 export function rotationText(r) {
   return [
-    'IOM Tools · Farm + Push · ' + ticks(r.ticks) + ' ticks · Level ' + r.level + ' · F' + r.record,
+    'IOM Tools · Farm + Push · ' + ticks(r.ticks) + ' ticks · Level ' + r.level + ' · S' + r.record,
     'Farm ' + r.confidence.farm + '% · Push ' + r.confidence.push + '%',
     ...r.steps.map((s, i) =>
       [
@@ -288,7 +290,7 @@ export function rotationText(r) {
         s.item ? cost(s.item) : '',
         s.wait ? split(s.start) : '',
         points(s),
-        s.record > s.previous ? 'F' + s.record : '',
+        s.record > s.previous ? 'S' + s.record : '',
       ]
         .filter(Boolean)
         .join(' · '),

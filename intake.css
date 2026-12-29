@@ -447,7 +447,7 @@ dialog.shot-guide {
 }
 .diggy-ranks {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px 12px;
   max-width: 360px;
   margin-top: 12px;
@@ -476,4 +476,66 @@ dialog.shot-guide {
 }
 #extra .diggy {
   margin-top: 14px;
+}
+
+.diggy .toggle,
+.access-toggle {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+  align-self: start;
+}
+.access-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.access-toggle input {
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  accent-color: var(--gold);
+}
+.paste-box {
+  padding: 20px;
+  width: min(92vw, 360px);
+  border-radius: 16px;
+  background: #182226;
+  color: #f4f7f5;
+  border: 1px solid #42525a;
+}
+.paste-box > div:first-child,
+.draft-actions,
+.edit-shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.paste-box button {
+  color: inherit;
+  background: #273539;
+  border: 1px solid #415058;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+.paste-box > button,
+.paste-pad {
+  width: 100%;
+  margin-top: 10px;
+}
+.paste-pad {
+  padding: 20px;
+  border: 1px dashed #7da89e;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.paste-box::backdrop {
+  background: #03090cb3;
+}
+.edit-shortcuts {
+  justify-content: flex-start;
+  margin: 8px 0 14px;
 }

@@ -57,7 +57,7 @@ export function projections(root, p, r, settings) {
   const metric = (name, v) => '<div><small>' + name + '</small><b>' + v + '</b></div>'
   root.innerHTML =
     '<h3>Build statistics</h3><div class="resultTiles">' +
-    tile('Avg. floor', number(b.avg, 2), 'Min ' + b.min + ' · Max ' + b.peak) +
+    tile('Avg. stage', number(b.avg, 2), 'Min ' + b.min + ' · Max ' + b.peak) +
     tile('Your record', p.record, 'Highest stage') +
     tile('Ticks / dig', number(b.ticks), number(b.minutes, 2) + ' min') +
     tile('Blocks / dig', number(b.broken), 'Speed ' + signed(b.speed)) +

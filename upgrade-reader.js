@@ -54,7 +54,8 @@ export function upgradeRows(data, p) {
     const [level, cap] = first[0].split('/').map(Number)
     const ids = rowChoices(p, cap)
     const found = labels[cap + ':' + shape]
-    const id = ids.includes(found) ? found : ids.length === 1 ? ids[0] : null
+    // A known locked label must never become an unrelated rank of the same cap.
+    const id = found ? (ids.includes(found) ? found : null) : ids.length === 1 ? ids[0] : null
     rows.push({ id, level, cap, y })
     y += 95
   }

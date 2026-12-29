@@ -173,7 +173,7 @@ test('All generated splits respect caps, point budgets and unlocks', () => {
 
 test('Push scores mean depth per run and farming scores rewards per minute', () => {
   const p = demo(),
-    run = prepare(p),
+    run = prepare(p,p.stats,true),
     rows = Array.from({ length: 15 }, (_, i) => run(i))
   const minutes = sum(rows.map((r) => r.seconds)) / 60
   const targets = [

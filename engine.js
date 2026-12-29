@@ -40,8 +40,14 @@ export function blockRange(index, asc) {
 }
 
 // Build immutable block templates once, before rolling any runs.
-export function prepare(p, allocation = p.stats) {
+export function prepare(p, allocation = p.stats, averageRewards = false) {
   const a = player(p, allocation)
+  // Conditional means are valid only for rolls that cannot change the dig.
+  // Still consume each draw to preserve the exact world/combat sequence.
+  const mean = (chance, multi) => 1 + Math.min(1, Math.max(0, chance)) * (multi - 1)
+  const gleamMean = mean(a.gleam, a.gleamMult)
+  const xpMean = gleamMean * mean(a.xpChance, a.xpMod)
+  const fragMean = gleamMean * mean(a.lootChance, a.lootMod)
   const base = blockIDs.map((id, i) => {
     const [hp, armor, xp, frag] = blocks[id]
     const level = i >= 21 && p.asc < 2 ? 0 : p.cards[id] || 0
@@ -107,6 +113,10 @@ export function prepare(p, allocation = p.stats) {
       b.armor = Math.max(0, v.armor * m.armor - a.armorPen)
       b.xp = v.xp * (rng.next() < a.xpChance ? a.xpMod : 1) * gleam
       b.frag = v.frag * (rng.next() < a.lootChance ? a.lootMod : 1) * gleam
+      if (averageRewards) {
+        b.xp = v.xp * xpMean
+        b.frag = v.frag * fragMean
+      }
       b.refund = rng.next() < a.refundChance ? a.refundGain : 0
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
@@ -160,7 +170,7 @@ export function prepare(p, allocation = p.stats) {
       }
     }
     while (stamina > 0) {
-      if (++floor > 1000) throw Error('Run exceeds the tested floor range.')
+      if (++floor > 1000) throw Error('Run exceeds the tested stage range.')
       fill(floor, rng)
       for (let i = 0; i < 24 && stamina > 0; i++) {
         const b = slots[path[i]]

@@ -34,7 +34,13 @@ export const external = {
 }
 export const components = ['hades', 'lynx', 'kromak', 'gilded', 'quest22', 'dc17']
 export const diggyKeys = ['diggyUnlocked', 'diggyLevel', 'diggyPotency']
-const legacyDefaults = { ob38Claim: 0, ob66Claim: 0, diggyUnlocked: 0, diggyLevel: 0, diggyPotency: 0 }
+const legacyDefaults = {
+  ob38Claim: 0,
+  ob66Claim: 0,
+  diggyUnlocked: 0,
+  diggyLevel: 0,
+  diggyPotency: 0,
+}
 
 export function blank() {
   return {
@@ -136,7 +142,8 @@ export function withObelisk(p) {
 
 export function validate(p) {
   for (const obj of [p.up, p.cards, p.ext]) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Incomplete game profile.')
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj))
+      throw Error('Incomplete game profile.')
   }
   if (
     p.pending !== undefined &&
@@ -153,6 +160,8 @@ export function validate(p) {
       ))
   )
     throw Error('Expected six fragment balances.')
+  if (p.infernalArch !== undefined && typeof p.infernalArch !== 'boolean')
+    throw Error('Invalid Infernal Arch unlock.')
   if (p.priorObelisk !== undefined) numeric(p.priorObelisk, 'Previous Obelisk', 0, 65)
   // Preserve older builds without assuming an Arcanist unlock.
   if (Object.keys(legacyDefaults).some((k) => !Object.hasOwn(p.ext, k)))
@@ -160,7 +169,7 @@ export function validate(p) {
   numeric(p.asc, 'Ascension', 0, 2)
   numeric(p.level, 'Archaeology level', 1, 999)
   numeric(p.speed, 'Speed pool', 0, Number.MAX_SAFE_INTEGER)
-  numeric(p.record, 'Record', 1, 999)
+  numeric(p.record, 'Highest stage', 1, 999)
   for (const [k, [label, max, min]] of Object.entries(external))
     numeric(p.ext[k], label, min, max, !['infernalMulti', 'abilityPct'].includes(k))
   if (p.ext.infernalMulti && p.ext.infernalMulti < 1)
@@ -248,7 +257,8 @@ export function parseSave(text, prior) {
   if (d.format === 'iom-tools/progress-1') {
     const p = prior && prior.source !== 'Example' ? structuredClone(prior) : blank()
     const q = d.profile
-    if (!q?.up || typeof q.up !== 'object' || Array.isArray(q.up)) throw Error('Missing upgrade levels.')
+    if (!q?.up || typeof q.up !== 'object' || Array.isArray(q.up))
+      throw Error('Missing upgrade levels.')
     for (const key of ['asc', 'level', 'record', 'stats']) p[key] = q[key]
     p.up = q.up
     p.pending = q.pending ?? []
@@ -270,6 +280,7 @@ export function parseSave(text, prior) {
     if (!q?.ext) throw Error('Incomplete backup.')
     for (const key of ['asc', 'level', 'speed', 'record', 'stats', 'up', 'cards']) p[key] = q[key]
     for (const key of Object.keys(p.ext)) p.ext[key] = q.ext[key] ?? p.ext[key]
+    if (q.infernalArch !== undefined) p.infernalArch = q.infernalArch
     if (q.priorObelisk !== undefined) p.priorObelisk = q.priorObelisk
     if (q.fragments !== undefined) p.fragments = q.fragments
     p.source = 'Backup'

@@ -1,3 +1,4 @@
+import { imageTarget } from './paste.js'
 import {
   bonusKeys,
   displayAnswer,
@@ -74,7 +75,7 @@ export function reviewLevels(
   const outcome = infer(profile, included, { rage, known })
   if (outcome.conflicts.length) return outcome
   if (Object.keys(profile.up).some((k) => profile.up[k] && !active.includes(+k)))
-    throw Error('An existing upgrade is locked at this level or Ascension.')
+    throw Error('An existing upgrade is locked at this stage or Ascension.')
   const inferred = active.filter((k) => k in outcome.fixed && !(k in known))
   const confirmed = active.filter((k) => k in known)
   const draft = { ...profile, up: { ...profile.up, ...outcome.fixed }, pending: outcome.pending }
@@ -269,7 +270,7 @@ export function setup(
   let answers = {},
     bonusAnswers = {},
     choices = {},
-    originalScan = scan,
+    originalScan = info.statScan ?? scan,
     worker,
     busy = false
   const history = []
@@ -397,10 +398,13 @@ export function setup(
   }
   countPoints()
   statsPage()
-  el('photo').onchange = async (e) => {
-    const file = e.target.files[0]
+  el('photo').onchange = (e) => readPhoto(e.target.files[0])
+  imageTarget(el('photo').closest('label'), 'Miner stats', (files) => {
+    if (!el('photo').disabled) readPhoto(files[0])
+  })
+  async function readPhoto(file) {
     if (!file) return
-    $('calculate').disabled = e.target.disabled = true
+    $('calculate').disabled = el('photo').disabled = true
     try {
       originalScan = await readPanel(file)
       showScan(originalScan)
@@ -411,8 +415,8 @@ export function setup(
     } catch (err) {
       error(err.message)
     } finally {
-      $('calculate').disabled = e.target.disabled = false
-      e.target.value = ''
+      $('calculate').disabled = el('photo').disabled = false
+      el('photo').value = ''
     }
   }
   function profile() {
@@ -858,7 +862,7 @@ export function setup(
       }
       for (const k of Object.keys(known))
         if (!available(p).includes(+k))
-          throw Error('Check your upgrade rows against your level and Ascension.')
+          throw Error('Check your highest stage, Arch level and Ascension.')
       for (const [key, v] of Object.entries(bonusAnswers)) {
         if (key === 'rage') rage = !!v
         else p.ext[key] = v

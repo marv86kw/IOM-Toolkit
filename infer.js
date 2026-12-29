@@ -1,6 +1,6 @@
 import { player, caps, upCap, budget } from './player.js'
 import { validate } from './profile.js'
-import { requiredLevel, upgrades } from './tables.js'
+import { requiredStage, upgrades } from './tables.js'
 
 // The three columns are the in-game label, display unit and affected upgrades.
 // Keep the arithmetic in player.js, including rounding and card interactions.
@@ -35,7 +35,7 @@ export const readings = {
 export const available = (p) =>
   Object.keys(upgrades)
     .map(Number)
-    .filter((k) => p.level >= (requiredLevel[k] || 0) && upCap(p, k) > 0)
+    .filter((k) => p.record >= (requiredStage[k] || 0) && upCap(p, k) > 0)
 
 export function displayStat(a, key, rage = false) {
   const source =

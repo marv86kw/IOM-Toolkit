@@ -1,9 +1,9 @@
 import { extraScans, extrasMarkup } from './review-ui.js'
 import { minimumAscension, resetProgress } from './joint.js'
-import { inputTiles, cardReview, diggyFields, bindDiggy } from './intake.js'
+import { limitCards, inputTiles, cardReview, diggyFields, bindDiggy } from './intake.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
-import { names, blockIDs, ores, upgrades } from './tables.js'
+import { names, blockIDs, ores, upgrades, requiredStage } from './tables.js'
 import { external, components, validate, blank, demo, parseSave, withObelisk } from './profile.js'
 import { budget, caps, upCap, obeliskMinimum } from './player.js'
 
@@ -54,7 +54,48 @@ const group = (title, body, open = false) =>
   '</summary><div class="inputs">' +
   body +
   '</div></details>'
-export function editor(form, initial, save, restore, exportData, notify, modal, header) {
+export function editor(
+  form,
+  initial,
+  save,
+  restore,
+  exportData,
+  notify,
+  modal,
+  header,
+  resume = true,
+) {
+  form.replaceChildren()
+  const viewKey = 'iom-tools:game-view:1'
+  let view
+  try {
+    if (resume) view = JSON.parse(sessionStorage.getItem(viewKey))
+  } catch {}
+  const title = (d) => d.querySelector('summary')?.textContent
+  function remember() {
+    const open = Array.from(form.querySelectorAll('details[open]'), title)
+    const query = form.querySelector('#searchUpgrades').value
+    try {
+      sessionStorage.setItem(
+        viewKey,
+        JSON.stringify({ open, query, manual, filter, y: window.scrollY }),
+      )
+    } catch {}
+  }
+  const hasInfernal = (cards) => Object.values(cards).includes(4)
+  const access = (id, on) =>
+    '<label class="access-toggle"><input type="checkbox" id="' +
+    id +
+    '" ' +
+    (on ? 'checked' : '') +
+    '>Infernal Arch cards unlocked</label>'
+  function refreshCards() {
+    const input = form.querySelector('#infernalAccess')
+    input.closest('label').hidden = !p.asc
+    input.checked = !!(p.infernalArch || hasInfernal(p.cards))
+    input.disabled = hasInfernal(p.cards)
+    limitCards(form, p.asc, p.record, input.checked, p.cards)
+  }
   // Never mix demonstration bonuses into a player's first import.
   let p = initial.source === 'Example' ? blank() : structuredClone(initial)
   const existing = initial.source !== 'Example'
@@ -80,8 +121,8 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     next.asc = tier
   }
   let receivedJSON = false
-  let filter = ''
-  let manual = false,
+  let filter = view?.filter || ''
+  let manual = !!view?.manual,
     stats = null,
     scannedCards = false,
     reviewedStats = false
@@ -127,6 +168,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       reviewedStats = false
       updateDraft(next)
     } else if (key === 'stats') {
+      info.statScan = structuredClone(value)
       stats = value
       reviewedStats = false
       const next = p.source === 'Example' ? blank() : structuredClone(p)
@@ -155,6 +197,10 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '<div id="verifyGrid"></div><div class="inputs">' +
         select('cardAsc', 'Ascension', next.asc, ['None', 'I', 'II']) +
         '<label id="countBox">Total infernal cards · all sets<input type="number" min="0" max="100000" id="allCards"></label></div>' +
+        access(
+          'reviewInfernal',
+          next.infernalArch || hasInfernal(scan) || hasInfernal(next.cards),
+        ) +
         '<p class="sub" id="cardHint"></p><button type="button" class="primary full" id="applyGrid">Apply cards</button>',
     )
     const box = document.getElementById('verifyGrid')
@@ -167,7 +213,14 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     let edited = false
     const minimum = () => minimumAscension(scan, stats)
     asc.value = Math.max(next.asc, minimum())
+    const unlock = document.getElementById('reviewInfernal')
+    unlock.onchange = check
     function check() {
+      unlock.closest('label').hidden = !+asc.value
+      unlock.disabled = hasInfernal(scan)
+      if (unlock.disabled) unlock.checked = true
+      const record = stats?.record || (info.prior || next.record > 1 ? next.record : null)
+      limitCards(box, +asc.value, record, unlock.checked, originalCards)
       const count = Object.values(scan).filter((v) => v === 4).length
       const missing = Object.values(scan).filter((v) => v === null).length
       const required = minimum()
@@ -201,6 +254,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       if (apply.disabled) return
       setTier(next, +asc.value)
       next.cards = scan
+      next.infernalArch = Boolean(+asc.value && unlock.checked)
       info.originalCards = originalCards
       info.defer = !total.value && Object.values(scan).includes(4)
       // Keep the draft structurally valid while its missing total awaits inference.
@@ -227,6 +281,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         (t) => t.querySelector('summary').textContent,
       ),
     )
+    const previousQuery = form.querySelector('#searchUpgrades')?.value || ''
     const cap = caps(p)
     const extFields = (keys) =>
       keys
@@ -291,12 +346,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
           blockIDs
             .filter((id, i) => id.endsWith(String(t)) && (p.asc || i % 7 !== 6))
             .map((id) =>
-              select(
-                'cards.' + id,
-                ores[blockIDs.indexOf(id) % 7],
-                p.cards[id] || 0,
-                levels.slice(0, p.asc ? 5 : 4),
-              ),
+              select('cards.' + id, ores[blockIDs.indexOf(id) % 7], p.cards[id] || 0, levels),
             )
             .join(''),
         ),
@@ -312,7 +362,15 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     form.innerHTML =
       '<section class="panel edit import-panel">' +
       '<div class="head"><h2 id="importTitleMain" tabindex="-1">Import game data</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
+      (existing || manual
+        ? '<div class="edit-shortcuts"><button class="quiet" type="button" id="jumpBuild">Stat points</button><button class="quiet" type="button" id="jumpUpgrades">Upgrades</button><button class="quiet" type="button" id="jumpCards">Cards</button></div>'
+        : '') +
       '<div class="intake-tiles" id="myUploads"></div>' +
+      '<div class="inputs basics">' +
+      field('level', 'Arch level', p.level, 999, 1) +
+      field('record', 'Highest stage', p.record, 999, 1) +
+      select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
+      '</div><div id="rankAlert" class="held-stat" hidden><span></span> <button type="button" class="quiet">Clear locked ranks</button></div>' +
       extrasMarkup +
       (info.reset
         ? '<p class="held-stat">Level or Ascension changed · check points and speed pool again.</p>'
@@ -329,7 +387,6 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div><p class="sub">The wizard can check Founder, chests, Infernals, bundles and DC14. Check Diggy and your ability card here.</p>' +
       '<div class="inputs basics">' +
       extFields(['founder', 'chests', 'totalInf']) +
-      select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
       field('speed', 'Speed pool', p.speed, Number.MAX_SAFE_INTEGER) +
       extFields(['ability', 'abilityPct']) +
       '</div><div class="bonus-options">' +
@@ -371,10 +428,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       '<p class="intake-lead" id="draftTip"></p></section>' +
       '<section class="panel edit" id="gameFields" ' +
       (manual ? '' : 'hidden') +
-      '><h2>Build &amp; upgrades</h2><div class="inputs">' +
-      field('level', 'Arch level', p.level, 999, 1) +
-      field('record', 'Highest Arch floor', p.record, 999, 1) +
-      '</div>' +
+      '><h2>Build &amp; upgrades</h2>' +
       '<div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span id="used"></span></div>' +
       '<div class="inputs points">' +
       names.map((k, i) => (cap[i] ? field('stats.' + i, k, p.stats[i], cap[i]) : '')).join('') +
@@ -387,11 +441,37 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       group('Upgrades 26–40', upgradesFor(26, 40)) +
       group('Upgrades 41–55', upgradesFor(41, 55)) +
       '<p id="noUpgrades" class="sub" hidden>No matching upgrades</p></div>' +
-      '<h3>Block cards</h3>' +
+      '<h3 id="cardHeading">Block cards</h3>' +
+      access('infernalAccess', p.infernalArch) +
       cards +
       '</section><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
       (p.source === 'Example' && !manual ? 'hidden' : '') +
       '>Save game</button></div>'
+    for (const [id, to] of [
+      ['jumpBuild', '#used'],
+      ['jumpUpgrades', '#filter'],
+      ['jumpCards', '#cardHeading'],
+    ]) {
+      form.querySelector('#' + id)?.addEventListener('click', () => {
+        showFields()
+        form.querySelector(to).scrollIntoView({ block: 'center' })
+      })
+    }
+    form.querySelector('#infernalAccess').onchange = (e) => {
+      p.infernalArch = e.target.checked
+      refreshCards()
+    }
+    refreshCards()
+    form.querySelector('#rankAlert button').onclick = () => {
+      for (const k of lockedRanks()) {
+        delete p.up[k]
+        delete info.rows[k]
+        delete info.originalRows[k]
+        delete info.before[k]
+      }
+      if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
+      render()
+    }
     extraScans(form, p, info, modal, () => {
       reviewedStats = false
       if (!stats && Object.keys(info.rows).length) manual = true
@@ -473,6 +553,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       search.value = ''
       showUpgrades()
     }
+    if (filter) search.value = previousQuery
     search.oninput = () => showUpgrades()
     form.querySelector('#readStats').onclick = () => {
       if (form.querySelector('#gamePaste').value.trim()) {
@@ -545,12 +626,23 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       p.pending = []
       filter = 'all'
       render()
-      notify('Maxed for this level and ascension. Save to keep changes.')
+      notify('Maxed available upgrades. Save to keep changes.')
     }
     showUpgrades()
     update()
   }
+  function lockedRanks() {
+    return Object.keys(p.up).filter((k) => p.up[k] > 0 && requiredStage[k] > p.record)
+  }
   function showUpgrades() {
+    const locked = lockedRanks()
+    const alert = form.querySelector('#rankAlert')
+    alert.hidden = !locked.length
+    if (locked.length)
+      alert.querySelector('span').textContent =
+        'Saved ranks require stage ' +
+        Math.max(...locked.map((k) => requiredStage[k])) +
+        '. Check your highest stage or clear those ranks.'
     const active = available(p)
     const left = active.filter((k) => (p.up[k] || 0) < upCap(p, k))
     const pending = (p.pending || []).filter((k) => active.includes(k))
@@ -571,13 +663,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       for (const label of group.querySelectorAll('label')) {
         const input = label.querySelector('input'),
           k = Number(input.name.slice(3))
-        const allowed = term
-          ? active
-          : filter === 'check'
-            ? pending
-            : filter === 'left'
-              ? left
-              : active
+        const allowed = filter === 'check' ? pending : filter === 'left' ? left : active
         label.hidden = !allowed.includes(k) || !label.textContent.toLowerCase().includes(term)
         label.classList.toggle('pending', pending.includes(k))
         if (!label.hidden) count++
@@ -625,6 +711,17 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
     if (part === 'up' && k in info.rows) info.rows[k] = value
     if (part === 'speed') info.manual.add('speed')
+    if (part === 'record' || part === 'level') {
+      if (stats) {
+        stats[part] = value
+        reviewedStats = false
+      }
+      const badge = el.closest('label').querySelector('small')
+      if (badge) {
+        badge.textContent = 'Manual fill'
+        badge.className = 'fill-label'
+      }
+    }
     if (part === 'asc') setTier(p, value)
     else if (mainKeys.includes(part)) p[part] = value
     else if (['ext', 'stats', 'cards', 'up'].includes(part) && !el.closest('.diggy'))
@@ -634,7 +731,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       el.closest('label').classList.remove('pending')
       header(p)
     }
-    if (part === 'ext' || part === 'asc' || part === 'speed') {
+    if (part === 'ext' || mainKeys.includes(part)) {
       reviewedStats = false
       if (stats) {
         const review = form.querySelector('#readStats')
@@ -679,6 +776,12 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       if (select.options[2])
         select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
     }
+    if (e.target.name.startsWith('cards.')) refreshCards()
+    if (e.target.name === 'record') {
+      showUpgrades()
+      refreshCards()
+      return
+    }
     if (!['asc', 'level', 'up.45'].includes(e.target.name)) return
     // Keep focus and the next click target when the user leaves a number input.
     if (e.target.name === 'level') {
@@ -688,7 +791,6 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
         input.closest('label').querySelector('span').textContent =
           upgrades[k][0] + ' · ' + input.max
       }
-      filter = 'all'
       showUpgrades()
       return
     }
@@ -723,6 +825,7 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       if (changed) notify('Locked values adjusted. Cancel to revert.')
     }
     if (e.target.name === 'asc') {
+      if (!p.asc) delete p.infernalArch
       filter = 'all'
       if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
       render()
@@ -757,6 +860,12 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
       }
       if (info.defer)
         throw Error('Review your miner stats or enter total Infernal cards before saving.')
+      if (lockedRanks().length) {
+        showUpgrades()
+        form.querySelector('#rankAlert').scrollIntoView({ block: 'center' })
+        return
+      }
+      if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
       save(validate(p))
     } catch (err) {
       showFields()
@@ -764,4 +873,23 @@ export function editor(form, initial, save, restore, exportData, notify, modal, 
     }
   }
   render()
+  const baseline = JSON.stringify(p)
+  const dirty = () =>
+    !!(
+      stats ||
+      receivedJSON ||
+      scannedCards ||
+      Object.keys(info.rows).length ||
+      form.querySelector('#gamePaste')?.value.trim() ||
+      JSON.stringify(p) !== baseline
+    )
+  if (view) {
+    form.querySelector('#searchUpgrades').value = view.query || ''
+    showUpgrades()
+    for (const d of form.querySelectorAll('details')) d.open = !!view.open?.includes(title(d))
+    requestAnimationFrame(() => {
+      if (!form.hidden) window.scrollTo(0, view.y || 0)
+    })
+  }
+  return { dirty, remember }
 }

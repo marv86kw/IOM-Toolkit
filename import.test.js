@@ -10,7 +10,7 @@ import { cleanCorrections } from './corrections.js'
 import { recordComparison } from './projections.js'
 
 test('Adaptive checks separate linked levels and keep zero as evidence', () => {
-  const p = { ...blank(), level: 6 }
+  const p = { ...blank(), level: 6, record: 6 }
   const first = solveImport(p, { damage: 14 })
   assert.equal(first.order[0], 9)
   assert.deepEqual(first.domains[9], [0, 2, 4])
@@ -117,13 +117,13 @@ test('Use only saved levels still possible in the same progression, including an
 })
 
 test('Overlapping upgrade screenshots deduplicate without filling other rows', () => {
-  const p = { ...blank(), level: 90, asc: 2 }
+  const p = { ...blank(), level: 70, record: 90, asc: 2 }
   const a = { id: 54, level: 12, cap: 50 }
   assert.deepEqual(combineRows(p, [a, a, { id: null, cap: 30, level: 7 }]), { 54: 12 })
   assert.throws(() => combineRows(p, [a, { ...a, level: 13 }]), /Different levels/)
   assert.throws(() => combineRows(p, [{ ...a, level: 51 }]), /Check the level/)
   assert.throws(() => combineRows({ ...p, asc: 0 }, [a]), /Check the level/)
-  assert.throws(() => combineRows({ ...p, level: 89 }, [a]), /Check the level/)
+  assert.throws(() => combineRows({ ...p, record: 89 }, [a]), /Check the level/)
 })
 
 test('Record comparison reports the selected build peak and count without modifying the saved record', () => {

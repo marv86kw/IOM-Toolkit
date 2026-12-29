@@ -148,7 +148,9 @@ export const layouts = [
   },
 ]
 
-export const requiredLevel = {
+// Pathfinder tests these requirements against current_max_floor (Highest Stage).
+// Gem rank caps still scale with the separate Archaeology level.
+export const requiredStage = {
   8: 0, 9: 0, 10: 2, 11: 3, 12: 4, 13: 4, 14: 5, 15: 6, 16: 6, 17: 7, 18: 7,
   19: 8, 20: 9, 21: 10, 22: 11, 23: 12, 24: 12, 25: 13, 26: 15, 27: 16, 28: 17,
   29: 18, 30: 20, 31: 20, 32: 21, 33: 22, 34: 23, 35: 24, 36: 26, 37: 28, 38: 30,

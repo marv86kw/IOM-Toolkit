@@ -27,7 +27,7 @@ function improvement(t, goal) {
   return (
     (amount > 0 ? '+' : '') +
     value +
-    (relative ? '%' : goal.kind === 'push' ? ' floors' : ' / 1K ticks')
+    (relative ? '%' : goal.kind === 'push' ? ' stages' : ' / 1K ticks')
   )
 }
 const opt = (value, title) => '<option value="' + value + '">' + title + '</option>'
@@ -61,7 +61,7 @@ function last(profile) {
 }
 function remember(profile, request, answer, preferences) {
   remembered = {
-    version: 5,
+    version: 6,
     key: planKey(profile),
     stats: JSON.stringify(profile.stats),
     request,
@@ -83,7 +83,7 @@ function stepsHTML(r) {
           ? 'Reach level ' + s.level
           : 'Speed pool depleted'
       const points = s.points.map((k) => '+1 ' + names[k]).join(' · ')
-      const record = s.record > s.previous ? 'Projected record F' + s.record : ''
+      const record = s.record > s.previous ? 'Projected record S' + s.record : ''
       const note = [points, record, t && !t.better ? 'Uncertain gain' : '']
         .filter(Boolean)
         .join(' · ')
@@ -233,7 +233,7 @@ function asText(r) {
             ? 'Level ' + s.level
             : 'Pool empty') +
         s.points.map((k) => ' · +1 ' + names[k]).join('') +
-        (s.record > s.previous ? ' · F' + s.record : ''),
+        (s.record > s.previous ? ' · S' + s.record : ''),
     ),
     r.reason,
   ]
@@ -256,12 +256,12 @@ export function planner(
   const buys = nextBuys(p)
   let worker = null,
     answer =
-      saved?.version === 5 &&
+      saved?.version === 6 &&
       compatible &&
       JSON.stringify(saved?.preferences) === JSON.stringify(preferences)
         ? saved.answer
         : null,
-    path = saved?.version === 5 ? settings.mode : 'rotation',
+    path = saved?.version === 6 ? settings.mode : 'rotation',
     focus = settings?.goal?.kind || kind
   const bank = settings?.wallet || [0, ...(p.fragments || Array(6).fill(0))]
   root.innerHTML =
@@ -363,7 +363,7 @@ export function planner(
         p.level +
         ' → ' +
         (p.level + n) +
-        '</h2><span class="sub">F' +
+        '</h2><span class="sub">S' +
         p.record +
         ' record</span></div>' +
         '<div class="planSummary">' +
@@ -466,7 +466,7 @@ export function planner(
       (p.level + 1) +
       ' in <b>' +
       nextLevel +
-      '</b></span><span>Beat F' +
+      '</b></span><span>Beat S' +
       p.record +
       ' <b>' +
       wins +

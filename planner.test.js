@@ -5,7 +5,7 @@ import { levelXP, nextPrice, nextBuys } from './costs.js'
 import { income, options, recordAfter, plan } from './planner.js'
 import { measure } from './search.js'
 import { budget, caps, upCap } from './player.js'
-import { upgrades, requiredLevel } from './tables.js'
+import { upgrades, requiredStage } from './tables.js'
 
 const push = { kind: 'push' },
   xp = { kind: 'xp' }
@@ -14,7 +14,7 @@ const fresh = () => ({ ...blank(), stats: [1, 0, 0, 0, 0, 0, 0] })
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' vs ' + b)
 
 test('Displayed next prices agree with the five Ascension II upgrade readings', () => {
-  const p = { ...blank(), level: 95, asc: 2, up: { 27: 19, 46: 21, 53: 27, 54: 22, 55: 5 } }
+  const p = { ...blank(), level: 95, record: 93, asc: 2, up: { 27: 19, 46: 21, 53: 27, 54: 22, 55: 5 } }
   for (const [id, amount, currency] of [
     [27, 299462, 2],
     [46, 115013, 4],
@@ -28,9 +28,9 @@ test('Displayed next prices agree with the five Ascension II upgrade readings', 
     assert.equal(row.rank, p.up[id] + 1)
   }
 })
-test('Every price follows the level, ascension, currency and cap rules', () => {
+test('Every price follows the stage, level, ascension, currency and cap rules', () => {
   for (const asc of [0, 1, 2]) {
-    const p = { ...blank(), level: 95, asc }
+    const p = { ...blank(), level: 95, record: 93, asc }
     for (const key of Object.keys(upgrades)) {
       const id = +key
       for (let n = 0; n < upCap(p, id); n++) {
@@ -42,8 +42,8 @@ test('Every price follows the level, ascension, currency and cap rules', () => {
       }
       p.up[id] = upCap(p, id)
       assert.equal(nextPrice(p, id), null)
-      if (requiredLevel[id] > 1)
-        assert.equal(nextPrice({ ...p, up: {}, level: requiredLevel[id] - 1 }, id), null)
+      if (requiredStage[id] > 1)
+        assert.equal(nextPrice({ ...p, up: {}, record: requiredStage[id] - 1 }, id), null)
     }
     assert.deepEqual(nextBuys(p), [])
   }
@@ -99,7 +99,7 @@ test('No gem income or hidden spending, even if an upgrade is explicitly selecte
   assert.equal(yes.steps[0].item.id, 3)
 })
 test('Carry every resource through a level-up and conserve XP, speed, time and points', () => {
-  const profile = { ...fresh(), level: 15, speed: 5000 }
+  const profile = { ...fresh(), level: 15, record: 13, speed: 5000 }
   const wallet = zero()
   const result = plan({
     profile,
@@ -123,7 +123,7 @@ test('Carry every resource through a level-up and conserve XP, speed, time and p
   assert.ok(step.stats.every((v, i) => v <= caps(profile)[i]))
 })
 test('A low speed pool runs out once, then the leg is re-priced', () => {
-  const profile = { ...fresh(), level: 15, speed: 5 }
+  const profile = { ...fresh(), level: 15, record: 13, speed: 5 }
   const r = plan({ profile, goal: xp, count: 1, mode: 'levels', pin: 25 })
   assert.equal(r.steps[0].speed, 0)
   assert.equal(r.steps[0].wait, 1)
