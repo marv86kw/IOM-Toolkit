@@ -1,5 +1,5 @@
 // Joint inference operates on one import. No probabilistic defaults or network calls.
-import { available, infer, readings, displayStat } from './infer.js'
+import { available, infer, readings, displayStat, displayTolerance } from './infer.js'
 import { player, upCap, infernal, fragmentValue, cents, obeliskRewards } from './player.js'
 import { upgrades, blocks } from './tables.js'
 import { external } from './profile.js'
@@ -178,7 +178,7 @@ export function rankQuestions(p, obs, outcome, rage) {
           visit(i + 1)
         }
       } else if (
-        Math.abs(displayStat(player(q), key, rage) - obs[key]) <= (unit ? 0.00500001 : 1e-8)
+        Math.abs(displayStat(player(q), key, rage) - obs[key]) <= displayTolerance(unit)
       ) {
         group.forEach((k, j) => counts[j].push(q.up[k]))
       }

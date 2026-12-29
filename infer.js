@@ -43,6 +43,11 @@ export function displayStat(a, key, rage = false) {
   return a[source] * (readings[key][1] === '%' ? 100 : 1)
 }
 
+// Imported percentages can sit a few millionths of a percentage point
+// either side of a half-cent boundary. Keep this tolerance in the reader,
+// separate from combat and from the exact integer fields.
+export const displayTolerance = (unit) => unit === '%' ? 0.005005 : unit ? 0.00500001 : 1e-8
+
 export function infer(profile, observed, { rage = false, known = {}, quickReject = false } = {}) {
   let p = structuredClone(profile)
   const rows = available(p)
@@ -81,7 +86,7 @@ export function infer(profile, observed, { rage = false, known = {}, quickReject
       continue
     if (!Number.isFinite(target) || target < 0) throw Error('Check ' + label + '.')
     const ids = deps.filter((k) => domains[k])
-    const tolerance = unit ? 0.00500001 : 1e-8
+    const tolerance = displayTolerance(unit)
     rules.push({ key, label, ids, lo: target - tolerance, hi: target + tolerance })
   }
   if (!rules.length) throw Error('Read a screenshot or enter a stat value.')

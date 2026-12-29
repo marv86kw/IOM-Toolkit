@@ -4,7 +4,13 @@ import { blank, demo } from './profile.js'
 import { available } from './infer.js'
 import { player } from './player.js'
 import { solveImport, bonusKeys, minimumAscension, resetProgress, savedAnswers } from './joint.js'
-import { combineRows } from './upgrade-reader.js'
+import {
+  combineRows,
+  upgradeRows,
+  mergeScans,
+  scanScope,
+  hiddenMaxProposal,
+} from './upgrade-reader.js'
 import { correctionItems } from './review-ui.js'
 import { cleanCorrections } from './corrections.js'
 import { recordComparison } from './projections.js'
@@ -167,4 +173,149 @@ test('Correction labels exclude skipped readings, bulk actions, raw data and inv
     { ...items[0], key: 'secret' },
   ])
     assert.throws(() => cleanCorrections({ ...input, items: [row] }))
+})
+
+test('A repeated crop counts once, while conflicting and unlabeled rows still need review', () => {
+  const row = { id: 54, cap: 50, level: 12 }
+  const changed = { ...row, level: 13 }
+  const unknown = { ...row, id: null }
+  assert.deepEqual(mergeScans([row, { ...row }, changed, unknown, unknown]), [
+    row,
+    changed,
+    unknown,
+    unknown,
+  ])
+})
+
+test('A complete hidden list can offer compatible caps without changing the draft', () => {
+  const p = { ...blank(), level: 6, record: 6 }
+  const obs = { crit: 6.25 }
+  const known = { 14: 0, 15: 0 }
+  const result = solveImport(p, obs, { known })
+  const draft = structuredClone(result.draft)
+  const coverage = { hidden: true, shots: 2, complete: true, scope: scanScope(p) }
+  const info = { rows: known, coverage }
+  const caps = hiddenMaxProposal(result, info, obs)
+  assert.deepEqual(caps, { 8: 3, 9: 25, 10: 25, 11: 25, 16: 10 })
+  assert.deepEqual(result.draft, draft)
+  assert.deepEqual(result.inferred, [13])
+  for (const changes of [
+    { complete: false },
+    { hidden: false },
+    { shots: 0 },
+    { skipped: 1 },
+    { unread: 1 },
+    { scope: '2/60/10' },
+  ])
+    assert.equal(
+      hiddenMaxProposal(result, { ...info, coverage: { ...coverage, ...changes } }, obs),
+      null,
+    )
+  assert.equal(hiddenMaxProposal(result, { ...info, rows: {} }, obs), null)
+  assert.equal(hiddenMaxProposal(result, info, {}), null)
+  const saved = solveImport({ ...p, up: { 10: 3 } }, obs, { known })
+  assert.equal(hiddenMaxProposal(saved, info, obs)[10], undefined)
+})
+
+test('A partial or contradictory hidden list cannot max the rest', () => {
+  const p = { ...blank(), level: 6, record: 6 }
+  const info = {
+    rows: { 14: 0 },
+    coverage: { hidden: true, shots: 1, complete: true, scope: scanScope(p) },
+  }
+  for (const obs of [{ crit: 0 }, { damage: 20 }, { damage: 51 }]) {
+    const result = solveImport(p, obs, { known: info.rows })
+    // At 51 damage each individual cap is possible, but taking both gives 75.
+    if (obs.damage === 51) {
+      assert.ok(result.domains[9].includes(25))
+      assert.ok(result.domains[15].includes(20))
+    }
+    assert.equal(hiddenMaxProposal(result, info, obs), null)
+  }
+})
+
+// Synthetic strokes at normalized screen width. No player images are used.
+function fixture(rank, marker = false) {
+  const image = new Uint8ClampedArray(709 * 250 * 4)
+  const ink = (x, y, w, h, c = [245, 245, 245]) => {
+    for (let i = y; i < y + h; i++)
+      for (let j = x; j < x + w; j++) image.set([...c, 255], 4 * (709 * i + j))
+  }
+  ink(183, 69, 74, 13)
+  ink(273, 69, 64, 13)
+  ink(360, 69, 66, 13)
+  const c = rank === 20 ? [10, 179, 37] : [247, 247, 247]
+  const draw = (cx, char) => {
+    const x = cx - 4,
+      y = 60
+    ink(x, y, 9, 2, c)
+    ink(x, y + 14, 9, 2, c)
+    ink(x + 7, y, 2, 8, c)
+    ink(x, y + 8, 2, 8, c)
+    if (char === '2') ink(x, y + 7, 9, 2, c)
+    else {
+      ink(x, y, 2, 8, c)
+      ink(x + 7, y + 8, 2, 8, c)
+    }
+  }
+  if (rank !== null) {
+    if (rank === 20) draw(566, '2')
+    draw(579, '0')
+    ink(592, 57, 2, 22, c)
+    draw(606, '2')
+    draw(619, '0')
+  }
+  if (marker) {
+    ink(536, 96, 110, 70, [5, 124, 12])
+    for (const x of [575, 587, 599]) ink(x, 126, 9, 15)
+  }
+  return image
+}
+
+test('Green MAX candidates require identification. A visible fraction beats the button color', () => {
+  const p = { ...blank(), record: 10 }
+  const row = (rank, green) => upgradeRows(fixture(rank, green), p)[0]
+  assert.equal(row(20, true).level, 20)
+  assert.equal(row(0, true).level, 0)
+  assert.equal(row(null, false), undefined)
+  const candidate = row(null, true)
+  assert.equal(candidate.maxButton, true)
+  assert.equal(candidate.id, null)
+  assert.deepEqual(combineRows(p, [candidate]), {})
+})
+
+test('A five-letter Maxed marker needs a complete unambiguous label for a suggested cap', () => {
+  const p = { ...blank(), asc: 2, level: 60, record: 180 }
+  function panel(second) {
+    const image = fixture(null)
+    image.fill(0)
+    const bar = (x, y, width, height, rgb = [245, 245, 245]) => {
+      for (let v = y; v < y + height; v++)
+        for (let u = x; u < x + width; u++) image.set([...rgb, 255], 4 * (709 * v + u))
+    }
+    const words = (y, lengths) => {
+      let x = 144
+      for (const n of lengths) {
+        const width = Math.round(n * 12.62) - 3
+        bar(x, y, width, 15)
+        x += width + 16
+      }
+    }
+    words(70, [8, 5, 5])
+    words(95, second)
+    bar(536, 91, 110, 70, [5, 124, 12])
+    for (const x of [563, 576, 589, 602, 615]) bar(x, 121, 8, 15)
+    return upgradeRows(image, p)
+  }
+  // Two Strength buffs have identical first lines but different effects.
+  const [first] = panel([4, 6, 5, 6, 5])
+  const [other] = panel([6, 4, 4, 6, 3])
+  const [unknown] = panel([])
+  assert.equal(first.id, 25)
+  assert.equal(first.level, 5)
+  assert.equal(other.id, 47)
+  assert.equal(other.level, 1)
+  assert.equal(unknown.id, null)
+  assert.equal(unknown.level, null)
+  assert.equal(unknown.maxButton, true)
 })

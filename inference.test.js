@@ -4,7 +4,7 @@ import { reviewLevels } from './setup.js'
 import { blank, demo, parseSave } from './profile.js'
 import { player, upCap } from './player.js'
 import { infer, displayStat, readings, available } from './infer.js'
-import { scanPanel } from './scan.js'
+import { scanPanel, digit } from './scan.js'
 
 function screen(p, rage = false) {
   const a = player(p)
@@ -175,4 +175,30 @@ test('Entering the Diggy level and potency resolves a fragment mismatch without 
   const after = reviewLevels(p, observed, { answers })
   assert.deepEqual(after.conflicts, [])
   assert.equal(player(after.draft).frag, 2.42)
+})
+
+test('A percentage at a half-cent boundary accepts either displayed rounding only', () => {
+  const p = { ...blank(), asc: 2, level: 50, record: 120, cards: { rare1: 4 } }
+  p.ext.infernalMulti = 1.1649998 / 1.042
+  p.ext.totalInf = 1
+  const known = Object.fromEntries(available(p).map(id => [id, 0]))
+  assert.ok(Math.abs(100 * player({ ...p, up: known }).auto - 5.824999) < 1e-8)
+  for (const auto of [5.82, 5.83]) assert.deepEqual(infer(p, { auto }, { known }).conflicts, [])
+  for (const auto of [5.81, 5.84]) assert.deepEqual(infer(p, { auto }, { known }).conflicts, ['auto'])
+})
+
+test('A low-contrast 8 needs both left strokes when it nearly ties with 3', () => {
+  const gray = new Uint8Array(709 * 25).fill(80)
+  const rows = [
+    '0013443100', '0023334200', '0033103310', '0042102410', '0032102310',
+    '0033113310', '0014444110', '0024334210', '0033113310', '0041001410',
+    '0041101410', '0042112410', '0032112410', '0014444100', '0013443100',
+  ]
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) gray[(4 + y) * 709 + 100 + x] = 80 + 37 * Number(row[x])
+  })
+  assert.equal(digit(gray, 105, 5), '8')
+  assert.equal(digit(gray, 105, 5, true), '?')
+  for (const y of [3, 8]) gray.fill(80, (5 + y) * 709 + 102, (5 + y) * 709 + 104)
+  assert.equal(digit(gray, 105, 5), '3')
 })

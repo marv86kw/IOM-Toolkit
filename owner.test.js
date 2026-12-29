@@ -129,7 +129,9 @@ test('Test data updates totals, cannot invent credit and withdraws published nam
   await login()
   const data = windowData()
   const prediction = {
-    source: 'search', n: 250, version: 'v0.5.1',
+    source: 'search',
+    n: 250,
+    version: 'v0.5.1',
     rates: { com: 1, rare: 2, epic: 3, leg: 4, myth: 5, div: 6, xp: 7 },
   }
   data.windows[0].forecast = prediction
@@ -254,4 +256,98 @@ test('Correction receipts are idempotent, private and independent of public cred
   assert.equal(rows[0].id, undefined)
   assert.deepEqual((await (await send('corrections', { cursor: rows[0].seq })).json()).rows, [])
   assert.deepEqual(await names(), [])
+})
+
+test('Only a current owner file session may set up or remove a passkey', async () => {
+  const { send, login, env } = await setup()
+  for (const action of ['passkey-create', 'passkey-status', 'passkey-enroll', 'passkey-remove'])
+    assert.equal((await send(action)).status, 401)
+  assert.deepEqual(await (await send('passkey-options')).json(), { options: null })
+  await login()
+  assert.deepEqual(await (await send('passkey-status')).json(), { enrolled: false })
+  const { options } = await (await send('passkey-create')).json()
+  assert.equal(options.rp.id, new URL(origin).hostname)
+  assert.equal(options.authenticatorSelection.userVerification, 'required')
+  assert.equal(options.authenticatorSelection.residentKey, 'required')
+  const incomplete = {
+    challenge: options.challenge,
+    response: { id: 'a', rawId: 'a', response: {} },
+  }
+  await login()
+  const outstanding = () => env.sql.prepare('SELECT count(*) AS n FROM owner_challenges').get().n
+  assert.equal((await send('passkey-enroll', incomplete)).status, 400)
+  assert.equal(outstanding(), 1)
+  const second = await (await send('passkey-create')).json()
+  assert.notEqual(second.options.challenge, options.challenge)
+  assert.equal(outstanding(), 2)
+  assert.equal(
+    (await send('passkey-enroll', { ...incomplete, challenge: second.options.challenge })).status,
+    400,
+  )
+  assert.equal(outstanding(), 1)
+  assert.equal((await send('passkey-remove')).status, 200)
+  assert.equal(outstanding(), 0)
+  assert.equal((await send('passkey-login', incomplete)).status, 401)
+  await send('lock')
+  assert.equal((await send('passkey-create')).status, 401)
+})
+
+test('Passkey mode requires device verification, expires challenges and respects removal', async () => {
+  const { send, login, env } = await setup()
+  await login()
+  await send('passkey-create')
+  env.sql.exec(
+    `INSERT INTO owner_passkeys SELECT owner,'cred',handle,'pub',0 FROM owner_challenges LIMIT 1`,
+  )
+  const { options } = await (await send('passkey-options')).json()
+  assert.equal(options.userVerification, 'required')
+  assert.equal(options.rpId, new URL(origin).hostname)
+  assert.equal((await send('passkey-create')).status, 409)
+  env.sql.exec("UPDATE owner_challenges SET expires=0 WHERE purpose='get'")
+  const body = {
+    challenge: options.challenge,
+    response: { id: 'cred', rawId: 'cred', response: {} },
+  }
+  assert.equal((await send('passkey-login', body)).status, 401)
+  assert.deepEqual(await (await send('passkey-status')).json(), { enrolled: true })
+  env.sql.exec("UPDATE owner_sessions SET nonce='pk:unit'")
+  for (const action of ['passkey-create', 'passkey-status', 'passkey-enroll', 'passkey-remove'])
+    assert.equal((await send(action)).status, 401)
+  await login()
+  assert.equal((await send('passkey-remove')).status, 200)
+  assert.equal(
+    env.sql.prepare("SELECT digest FROM owner_sessions WHERE nonce='pk:unit'").get().digest,
+    null,
+  )
+  assert.deepEqual(await (await send('passkey-options')).json(), { options: null })
+})
+
+test('Private reports require an owner session and stay out of the community', async () => {
+  const { send, login, env } = await setup()
+  const entry = sample(
+    { before: { bank: '50k', rare: '120' }, after: { bank: '30k', rare: '134' } },
+    {},
+    { mode: 'rabbit', taps: 'none' },
+  )
+  const data = {
+    format: 'iom-tools/field-1',
+    profile: { level: 96 },
+    windows: [entry],
+    extra: 'ignored',
+    reconstructed: true,
+  }
+  env.sql.prepare("INSERT INTO owner_lab_reports VALUES ('latest',?)").run(JSON.stringify(data))
+  assert.equal((await send('private-report')).status, 401)
+  await login()
+  const r = await send('private-report')
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get('cache-control'), /no-store/)
+  const { report } = await r.json()
+  assert.equal(report.reconstructed, true)
+  assert.equal(report.windows[0].rows.rare.delta, 14)
+  assert.equal(report.extra, undefined)
+  assert.equal(env.sql.prepare('SELECT count(*) AS n FROM samples').get().n, 0)
+  assert.equal(env.sql.prepare('SELECT accepted FROM totals').get().accepted, 0)
+  await send('lock')
+  assert.equal((await send('private-report')).status, 401)
 })

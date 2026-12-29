@@ -1,106 +1,171 @@
 import { imageTarget } from './paste.js'
 import { pixels } from './pilot-read.js'
-import { rowChoices, upgradeRows, combineRows } from './upgrade-reader.js'
+import { rowChoices, upgradeRows, combineRows, mergeScans, scanScope } from './upgrade-reader.js'
 import { upgrades, blockIDs, ores } from './tables.js'
+import { upCap } from './player.js'
 import { readings } from './infer.js'
 import { cleanCorrections } from './corrections.js'
 
 export const extrasMarkup = `<div class="scan-extras">
-  <button type="button" class="quiet" data-paste-image>Paste screenshot</button>
-  <button type="button" class="quiet" id="addRows">+ Upgrades screenshots</button>
+  <div><b>Upgrade screenshots</b> <small>Optional</small>
+  <p class="sub">Add one or more. Overlapping rows count once.</p></div>
+  <button type="button" class="outlined" id="addRows">+ Add images</button>
   <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden id="rowFiles">
-  </div><div id="extraStatus" role="status" class="sub"></div>`
+  <button type="button" class="quiet" data-paste-image>Paste screenshot</button>
+  <div id="extraStatus" role="status" class="sub"></div></div>`
+
+function summary(p, shots, levels, skipped = 0, unread = 0) {
+  const ids = Object.keys(levels)
+  const max = ids.filter((id) => levels[id] === upCap(p, id)).length
+  return [
+    shots + (shots === 1 ? ' screenshot' : ' screenshots'),
+    ids.length + (ids.length === 1 ? ' upgrade' : ' upgrades'),
+    max + ' maxed',
+    skipped && skipped + ' skipped',
+    unread && unread + ' unread images',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 export function extraScans(form, p, info, modal, done) {
   const $ = (id) => form.querySelector('#' + id)
-  const status = $('extraStatus')
-  const count = Object.keys(info.rows).length
-  status.textContent = count ? count + ' upgrades checked' : ''
-  const load = (button, input, read) => {
-    $(button).onclick = () => $(input).click()
-    $(input).onchange = (e) => {
-      const files = Array.from(e.target.files)
-      e.target.value = ''
-      consume(files)
+  const status = $('extraStatus'),
+    add = $('addRows')
+  const last = info.coverage || { shots: 0, skipped: 0, unread: 0 }
+  if (last.shots) {
+    add.textContent = '+ Add more'
+    status.textContent = summary(p, last.shots, info.rows, last.skipped, last.unread)
+  }
+  add.onclick = () => $('rowFiles').click()
+  $('rowFiles').onchange = (e) => {
+    const files = Array.from(e.target.files)
+    e.target.value = ''
+    consume(files)
+  }
+  imageTarget(add, 'Upgrades', consume)
+  async function consume(files) {
+    if (!files.length || add.disabled) return
+    if (files.length > 16) {
+      status.textContent = 'Choose up to 16 screenshots per batch.'
+      return
     }
-    imageTarget($(button), 'Upgrades', consume)
-    async function consume(files) {
-      if (!files.length) return
-      const controls = Array.from(
-        form.querySelectorAll('input:enabled,button:enabled,select:enabled,textarea:enabled'),
-      )
-      controls.forEach((el) => (el.disabled = true))
-      status.textContent = 'Reading on this device…'
-      try {
-        await read(files)
-      } catch (err) {
-        status.textContent = err.message
-      } finally {
-        controls.forEach((el) => (el.disabled = false))
+    const controls = Array.from(
+      form.querySelectorAll('input:enabled,button:enabled,select:enabled,textarea:enabled'),
+    )
+    controls.forEach((el) => (el.disabled = true))
+    const previous = status.textContent
+    const samples = []
+    let unread = last.unread
+    try {
+      for (const [index, file] of files.entries()) {
+        status.textContent = 'Reading on this device · ' + (index + 1) + ' / ' + files.length
+        let data
+        try {
+          data = await pixels(file)
+        } catch {
+          unread++
+          continue
+        }
+        if (!add.isConnected) return
+        const rows = upgradeRows(data, p)
+        if (!rows.length) unread++
+        for (const row of rows) {
+          const preview = document.createElement('canvas')
+          const y = Math.max(0, row.y - 10)
+          preview.width = 709
+          preview.height = Math.min(data.length / (709 * 4) - y, 118)
+          const image = new ImageData(data.slice(y * 709 * 4, (y + preview.height) * 709 * 4), 709)
+          preview.getContext('2d').putImageData(image, 0, 0)
+          const shot = last.shots + index + 1
+          preview.setAttribute(
+            'aria-label',
+            'Screenshot ' +
+              shot +
+              ' · ' +
+              (row.maxButton ? 'Possible MAX' : row.level + ' of ' + row.cap),
+          )
+          samples.push({ ...row, preview, shot, original: row.level, originalId: row.id })
+        }
       }
+      if (!samples.length)
+        throw Error('No upgrade rows read. Check the screenshots, highest stage and Ascension.')
+      status.textContent = previous
+      review(samples, last.shots + files.length, unread)
+    } catch (err) {
+      status.textContent = err.message
+    } finally {
+      controls.forEach((el) => (el.disabled = false))
     }
   }
-  load('addRows', 'rowFiles', async (files) => {
-    if (files.length > 16) throw Error('Choose up to 16 screenshots per batch.')
-    const samples = []
-    let unread = 0
-    for (const [index, file] of files.entries()) {
-      const data = await pixels(file)
-      const rows = upgradeRows(data, p)
-      if (!rows.length) unread++
-      for (const row of rows) {
-        const preview = document.createElement('canvas')
-        const y = Math.max(0, row.y - 10)
-        preview.width = 709
-        preview.height = Math.min(data.length / (709 * 4) - y, 118)
-        const image = new ImageData(data.slice(y * 709 * 4, (y + preview.height) * 709 * 4), 709)
-        preview.getContext('2d').putImageData(image, 0, 0)
-        preview.setAttribute(
-          'aria-label',
-          'Screenshot ' + (index + 1) + ' · ' + row.level + ' of ' + row.cap,
-        )
-        samples.push({ ...row, preview, original: row.level, originalId: row.id })
-      }
-    }
-    if (!samples.length)
-      throw Error('No matching upgrade rows. Check highest stage, Arch level and Ascension.')
-    status.textContent = count ? count + ' upgrades checked' : ''
+  function review(samples, shots, unread) {
     const previous = Object.entries(info.rows).map(([k, level]) => ({
       id: +k,
       level,
-      cap: upgrades[k][1],
+      cap: upCap(p, k),
     }))
-    const rows = previous.concat(samples)
+    const rows = mergeScans([...previous, ...samples])
     modal(
       'Check upgrades',
-      `<p class="sub">Check each visible row. Overlaps count once. Unread rows stay open.</p>
-      ${unread ? '<p class="held-stat">' + unread + ' screenshots unread</p>' : ''}
-      <div id="rowList"></div><div id="rowStatus" role="status"></div>
+      `<div id="rowStatus" role="status"></div>
+      <div id="rowList"></div>
+      <div class="max-cover">
+        <label><input id="hiddenMax" type="checkbox">Hide maxed upgrades is on in game</label>
+        <label hidden><input id="completeRows" type="checkbox">I included every visible upgrade</label>
+        <p id="maxHint" class="sub" hidden></p>
+      </div>
       <button type="button" class="primary full" id="takeRows">Use checked levels</button>`,
     )
     const box = document.getElementById('rowList'),
-      button = document.getElementById('takeRows')
+      button = document.getElementById('takeRows'),
+      hidden = document.getElementById('hiddenMax'),
+      complete = document.getElementById('completeRows'),
+      hint = document.getElementById('maxHint')
     const msg = document.getElementById('rowStatus')
+    hidden.checked = !!last.hidden
+    hidden.onchange = complete.onchange = check
     function check() {
+      const unresolved = rows.filter((r) => r.id === null).length
+      const skipped = last.skipped + rows.filter((r) => r.id === 0).length
+      const marked = rows.some((r) => r.id && r.level === upCap(p, r.id))
+      const eligible = hidden.checked && !unread && !skipped && !unresolved && !marked
+      complete.closest('label').hidden = !eligible
+      if (!eligible) complete.checked = false
+      hint.hidden = !hidden.checked
+      hint.textContent = marked
+        ? 'Some rows already show MAX. Check the game setting.'
+        : !eligible
+          ? 'Missing levels stay open when rows are skipped or unread.'
+          : complete.checked
+            ? 'Review stats to confirm possible hidden levels.'
+            : 'Partial screenshots are fine. Missing levels stay open.'
+      for (const row of rows) {
+        const conflict = !!row.id && rows.some((r) => r.id === row.id && r.level !== row.level)
+        row.line.classList.toggle('row-conflict', conflict)
+        row.line.classList.toggle('row-max', !!row.id && row.level === upCap(p, row.id))
+      }
+      msg.classList.remove('problem')
       try {
         const known = combineRows(p, rows)
-        const n = Object.keys(known).length,
-          unknown = rows.filter((r) => !r.id).length
-        msg.textContent = n + ' unique upgrades' + (unknown ? ' · ' + unknown + ' skipped' : '')
-        button.disabled = !n
-        if (rows.some((r) => r.id === null)) {
-          msg.textContent += ' · Select or skip unread names'
-          button.disabled = true
-        }
-        return known
+        msg.textContent = summary(p, shots, known, skipped, unread)
+        button.disabled = !Object.keys(known).length || !!unresolved
+        if (unresolved) msg.textContent += ' · ' + unresolved + ' to identify or skip'
+        return { known, skipped }
       } catch (e) {
         msg.textContent = e.message
+        msg.classList.add('problem')
         button.disabled = true
       }
     }
     for (const [i, row] of rows.entries()) {
       const line = document.createElement('div')
+      row.line = line
       line.className = 'reader-row'
+      const title = document.createElement('small')
+      title.textContent = row.shot ? 'Screenshot ' + row.shot : 'Previously checked'
+      if (row.maxButton) title.textContent += ' · Check possible MAX'
+      const caption = title.textContent
+      line.append(title)
       if (row.preview) line.append(row.preview)
       const pick = document.createElement('select')
       pick.setAttribute('aria-label', 'Upgrade row ' + (i + 1))
@@ -114,25 +179,40 @@ export function extraScans(form, p, info, modal, done) {
         type: 'number',
         inputMode: 'numeric',
         min: '0',
-        max: String(row.cap),
-        value: String(row.level),
+        max: String(row.cap ?? ''),
+        value: String(row.level ?? ''),
+        disabled: !!row.maxButton,
       })
+      const limit = document.createElement('span')
+      limit.textContent = row.cap ? '/ ' + row.cap : 'MAX?'
       field.setAttribute('aria-label', 'Level row ' + (i + 1))
       pick.onchange = () => {
         row.id = pick.value === '' ? null : +pick.value
+        if (row.maxButton) {
+          field.disabled = !row.id
+          row.level = row.id ? upCap(p, row.id) : null
+          field.value = field.max = String(row.level ?? '')
+          limit.textContent = row.id ? '/ ' + row.level : 'MAX?'
+        }
         check()
       }
+      const name = () => {
+        title.textContent = caption + (row.id ? ' · ' + upgrades[row.id][0] : '')
+      }
+      name()
+      pick.addEventListener('change', name)
       field.oninput = () => {
         row.level = field.valueAsNumber
         check()
       }
-      line.append(pick, field, document.createTextNode('/ ' + row.cap))
+      line.append(pick, field, limit)
       box.append(line)
     }
     check()
     button.onclick = () => {
-      const confirmed = check()
-      if (!confirmed || button.disabled) return
+      const result = check()
+      if (!result || button.disabled) return
+      const { known: confirmed, skipped } = result
       const original = {}
       for (const row of rows)
         if (row.id && row.id === row.originalId) original[row.id] = row.original
@@ -140,16 +220,25 @@ export function extraScans(form, p, info, modal, done) {
         if (!(k in confirmed)) {
           if (info.before[k] === undefined) delete p.up[k]
           else p.up[k] = info.before[k]
+          delete info.originalRows[k]
         }
       for (const k of Object.keys(confirmed)) if (!(k in info.rows)) info.before[k] = p.up[k]
       info.rows = confirmed
+      info.coverage = {
+        shots,
+        skipped,
+        unread,
+        hidden: hidden.checked,
+        complete: complete.checked,
+        scope: scanScope(p),
+      }
       info.originalRows = { ...info.originalRows, ...original }
       Object.assign(p.up, confirmed)
       if (p.pending) p.pending = p.pending.filter((k) => !(k in confirmed))
       button.closest('dialog').close()
       done()
     }
-  })
+  }
 }
 
 export function correctionItems(p, scan, readingsNow, info, choices, ignored) {

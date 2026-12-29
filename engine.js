@@ -39,28 +39,39 @@ export function blockRange(index, asc) {
   return [floors[0], last === 151 ? Infinity : last]
 }
 
+// Card effects and the underlying game table are common to both displays.
+export function blockBase(p, a, id) {
+  const [hp, armor, xp, frag] = blocks[id]
+  const level = id.endsWith('4') && p.asc < 2 ? 0 : p.cards[id] || 0
+  const bonus = [0, 0.1, 0.2, a.poly, a.poly][level]
+  return {
+    hp: hp * (1 - bonus),
+    armor,
+    xp: xp * a.xp * (1 + bonus),
+    frag: frag * a.frag * (1 + bonus),
+  }
+}
+
+export function creditedBlock(p, a, id) {
+  const base = blockBase(p, a, id)
+  base.xp = Math.floor((base.xp + 1e-9) * 1000) / 1000
+  if (base.xp > 100) base.xp = Math.floor(base.xp + 1e-9)
+  base.frag = Math.round((base.frag + 1e-9) * 1000) / 1000
+  return base
+}
+
 // Build immutable block templates once, before rolling any runs.
-export function prepare(p, allocation = p.stats, averageRewards = false) {
+export function prepare(p, allocation = p.stats, averageRewards = false, { legacyGleamXP = false } = {}) {
   const a = player(p, allocation)
   // Conditional means are valid only for rolls that cannot change the dig.
   // Still consume each draw to preserve the exact world/combat sequence.
   const mean = (chance, multi) => 1 + Math.min(1, Math.max(0, chance)) * (multi - 1)
   const gleamMean = mean(a.gleam, a.gleamMult)
-  const xpMean = gleamMean * mean(a.xpChance, a.xpMod)
+  // A Gleaming board boosts fragments. The XP icon still pays ordinary XP Mod.
+  // Keep the previous XP rule only for the reference fixtures and Lab comparison.
+  const xpMean = (legacyGleamXP ? gleamMean : 1) * mean(a.xpChance, a.xpMod)
   const fragMean = gleamMean * mean(a.lootChance, a.lootMod)
-  const base = blockIDs.map((id, i) => {
-    const [hp, armor, xp, frag] = blocks[id]
-    const level = i >= 21 && p.asc < 2 ? 0 : p.cards[id] || 0
-    const bonus = [0, 0.1, 0.2, a.poly, a.poly][level]
-    let reward = Math.floor((xp * a.xp * (1 + bonus) + 1e-9) * 1000) / 1000
-    if (reward > 100) reward = Math.floor(reward + 1e-9)
-    return {
-      hp: hp * (1 - bonus),
-      armor,
-      xp: reward,
-      frag: Math.round((frag * a.frag * (1 + bonus) + 1e-9) * 1000) / 1000,
-    }
-  })
+  const base = blockIDs.map((id) => creditedBlock(p, a, id))
   const levels = []
   function floorRules(f) {
     if (levels[f]) return levels[f]
@@ -111,7 +122,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       const v = base[id]
       b.hp = even(v.hp * m.hp)
       b.armor = Math.max(0, v.armor * m.armor - a.armorPen)
-      b.xp = v.xp * (rng.next() < a.xpChance ? a.xpMod : 1) * gleam
+      b.xp = v.xp * (rng.next() < a.xpChance ? a.xpMod : 1) * (legacyGleamXP ? gleam : 1)
       b.frag = v.frag * (rng.next() < a.lootChance ? a.lootMod : 1) * gleam
       if (averageRewards) {
         b.xp = v.xp * xpMean
@@ -121,7 +132,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  return function run(seed, onEnter) {
+  return function run(seed, onEnter, onBreak) {
     const rng = new Rolls(seed)
     let stamina = a.stamina,
       speed = p.speed,
@@ -142,6 +153,8 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       counts[b.id]++
       stamina = Math.min(a.stamina, stamina + b.refund)
       speed += b.speed
+      // Opt-in timing for offline partial-window tests, with no extra rolls.
+      onBreak?.(seconds, b.id, b.xp, b.frag)
     }
     function critical(angry) {
       if (rng.next() >= a.crit) return 1

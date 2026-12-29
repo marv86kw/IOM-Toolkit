@@ -129,6 +129,29 @@ export function digit(gray, cx, top, dark = false) {
     if (rows === 3) return '8'
     if (faint === 3) return '6'
   }
+  // A 9 has a closed top, a waist and a right stem with no lower left
+  // stroke. Check that geometry only for a close 9 vs 0 or 3 decision.
+  if (a[0] === '9' && ['3', '0'].includes(b[0]) && a[1] < 13 && b[1] - a[1] < 1.1) {
+    const at = (y, x) => gray[(top + y) * width + cx + x]
+    const sides = (y) => Math.max(at(y, 2), at(y, 3)) > 155
+    const loop = [3, 4, 5].every((y) =>
+      sides(y) && Math.max(at(y, -3), at(y, -2)) > 155 && at(y, 0) < 140)
+    const waist = [6, 7, 8].some((y) => [-1, 0, 1].every((x) => at(y, x) > 160))
+    const open = [9, 10, 11].every((y) =>
+      sides(y) && Math.max(at(y, -3), at(y, -2)) < 120)
+    if (loop && waist && open) return '9'
+  }
+  // Recompressed panel text can leave 8 just ahead of 3. Require two
+  // closed loops with a dark interior. Keep ambiguous digits unresolved.
+  if (!dark && a[0] === '8' && b[0] === '3' && a[1] < 13 && b[1] - a[1] < 1.1) {
+    const closed = [2, 3, 4, 8, 9, 10].every((y) => {
+      const i = (top + y) * width + cx
+      return Math.max(gray[i - 3], gray[i - 2]) > 170 &&
+        Math.max(gray[i + 1], gray[i + 2]) > 170 &&
+        Math.min(gray[i - 1], gray[i]) < 135
+    })
+    if (closed) return '8'
+  }
   // Six has no upper-right stroke. Avoid resolving other near-ties.
   if (a[0] === '6' && b[0] === '8' && a[1] < 11) {
     const stroke = [3, 4].some((y) => [1, 2, 3].some((x) => gray[(top + y) * width + cx + x] > 160))

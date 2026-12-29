@@ -1,4 +1,5 @@
 import { prepare } from './engine.js'
+import { blockChecks, clockCheck, displayBounds } from './diagnostics.js'
 import { validate } from './profile.js'
 import { player } from './player.js'
 import { number, measures } from './pilot-data.js'
@@ -43,12 +44,12 @@ export function buildFor(entry) {
 }
 // The simulation clock and the field clock are distinct. Only compare rates.
 // Carry banked speed through dig resets, never infer a hit count from the bank.
-export function simulateRate(p, n = digs) {
+export function simulateRate(p, n = digs, averageRewards = true, options) {
   let speed = p.speed,
     seconds = 0
   const sums = Object.fromEntries(measures.map((k) => [k, 0]))
   const state = { ...p },
-    run = prepare(state)
+    run = prepare(state, state.stats, averageRewards, options)
   for (let i = 0; i < n; i++) {
     state.speed = speed
     const result = run(170000 + i)
@@ -167,6 +168,7 @@ export function differences(entry, rates, exact = false) {
       predicted,
       actual,
       approximate: r.rateApproximate,
+      bounds: r.rateApproximate ? displayBounds(entry.rows, key, rates[key]) : null,
       // Same sign and denominator as Model Lab bias. Zero has no relative error.
       error: actual > 0 ? (100 * (predicted - actual)) / actual : null,
     })
@@ -189,6 +191,7 @@ export function evaluate(
   source = '',
   cache = new Map(),
 ) {
+  const savedSource = source && source !== 'raw' && source !== 'stacked'
   const skip = {},
     rows = [],
     windows = [],
@@ -201,7 +204,7 @@ export function evaluate(
     } = entry.submission
     const v = profile.version || 'Unknown'
     if (version && version !== v) continue
-    if (source && predictionSource(w) !== source) continue
+    if (savedSource && predictionSource(w) !== source) continue
     try {
       const bank = w.rows.bank.delta
       if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
@@ -211,9 +214,11 @@ export function evaluate(
       const reason = !available.includes(target) ? 'No measurable reward' : 'Rounded counters'
       if (!available.some((k) => !exact || !w.rows[k].rateApproximate)) throw Error(reason)
       const p = buildFor(entry)
-      const key = JSON.stringify(p)
-      if (!source && !cache.has(key)) cache.set(key, simulateRate(p))
-      const rates = source ? w.forecast.rates : cache.get(key)
+      const key = JSON.stringify([source, p])
+      if (!savedSource && !cache.has(key)) {
+        cache.set(key, simulateRate(p, digs, source !== 'raw', { legacyGleamXP: source === 'stacked' }))
+      }
+      const rates = savedSource ? w.forecast.rates : cache.get(key)
       const gains = differences(w, rates, exact)
       const info = {
         seq: entry.seq,
@@ -230,7 +235,9 @@ export function evaluate(
         gains,
         speed: p.speed,
         rounded: !!w.rows.bank.abbreviated,
-        n: source ? w.forecast.n : digs,
+        n: savedSource ? w.forecast.n : digs,
+        clock: clockCheck(gains, p.asc),
+        checks: blockChecks(p),
         saved: predictionSource(w),
         readings: ['bank', ...gains.map((g) => g.key)].map((k) => [
           k,

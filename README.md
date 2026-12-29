@@ -18,6 +18,7 @@ Farming scores use yield per 1,000 ticks by default. You can change the weights 
 ## Try a build
 
 1. Start with the example, or open **My Game**. Paste your game export, add miner stats and block card screenshots, then confirm any missing bonuses.
+   Add one or more **Upgrades** screenshots. Overlap is fine. Check conflicting ranks before you continue. If the game hides maxed upgrades, confirm whether you captured the whole visible list. You can review any suggested caps before accepting them.
 2. In **Archaeology**, choose a goal and select **Find best build**. Compare the proposed split with your current one. The sample peak can come from a single lucky dig.
 3. Open **Planner** to compare purchases or plan up to five levels of farming and pushing. It reuses compatible search results and runs a Quick search for any missing baseline.
 
@@ -27,13 +28,15 @@ Screenshots and game exports stay in your browser. **Use build** updates your lo
 
 Under **Find best build**, select **Help improve accuracy** and choose the split you actually used. Add a Digsite screenshot before and after spending about 20K banked seconds in rabbit mode. Stay at the same Arch level and avoid manual taps, upgrades and purchases. You can start mid-dig.
 
-The comparison scales your search's final XP and fragment rates to the net banked seconds spent. Without a search it replays your saved build for 128 digs. Positive error means the model predicted too much. A pair of screenshots cannot establish the highest stage reached between them.
+The comparison scales your search's final XP and fragment rates to the net banked seconds spent. Without a search it replays your saved build for 128 digs with expected XP and fragment rewards. Gleaming increases fragments only. Positive error means the model predicted too much. A pair of screenshots cannot establish the highest stage reached between them.
 
 Check the readings and keep the result private or opt in to sharing. The review queue accepts samples from 1,000 banked seconds. Model Lab independently replays accepted builds so it can compare model versions.
 
+For a deeper check, [run a local reward study](BENCHMARK.md) on an example or a Test data export. XP projections are still being validated.
+
 ## Release history
 
-[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [Latest changes](https://iom-tools.pages.dev/changelog#latest)
+[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [Latest changes](https://iom-tools.pages.dev/changelog#latest)
 
 The [full changelog](CHANGELOG.md) covers launch and every numbered beta release. It includes SimenB’s Obelisk and Founder changes and the [Block Bonker fix](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69). The original Pathfinder used its S200 search limit as the player record. IOM Tools uses your saved highest stage, with the bonus capped at S100.
 
@@ -50,14 +53,15 @@ The browser runs seeded simulations in a Web Worker. Each finalist faces the cur
 
 ## Run locally
 
-Use Node.js 24 or later. No packages to install.
+Use Node.js 24 or later. Install the pinned dependencies before running the local server.
 
 ```sh
+npm ci
 node --test *.test.js
 node local.mjs
 ```
 
-Open [localhost](http://127.0.0.1:4176). The local server uses a temporary database. The [engine tests](archaeology.test.js) include 180 seeded reference digs across six profiles. These check agreement with the reference calculations. Player observations are a separate check.
+Open [localhost](http://127.0.0.1:4176). The local server uses a temporary database. The [engine tests](archaeology.test.js) include 180 seeded reference digs across six profiles. The current replay checks stages, time, block counts and fragments. A separate compatibility replay preserves all original XP assertions. [Reward tests](diagnostics.test.js) cover the corrected Gleaming rule.
 
 For a reproducible report, include the objective, search depth, iteration count, seed from **Search details**, and expected and observed results. Use **Feedback** on the site. Keep personal saves and screenshots out of public reports.
 

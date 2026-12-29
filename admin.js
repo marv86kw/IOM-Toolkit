@@ -116,7 +116,7 @@ function notice(s) {
 async function api(action, obj) {
   const headers = { 'Content-Type': 'application/json' }
   const current = revision
-  if (action !== 'login') {
+  if (!['login', 'passkey-options', 'passkey-login'].includes(action)) {
     if (!token || Date.now() >= deadLine) {
       lock()
       throw Error('Session ended. Unlock again.')
@@ -135,7 +135,11 @@ async function api(action, obj) {
   if (current !== revision) throw Error('Session locked.')
   if (response.status === 401) {
     lock()
-    throw Error('Check your key and device clock, then unlock again.')
+    throw Error(
+      action === 'passkey-login'
+        ? 'Passkey not recognized. Try your owner key.'
+        : 'Check your key and device clock, then unlock again.',
+    )
   }
   if (response.status === 409) throw Error('The record changed. Refresh before reviewing it again.')
   if (!response.ok) throw Error('Request failed. Refresh before retrying.')
@@ -144,6 +148,10 @@ async function api(action, obj) {
 function lock() {
   const previous = token
   revision++
+  promptController?.abort()
+  $('passSetup').hidden = true
+  $('pass').disabled = false
+  $('managePass').disabled = false
   clearTimeout(timeout)
   worker?.terminate()
   worker = null
@@ -151,6 +159,8 @@ function lock() {
   deadLine = 0
   practice = false
   localReport = null
+  ownerReport = null
+  $('myRuns').hidden = true
   resetSource()
   $('reportFile').value = ''
   $('example').textContent = ''
@@ -180,16 +190,113 @@ window.addEventListener('pagehide', lock)
 document.addEventListener('visibilitychange', () => {
   if (token && Date.now() >= deadLine) lock()
 })
+$('release').textContent = toolkitVersion
+const allowedSite =
+  location.origin === 'https://iom-tools.pages.dev' ||
+  (location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(location.hostname))
+const canUsePasskey =
+  allowedSite &&
+  window.isSecureContext &&
+  window.PublicKeyCredential?.parseRequestOptionsFromJSON &&
+  PublicKeyCredential.parseCreationOptionsFromJSON &&
+  PublicKeyCredential.prototype.toJSON
+let promptController
+if (canUsePasskey) {
+  $('pass').hidden = false
+  $('unlock').classList.remove('primary')
+  $('gateNote').textContent =
+    'Use your fingerprint or screen lock for 30 minutes of access. First time? Choose your owner key once to set up a passkey.'
+}
+function showManagement(enrolled) {
+  $('passHint').textContent = enrolled
+    ? 'Passkey enabled. Keep your owner key for recovery.'
+    : 'Use your fingerprint or screen lock next time. Keep the key file for recovery.'
+  $('managePass').textContent = enrolled ? 'Remove passkey' : 'Set up passkey'
+  $('managePass').classList.toggle('primary', !enrolled)
+  $('managePass').onclick = () => passkey(enrolled ? 'remove' : 'create')
+  $('passSetup').hidden = false
+}
+async function beginSession(auth, time, fromFile) {
+  const rev = revision
+  token = auth.token
+  deadLine = time + auth.ttl * 1000
+  timeout = setTimeout(lock, deadLine - Date.now())
+  $('gate').hidden = true
+  $('tools').hidden = false
+  tab = location.hash === '#models' ? 'models' : 'feedback'
+  const status = fromFile && canUsePasskey ? api('passkey-status', {}).catch(() => null) : null
+  await load()
+  const info = await status
+  if (rev !== revision || !fromFile || !canUsePasskey) return
+  if (info) showManagement(info.enrolled)
+  else notice('Passkey setup is unavailable. You can still use your key file.')
+}
+async function passkey(mode) {
+  const rev = revision
+  const registering = mode === 'create'
+  if (
+    mode === 'remove' &&
+    !confirm('Remove the passkey and end all passkey sessions? Keep your owner key to sign in.')
+  )
+    return
+  $('pass').disabled = $('unlock').disabled = $('managePass').disabled = true
+  notice('')
+  try {
+    if (mode === 'remove') {
+      await api('passkey-remove', {})
+      if (rev === revision) showManagement(false)
+      return
+    }
+    const { options } = await api(registering ? 'passkey-create' : 'passkey-options', {})
+    if (rev !== revision) return
+    if (!options)
+      return notice('No passkey available. Choose your owner key to sign in and set one up.')
+    promptController = new AbortController()
+    const signal = promptController.signal
+    const credential = registering
+      ? await navigator.credentials.create({
+          publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+          signal,
+        })
+      : await navigator.credentials.get({
+          publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+          signal,
+        })
+    if (rev !== revision || !credential) return
+    const time = Date.now()
+    const result = await api(registering ? 'passkey-enroll' : 'passkey-login', {
+      challenge: options.challenge,
+      response: credential.toJSON(),
+    })
+    if (rev !== revision) return
+    if (registering) {
+      showManagement(true)
+      notice('Passkey ready. Tap Lock to try it.')
+    } else await beginSession(result, time, false)
+  } catch (error) {
+    if (rev === revision || !token)
+      notice(
+        error.name === 'NotAllowedError'
+          ? 'Verification cancelled or unavailable. Your owner key still works.'
+          : 'Could not verify that passkey. Try again or use your owner key.',
+      )
+  } finally {
+    if (rev === revision) {
+      promptController = null
+      $('pass').disabled = $('unlock').disabled = $('managePass').disabled = false
+    }
+  }
+}
+$('pass').onclick = () => passkey('get')
 $('unlock').onclick = () => $('key').click()
 $('key').onchange = async () => {
   const file = $('key').files[0]
   $('key').value = ''
   if (!file) return
-  $('unlock').disabled = true
+  $('pass').disabled = $('unlock').disabled = true
   const rev = revision
   try {
-    if (location.origin !== 'https://iom-tools.pages.dev' && location.hostname !== '127.0.0.1')
-      throw Error('Open the production site.')
+    if (!allowedSite) throw Error('Open the production site.')
     if (file.size > 2048) throw Error('Invalid key file.')
     const owner = JSON.parse(await file.text())
     if (owner.format !== 'iom-owner/1') throw Error('Choose the IOM owner key.')
@@ -215,17 +322,11 @@ $('key').onchange = async () => {
       signature: btoa(String.fromCharCode(...new Uint8Array(proof))),
     })
     if (rev !== revision) return
-    token = auth.token
-    deadLine = time + auth.ttl * 1000
-    timeout = setTimeout(lock, deadLine - Date.now())
-    $('gate').hidden = true
-    $('tools').hidden = false
-    tab = location.hash === '#models' ? 'models' : 'feedback'
-    await load()
+    await beginSession(auth, time, true)
   } catch (e) {
     notice(e.name === 'Error' ? e.message : 'Could not open that file. Choose the IOM owner key.')
   } finally {
-    $('unlock').disabled = false
+    if (rev === revision) $('pass').disabled = $('unlock').disabled = false
   }
 }
 async function fetchRows(kind) {
@@ -304,17 +405,33 @@ async function load() {
   $('refresh').disabled = true
   notice('Loading private records…')
   try {
-    const [feedback, samples, summary, corrections] = await Promise.all([
+    const [feedback, samples, summary, corrections, saved] = await Promise.all([
       fetchRows('feedback'),
       fetchRows('samples'),
       api('ratings', {}).catch(() => null),
       correctionRows().catch(() => null),
+      api('private-report', {}).catch(() => null),
     ])
     if (rev !== revision) return
     inbox = { feedback, samples }
     showRatings(summary?.rows)
     showCorrections(corrections)
-    notice('')
+    const first = $('desk').hidden
+    const viewingSaved = ownerReport && localReport === ownerReport
+    let problem = !saved
+    try {
+      ownerReport = saved?.report ? readReport(saved.report, true) : null
+    } catch {
+      problem = true
+      ownerReport = null
+    }
+    $('myRuns').hidden = !ownerReport
+    if (ownerReport && (first || viewingSaved)) useReport(ownerReport)
+    else if (viewingSaved) {
+      localReport = null
+      resetSource()
+    }
+    notice(problem ? 'Your private report could not load. Tap Refresh to retry.' : '')
     $('desk').hidden = false
     const before = $('version').value
     $('version').replaceChildren(new Option('All game versions', ''))
@@ -610,10 +727,42 @@ function practiceRecords() {
   })
 }
 let localReport = null
+let ownerReport = null
 let selectedWindow
 function resetSource() {
   $('source').replaceChildren()
   selectedWindow = undefined
+}
+function readReport(data, stored) {
+  if (data.format !== 'iom-tools/field-1') throw Error()
+  const { profile, windows } = contribution(data.profile, data.windows)
+  if (new Set(windows.map(windowKey)).size !== windows.length) throw Error()
+  return {
+    stored,
+    reconstructed: data.reconstructed === true,
+    records: windows.map((w, i) => ({
+      seq: i + 1,
+      date: stored ? 'My run' : 'Local',
+      status: 'accepted',
+      submission: { profile, windows: [w] },
+    })),
+  }
+}
+function useReport(report) {
+  localReport = report
+  practice = false
+  $('exact').checked = false
+  resetSource()
+  const sources = report.records.map((r) => predictionSource(r.submission.windows[0]))
+  const saved = sources[0]
+  if (saved && sources.every((key) => key === saved))
+    $('source').add(new Option('Saved ' + saved, saved, true, true))
+}
+$('myRuns').onclick = () => {
+  if (!ownerReport) return
+  useReport(ownerReport)
+  notice('')
+  analyze()
 }
 $('openReport').onclick = () => $('reportFile').click()
 $('reportFile').onchange = async () => {
@@ -625,22 +774,8 @@ $('reportFile').onchange = async () => {
     if (file.size > 512000) throw Error()
     const data = JSON.parse(await file.text())
     if (rev !== revision || !token || tab !== 'models') return
-    if (data.format !== 'iom-tools/field-1') throw Error()
-    const { profile, windows } = contribution(data.profile, data.windows)
     // A local import never enters the inbox, moderation flow or network.
-    if (new Set(windows.map(windowKey)).size !== windows.length) throw Error()
-    localReport = {
-      reconstructed: data.reconstructed === true,
-      records: windows.map((w, i) => ({
-        seq: i + 1,
-        date: 'Local',
-        status: 'accepted',
-        submission: { profile, windows: [w] },
-      })),
-    }
-    practice = false
-    $('exact').checked = false
-    resetSource()
+    useReport(readReport(data, false))
     notice('')
     analyze()
   } catch {
@@ -665,12 +800,13 @@ function analyze(event) {
     worker = null
   }
   const preview = Boolean(practice || localReport)
-  $('demo').textContent = preview ? 'Back to live data' : 'Try sample data'
+  $('myRuns').hidden = !ownerReport || localReport === ownerReport
+  $('demo').textContent = preview ? 'Community data' : 'Try sample data'
   $('example').hidden = !preview
   $('example').textContent = localReport
-    ? 'Private report' +
+    ? (localReport.stored ? 'My runs · Private' : 'Private report · On this device only') +
       (localReport.reconstructed ? ' · Reconstructed build' : '') +
-      ' · On this device only. Excluded from community results.'
+      ' · Excluded from community results.'
     : 'Practice dataset · Synthetic observations. No player records or changes.'
   $('version').hidden = preview
   const out = $('results')
@@ -689,15 +825,20 @@ function analyze(event) {
   const saved = new Set(
     records.map((r) => predictionSource(r.submission.windows[0])).filter(Boolean),
   )
-  const source = saved.has($('source').value) ? $('source').value : ''
+  const source =
+    ['raw', 'stacked'].includes($('source').value) || saved.has($('source').value)
+      ? $('source').value
+      : ''
   const menu = $('source')
   menu.replaceChildren(new Option('Current replay · ' + toolkitVersion, ''))
+  menu.add(new Option('Raw rolls · ' + toolkitVersion, 'raw'))
+  menu.add(new Option('Previous rule · Gleaming XP', 'stacked'))
   for (const key of saved) menu.add(new Option('Saved ' + key, key))
   menu.value = source
   const total = records.filter(
     (r) =>
       (!version || version === (r.submission.profile.version || 'Unknown')) &&
-      (!source || predictionSource(r.submission.windows[0]) === source),
+      (!saved.has(source) || predictionSource(r.submission.windows[0]) === source),
   ).length
   if (!total) {
     out.replaceChildren(
@@ -714,7 +855,7 @@ function analyze(event) {
     )
     return
   }
-  const status = make('h2', source ? 'Reading predictions…' : 'Replaying builds…')
+  const status = make('h2', saved.has(source) ? 'Reading predictions…' : 'Replaying builds…')
   if (!reuse) out.replaceChildren(div('card empty', status))
   const task = reuse || (worker = new Worker('/replay.js', { type: 'module' }))
   task.onerror = () => {
@@ -814,6 +955,109 @@ function copyButton(title, lines) {
   }
   return box
 }
+function diagnostics(w) {
+  const details = make('details')
+  details.append(make('summary', 'Timing & counter precision'))
+  if (w.clock) {
+    details.append(
+      table(
+        ['Measure', 'Sim', 'Actual', 'Error'],
+        [
+          ['All fragments', w.clock.fragments],
+          ['XP / fragment', w.clock.ratio],
+        ].map(([name, v]) => [
+          name,
+          amount.format(v.predicted),
+          amount.format(v.actual),
+          signed(v.error),
+        ]),
+      ),
+      make(
+        'p',
+        'XP per fragment removes bank time from both sides. A gap here points beyond a shared timing error. Totals can hide differences by rarity.',
+      ),
+    )
+  } else {
+    details.append(
+      make(
+        'p',
+        'The timing check needs XP and a positive total across all unlocked fragment types.',
+      ),
+    )
+  }
+  const ranges = w.gains.filter((g) => g.bounds)
+  if (ranges.length) {
+    details.append(
+      table(
+        ['Display rounding', 'Low error', 'High error'],
+        ranges.map((g) => [labels[g.key], signed(g.bounds[0]), signed(g.bounds[1])]),
+      ),
+      make(
+        'p',
+        'Range from abbreviated readings alone, assuming the display rounds or truncates consistently. It excludes randomness in the dig.',
+      ),
+    )
+  }
+  const blocks = make('details'),
+    pick = make('select'),
+    checks = w.checks
+  const body = div('block-readout')
+  blocks.append(
+    make('summary', 'Check a block reward'),
+    make(
+      'p',
+      'Current rules · XP Mod ' +
+        num(checks.xpChance * 100) +
+        '% at ' +
+        num(checks.xpMod) +
+        '×' +
+        (checks.gleam
+          ? ' · Gleaming ' + num(checks.gleam * 100) + '% at ' + num(checks.multi) + '×'
+          : ''),
+    ),
+  )
+  pick.setAttribute('aria-label', 'Block family and tier')
+  for (const row of checks.rows) pick.add(new Option(row.label, row.id))
+  if (checks.rows.some((r) => r.id === 'myth3')) pick.value = 'myth3'
+  const display = (v) =>
+    v.toLocaleString('en-US', { minimumFractionDigits: v < 100 ? 3 : 0, maximumFractionDigits: 3 })
+  pick.onchange = () => {
+    const row = checks.rows[pick.selectedIndex]
+    body.replaceChildren(
+      table(
+        ['Condition', 'Panel XP', 'Fragments'],
+        row.cases.map((c) => [
+          (c.gleam ? 'Gleaming' : 'Normal') + (c.mod ? ' + mod' : ''),
+          display(c.xp),
+          display(c.frag),
+        ]),
+      ),
+    )
+    const gleam = row.cases.filter((c) => c.gleam)
+    if (gleam.length)
+      body.append(
+        make(
+          'p',
+          'Previous Gleaming XP estimate was ' +
+            display(gleam[0].stackedXP) +
+            ' XP or ' +
+            display(gleam[1].stackedXP) +
+            ' with XP Mod.',
+        ),
+      )
+  }
+  pick.onchange()
+  blocks.append(
+    pick,
+    body,
+    make(
+      'p',
+      'Read each icon separately. XP Mod increases XP. Gleaming and Loot Mod multiply fragment rewards together. Values shown here estimate the Digsite panel.',
+    ),
+  )
+  return [details, blocks]
+}
+
 // Only the explicitly displayed numerical results go into the copy action.
 function comparisons(windows, rewards) {
   const root = $('results')
@@ -927,6 +1171,7 @@ function comparisons(windows, rewards) {
       }
       content.append(toggle)
     }
+    content.append(...diagnostics(w))
     if (!practice) content.append(readings)
   }
   chooser.onchange = showWindow
@@ -978,6 +1223,42 @@ function comparisons(windows, rewards) {
     ),
   )
   root.replaceChildren(div('columns overview', detail, summary))
+  if (localReport && windows.length > 1) {
+    const totals = []
+    for (const [name, rows] of [
+      ['Arch XP', windows.map((w) => w.gains.find((g) => g.key === 'xp'))],
+      ['Fragments', windows.map((w) => w.clock?.fragments)],
+    ]) {
+      if (!rows.every(Boolean)) continue
+      const sum = (key) => rows.reduce((n, row) => n + row[key], 0)
+      const predicted = sum('predicted'),
+        actual = sum('actual')
+      const difference = actual > 0 ? (predicted / actual - 1) * 100 : null
+      totals.push([
+        name,
+        amount.format(predicted),
+        amount.format(actual),
+        difference === null ? '—' : (difference > 0 ? '+' : '') + difference.toFixed(2) + '%',
+      ])
+    }
+    if (totals.length) {
+      const seconds = windows.reduce((n, w) => n + w.bank, 0)
+      const combined = div(
+        'card lab-panel combined',
+        make(
+          'h2',
+          windows.length +
+            ' runs combined · ' +
+            (windows.some((w) => w.rounded) ? '≈ ' : '') +
+            num(seconds) +
+            ' s',
+        ),
+        table(['Gain', 'Predicted', 'Actual', 'Error'], totals),
+        make('p', 'Each run counts once. Negative error means the simulation came in low.'),
+      )
+      root.prepend(combined)
+    }
+  }
 }
 function report({ rows, summary: s, motion, skip, windows, rewards }, total) {
   comparisons(windows, rewards)

@@ -74,13 +74,19 @@ export function fragmentValue(p, Per, gem, gain, dirt, legendary, reward) {
   let frag = 1 + gem + gain + Per * 0.04
   frag *= (1 + (p.asc ? x.hestia * 0.0001 : 0)) * (1 + (1 + x.axolotl) * 0.03) * (1 + fish)
   frag *=
-    (p.up[42] ? 1.25 : 1) * (x.archBundle ? 1.25 : 1) * (x.dc14 ? 1.1 : 1) * (1 + dirt) * (1 + legendary)
+    (p.up[42] ? 1.25 : 1) *
+    (x.archBundle ? 1.25 : 1) *
+    (x.dc14 ? 1.1 : 1) *
+    (1 + dirt) *
+    (1 + legendary)
   frag *= (reward ? 1.05 : 1) * (x.founder >= 5 ? 1 + x.founder * 0.0075 : 1)
   frag *= 1 + diggyPassive(x)
   return frag
 }
 
-export function player(p, stats = p.stats) {
+// The miner panel is rounded. The Digsite tooltip needs the product before
+// this rounding. Keep the existing credited reward convention separate.
+export function player(p, stats = p.stats, { preciseGains = false } = {}) {
   const ob = obeliskRewards(p)
   const [Str, Agi, Per, Int, Luck, Div, Corr] = stats
   const F = new Float64Array(56),
@@ -107,7 +113,15 @@ export function player(p, stats = p.stats) {
       (1 + B.epic3),
   )
   const attack =
-    F[9] + F[15] + F[20] + F[32] + F[49] + even(B.rare2) + Str * (1 + F[25]) + Div * (2 + F[34]) + 10
+    F[9] +
+    F[15] +
+    F[20] +
+    F[32] +
+    F[49] +
+    even(B.rare2) +
+    Str * (1 + F[25]) +
+    Div * (2 + F[34]) +
+    10
   const power = 1 + F[51] + F[36] + Str * (0.01 + F[47] + H[25]) + B.div1 + (0.06 + F[52]) * Corr
   const armorPen = even(
     (F[10] + F[17] + H[36] + Per * (2 + H[33]) + even(B.leg3)) *
@@ -138,8 +152,8 @@ export function player(p, stats = p.stats) {
     auto: 0.05 * x.ascBundle + H[48] + H[54] + divChance + B.rare1,
     gold: 0.02 * x.ascBundle + F[48] + 0.005 * Luck + B.leg2,
     goldMult: cents(3 * (1 + B.epic1)),
-    xp: cents(xp),
-    frag: cents(frag),
+    xp: preciseGains ? xp : cents(xp),
+    frag: preciseGains ? frag : cents(frag),
     poly: 0.35 + F[41],
     xpChance: H[38] + H[4] + 0.002 * Luck + (0.003 + H[35]) * Int + F[24] + F[44] + B.div4,
     xpMod: (3 + F[38] + H[53]) * mods,

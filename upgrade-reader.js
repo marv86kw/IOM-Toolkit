@@ -3,21 +3,48 @@
 // measured in the fixed-width game font. Unknown layouts need a row selection.
 import { gray, progress } from './pilot-read.js'
 import { upgrades } from './tables.js'
-import { available } from './infer.js'
+import { available, infer } from './infer.js'
 import { upCap } from './player.js'
 
+// Signatures include both lines. The cap disambiguates repeated labels,
+// e.g. Stat Points vs Flat Damage and the two Flat Damage / Crit upgrades.
+// Missing rows have no positional meaning when the player hides maxed items.
 const labels = {
-  '30:6,7,6': 27, // Unlock Ability Fairy,
-  '30:8,5,5,3': 46, // Gleaming Floor Multi
-  '40:5,4,6,7': 53, // Super Crit Damage
-  '50:7,7,7': 54, // Maximum Stamina
-  '10:3,3,11,3': 55, // All Mod Multipliers
+  '11,3,4,3': [11],
+  '4,6,2': [12, 15],
+  '4,6,7;4,6,3': [13],
+  '3,7,3;7,3,6,6': [14],
+  '4,3,4,6': [16],
+  '6,9,8;5,11,2': [17],
+  '6,11,6,4;6,8,3': [18],
+  '8,5,6,6': [19],
+  '4,6,3;5,4,6,6': [20, 49],
+  '11,3,4,4;8,4,3': [21],
+  '6,7,4,3;6,8,3': [22],
+  '3,7,3;7,3,4,2': [23],
+  '8,5,5;4,6,5,6,5': [25],
+  '7,5,5;3,7,3,3,3,6': [26],
+  '6,7,6;4,3,4,6': [27],
+  '11,3,4,4;7,7,3': [28],
+  '5,11,4;7,9,3': [29],
+  '4,6,4;5,4,6,3': [30],
+  '5,7,3;5,8,3': [31],
+  '3,4,6;3,4,5,4,2': [45],
+  '8,5,5,3': [46],
+  '8,5,5;6,4,4,6,3': [47],
+  '4,9,6,4;9,8,6,3': [48],
+  '7,11,7;7,3,6,6': [50],
+  '6,5;11,3,4,4': [51],
+  '10,5;6,6,3,6,6': [52],
+  '5,4,6,7;3,3,4,3': [53],
+  '7,7,7;9,8,3,6': [54],
+  '3,3,11,3': [55],
 }
-function words(lum, y) {
+function words(lum, y, top, bottom) {
   const spans = []
   for (let x = 122; x < 515; x++) {
     let light = 0
-    for (let dy = 7; dy < 30; dy++) if (lum[(y + dy) * 709 + x] > 139) light++
+    for (let dy = top; dy < bottom; dy++) if (lum[(y + dy) * 709 + x] > 139) light++
     if (!light) continue
     const last = spans.at(-1)
     if (!last || x - last.end > 11) spans.push({ start: x, end: x })
@@ -25,13 +52,72 @@ function words(lum, y) {
   }
   return spans.map(({ start, end }) => Math.round((end - start + 4) / 12.62)).join(',')
 }
+function signature(lum, y) {
+  if (!words(lum, y, 3, 21)) return words(lum, y, 19, 43)
+  return words(lum, y, 7, 30) + ';' + words(lum, y, 32, 52)
+}
+
+// Green alone can mean an affordable purchase. A five-letter “Maxed”
+// mark is stronger evidence, but a readable fraction always wins.
+function maxButton(data, y) {
+  let green = 0
+  const ink = new Set()
+  for (let dy = 43; dy <= 83; dy++) {
+    for (let x = 542; x <= 642; x++) {
+      const i = ((y + dy) * 709 + x) * 4
+      const r = data[i],
+        g = data[i + 1],
+        b = data[i + 2]
+      if (g > 75 && g > r * 1.4 && g > b * 1.2) green++
+      if (dy >= 53 && dy < 74 && r > 165 && g > 165 && b > 165) ink.add(x)
+    }
+  }
+  if (green < 2200 || ink.size < 16 || ink.size > 48) return false
+  const letters = []
+  for (let x = 542; x <= 642; x++) {
+    if (!ink.has(x)) continue
+    const last = letters.at(-1)
+    if (!last || x > last.end + 2) letters.push({ start: x, end: x })
+    else last.end = x
+  }
+  if (![3, 5].includes(letters.length)) return false
+  const centered = letters.every(({ start, end }, i) => {
+    const expected = 592 + 12.62 * (i - (letters.length - 1) / 2)
+    return end - start >= 4 && end - start <= 10 && Math.abs((start + end) / 2 - expected) < 3
+  })
+  return centered ? letters.length : false
+}
+
 export function rowChoices(p, limit) {
+  if (limit === null) return available(p)
   return available(p).filter((k) => upCap(p, k) === limit || upgrades[k][1] === limit)
 }
 export function upgradeRows(data, p) {
   const lum = gray(data),
     rows = []
   const limit = lum.length / 709 - 55
+  // Normalize green rank text, and locate full-width green buttons in case
+  // the numeric fraction is missing. The rank strip starts 31 px above.
+  const buttons = []
+  const contrast = new Uint8Array(lum.length)
+  const crisp = new Uint8Array(lum.length)
+  let stripe = false
+  for (let y = 0; y < limit + 55; y++) {
+    let green = 0
+    for (let x = 543; x <= 644; x++) {
+      const n = y * 709 + x
+      const g = data[4 * n + 1]
+      if (g > 75 && g > 1.4 * data[4 * n] && g > 1.2 * data[4 * n + 2]) {
+        green++
+        if (g > 135) lum[n] = Math.max(lum[n], g)
+      }
+      // Compression dims narrow white strokes on the dark rank strip.
+      contrast[n] = lum[n] > 80 ? 255 : 0
+      crisp[n] = lum[n] > 105 ? 255 : 0
+    }
+    if (!stripe && green > 64 && y >= 40) buttons.push(y - 31)
+    stripe = green > 64
+  }
   function ink(y) {
     let n = 0
     for (let x = 543; x <= 644; x++) if (lum[y * 709 + x] > 125) n++
@@ -39,27 +125,68 @@ export function upgradeRows(data, p) {
   }
   for (let y = 4; y < limit; y++) {
     if (ink(y) < 6 || ink(y - 1) >= 6 || ink(y + 7) < 4 || ink(y + 22) > 4) continue
-    const shape = words(lum, y)
+    const shape = signature(lum, y)
     if (!shape.includes(',')) continue
     const votes = new Map()
-    for (const dy of [0, 1, -1, 2, -2, 3]) {
-      const [a, b] = progress(lum, y + dy, 543, 644)
-      if (!/^\d{1,2}$/.test(a) || !/^[1-9]\d?$/.test(b) || +a > +b) continue
-      if (!rowChoices(p, +b).length) continue
-      const key = a + '/' + b
-      votes.set(key, (votes.get(key) || 0) + 1)
+    const numerators = new Map()
+    for (const strip of [lum, contrast, crisp]) {
+      for (const dy of [0, 1, -1, 2, -2, 3]) {
+        const [a, b] = progress(strip, y + dy, 543, 644)
+        if (!/^(0|[1-9]\d?)$/.test(a)) continue
+        numerators.set(a, (numerators.get(a) || 0) + 1)
+        if (!/^[1-9]\d?$/.test(b) || +a > +b) continue
+        if (!rowChoices(p, +b).length) continue
+        const key = a + '/' + b
+        votes.set(key, (votes.get(key) || 0) + 1)
+      }
+      // Reserve the contrast passes for uncertain fractions.
+      if (votes.size === 1 && votes.values().next().value >= 3) break
     }
-    const [first, second] = [...votes].sort((a, b) => b[1] - a[1])
+    // Clipping a denominator can bias complete pairs towards a single
+    // contrast pass. With one unambiguous cap, use independent numerator
+    // reads only to resolve competing ranks that each have a complete pair.
+    const pairs = [...votes].sort((a, b) => b[1] - a[1])
+    let [first, second] = pairs
+    if (second && pairs.every(([pair]) => pair.split('/')[1] === first[0].split('/')[1])) {
+      const [[best, count], runner] = [...numerators].sort((a, b) => b[1] - a[1])
+      if (count >= 4 && count >= 2 * runner[1]) {
+        first = pairs.find(([pair]) => pair.split('/')[0] === best)
+        second = null
+      } else if (best !== first[0].split('/')[0]) continue
+    }
     if (!first || first[1] === second?.[1]) continue
     const [level, cap] = first[0].split('/').map(Number)
     const ids = rowChoices(p, cap)
-    const found = labels[cap + ':' + shape]
-    // A known locked label must never become an unrelated rank of the same cap.
-    const id = found ? (ids.includes(found) ? found : null) : ids.length === 1 ? ids[0] : null
+    const id = labels[shape]?.find((k) => ids.includes(k)) ?? null
+    // Accept a single complete read only when both the label and repeated
+    // numerators agree. A blurred denominator cannot supply a rank alone.
+    if (first[1] < 2 && (!id || numerators.get(String(level)) < 4)) continue
     rows.push({ id, level, cap, y })
     y += 95
   }
-  return rows
+  // A clipped rank can still have a complete two-line label and a visible
+  // “Maxed” button. Require an unambiguous signature before suggesting a cap.
+  for (const y of buttons) {
+    if (rows.some((row) => Math.abs(row.y - y) < 70)) continue
+    const shape = signature(lum, y)
+    const mark = maxButton(data, y)
+    if (!mark || !shape.includes(',')) continue
+    // A toolbar over the first line can leave just the lower label visible.
+    const top = (y + 25) * 709
+    if (lum.subarray(top + 125, top + 513).filter((v) => v < 48).length < 130) continue
+    const match = labels[shape]
+    if (
+      mark === 5 &&
+      shape.includes(';') &&
+      match?.length === 1 &&
+      available(p).includes(match[0])
+    ) {
+      const id = match[0],
+        cap = upCap(p, id)
+      rows.push({ id, level: cap, cap, y })
+    } else rows.push({ id: null, level: null, cap: null, maxButton: true, y })
+  }
+  return rows.sort((a, b) => a.y - b.y)
 }
 
 // Never infer a missing row is maxed just because a screenshot ended.
@@ -80,4 +207,60 @@ export function combineRows(p, rows) {
     known[id] = level
   }
   return known
+}
+
+// Repeat captures of the same identified rank need only one review. Retain
+// conflicts and unidentified rows so the player can inspect both crops.
+export function mergeScans(rows) {
+  const seen = new Set()
+  return rows.filter(({ id, level, cap }) => {
+    if (!id) return true
+    const key = [id, level, cap].join('/')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+export function scanScope(p) {
+  return [p.asc, p.record, p.level].join('/')
+}
+
+// Only pending, in-scope fragment upgrades can be proposed as hidden.
+// Check all proposed caps together. Passing the check is a reason to offer
+// the batch, never permission to apply it without a separate confirmation.
+export function hiddenMaxProposal(result, info, observed) {
+  const c = info.coverage
+  const p = result.draft
+  if (
+    !c?.hidden ||
+    !c.complete ||
+    c.skipped ||
+    c.unread ||
+    !c.shots ||
+    c.scope !== scanScope(p) ||
+    !Object.keys(info.rows).length ||
+    !Object.keys(observed).length
+  )
+    return null
+  const levels = {}
+  for (const id of available(p)) {
+    if (id <= 5) continue
+    const cap = upCap(p, id)
+    if (id in info.rows) {
+      if (info.rows[id] === cap || result.fixed[id] !== info.rows[id]) return null
+      continue
+    }
+    if (!result.pending.includes(id)) {
+      // A visible, nonmaxed rank is missing from the supposedly complete set.
+      if (result.fixed[id] !== cap) return null
+      continue
+    }
+    if (Object.hasOwn(p.up, id) && p.up[id] !== cap && !info.prior?.pending?.includes(id)) continue
+    if (!result.domains[id].includes(cap)) return null
+    levels[id] = cap
+  }
+  if (!Object.keys(levels).length) return null
+  const test = infer(p, observed, { known: { ...result.fixed, ...levels }, rage: result.rage })
+  return test.conflicts.length ? null : levels
 }

@@ -113,6 +113,7 @@ export function editor(
       if (stats?.level) next.level = stats.level
       if (stats?.record) next.record = stats.record
       info.rows = {}
+      delete info.coverage
       info.before = {}
       info.originalRows = {}
       info.prior = null
@@ -470,6 +471,7 @@ export function editor(
         delete info.before[k]
       }
       if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
+      if (info.coverage) info.coverage.complete = false
       render()
     }
     extraScans(form, p, info, modal, () => {
@@ -493,10 +495,8 @@ export function editor(
     for (const k of ['hestia', 'hades', 'obelisk', 'geoduck'])
       if (!p.from.includes(k)) mark('ext.' + k, 'Manual fill')
     for (const k of ['ob38Claim', 'ob66Claim']) mark('ext.' + k, 'Manual fill')
-    for (const k of ['level', 'record']) {
-      if (stats?.[k]) mark(k, 'Scan', 'imported')
-      else mark(k, 'Manual fill')
-    }
+    for (const k of ['level', 'record'])
+      if (stats?.[k] && info.statScan?.[k] === p[k]) mark(k, 'Scan', 'imported')
     const backup = p.source === 'Backup' || p.source === 'Archaeology'
     form.querySelector('#readStats').hidden = !manual && !stats
     form.querySelector('.bottom').hidden = !manual && !backup && !existing
@@ -529,7 +529,7 @@ export function editor(
       readFile,
       (busy) => {
         for (const el of form.querySelectorAll(
-          '#saveBuild,#openFields,#fresh,#example,#readStats,#backup',
+          '#saveBuild,#openFields,#fresh,#example,#readStats,#backup,#addRows',
         ))
           el.disabled = busy
       },
@@ -621,6 +621,7 @@ export function editor(
       if (p.source === 'Example') p.source = 'Manual'
       for (const k of available(p)) p.up[k] = upCap(p, k)
       info.rows = {}
+      delete info.coverage
       info.originalRows = {}
       info.before = {}
       p.pending = []
@@ -709,18 +710,18 @@ export function editor(
         return
       }
     }
-    if (part === 'up' && k in info.rows) info.rows[k] = value
+    if (part === 'up') {
+      if (k in info.rows) info.rows[k] = value
+      info.manual.add('up.' + k)
+      if (info.coverage) info.coverage.complete = false
+    }
     if (part === 'speed') info.manual.add('speed')
     if (part === 'record' || part === 'level') {
       if (stats) {
         stats[part] = value
         reviewedStats = false
       }
-      const badge = el.closest('label').querySelector('small')
-      if (badge) {
-        badge.textContent = 'Manual fill'
-        badge.className = 'fill-label'
-      }
+      el.closest('label').querySelector('small')?.remove()
     }
     if (part === 'asc') setTier(p, value)
     else if (mainKeys.includes(part)) p[part] = value

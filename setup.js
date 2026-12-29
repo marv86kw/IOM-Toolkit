@@ -1,3 +1,4 @@
+import { hiddenMaxProposal } from './upgrade-reader.js'
 import { imageTarget } from './paste.js'
 import {
   bonusKeys,
@@ -42,12 +43,13 @@ const check = (name, title, value) =>
   title +
   '</label>'
 
-const accountKeys = ['founder', 'chests', 'geoduck', 'archBundle', 'dc14', ...diggyKeys]
+const accountKeys = ['founder', 'chests', 'hestia', 'geoduck', 'archBundle', 'dc14', ...diggyKeys]
 function fragmentFields(x) {
   return `<details id="bonusFields"><summary>Fragment bonuses</summary>
     <div class="inputs">
       ${field('founder', 'Founder Lounge', x.founder, 13)}
       ${field('chests', 'Mythic chests', x.chests, 1e12)}
+      ${field('hestia', 'Hestia idol', x.hestia, 3000)}
     </div>
     ${check('archBundle', 'Archaeology bundle', x.archBundle)}
     ${check('dc14', 'Divine Challenge 14', x.dc14)}
@@ -339,6 +341,7 @@ export function setup(
     page('statStep', 'Review stats', 'Calculate upgrades', 0)
   }
   function countPoints() {
+    el('hestia').closest('label').hidden = el('asc').value === '0'
     let used = 0
     names.forEach((_, i) => {
       const input = el('pt' + i)
@@ -366,7 +369,12 @@ export function setup(
       (k) => data[k] == null && (el('asc').value === '2' || !k.startsWith('gleam')),
     )
     for (const badge of form.querySelectorAll('.inputs .fill-label')) badge.remove()
-    for (const k of [...missing, 'level', 'record']) if (data[k] == null) markManual(k)
+    for (const k of missing) markManual(k)
+    const absent = ['level', 'record'].filter((k) => data[k] == null)
+    if (absent.length)
+      $('scanStatus').textContent +=
+        ' · Check ' +
+        absent.map((k) => (k === 'level' ? 'Arch level' : 'Highest stage')).join(' and ')
     if (missing.length || !data.level || !data.record) $('scanStatus').className = 'sub'
     $('observed').open = missing.length > 0
     $('observed').querySelector('summary').textContent =
@@ -388,6 +396,7 @@ export function setup(
     'speed',
     'founder',
     'chests',
+    'hestia',
     ...names.map((_, i) => 'pt' + i),
   ])
     el(name).required = true
@@ -612,11 +621,20 @@ export function setup(
     const reuse = savedAnswers(draft, prior, domains, answers)
     const n = Object.keys(reuse).length
     const maxable = order.filter((k) => domains[k].includes(upCap(draft, k)))
-    const canMax = maxable.length === pending.length
+    const canMax = !info.coverage && maxable.length === pending.length
+    const hidden = skipped.size ? null : hiddenMaxProposal(report, info, observed())
+    const detected = confirmed.filter((k) => k in info.rows)
     const left = order.slice(1)
     $('matches').innerHTML =
       counts(inferred.length, confirmed.length, pending.length) +
       note() +
+      (hidden
+        ? '<div class="suggest-max">' +
+          levels('Possible hidden upgrades', Object.keys(hidden), { ...draft, up: hidden }) +
+          '<button type="button" id="hiddenConfirm" class="outlined full">Confirm ' +
+          Object.keys(hidden).length +
+          ' hidden at max</button></div>'
+        : '') +
       (n
         ? '<button id="reuse" type="button" class="outlined full">Keep ' +
           n +
@@ -662,9 +680,15 @@ export function setup(
       bonusSummary(report) +
       changes(report) +
       levels('Inferred upgrades', inferred, draft) +
-      levels('Confirmed upgrades', confirmed, draft)
+      levels('Screenshot levels', detected, draft) +
+      levels(
+        'Confirmed upgrades',
+        confirmed.filter((k) => !detected.includes(k)),
+        draft,
+      )
     page('matches', 'Your upgrades', 'Review build', 1)
     if (n) $('reuse').onclick = () => useAnswers(reuse)
+    if (hidden) $('hiddenConfirm').onclick = () => useAnswers(hidden)
     if (canMax)
       $('allMax').onclick = () =>
         useAnswers(Object.fromEntries(order.map((k) => [k, upCap(draft, k)])))
@@ -717,7 +741,16 @@ export function setup(
         : '') +
       bonusSummary(result) +
       changes(revised) +
-      levels('Confirmed upgrades', confirmed, current) +
+      levels(
+        'Screenshot levels',
+        confirmed.filter((k) => k in info.rows),
+        current,
+      ) +
+      levels(
+        'Confirmed upgrades',
+        confirmed.filter((k) => !(k in info.rows)),
+        current,
+      ) +
       levels('Inferred upgrades', inferred, current) +
       '<button type="button" class="quiet" id="editDraft">Edit in My Game</button>'
     const items = correctionItems(current, originalScan, observed(), info, choices, skipped)
@@ -858,6 +891,7 @@ export function setup(
       if (p.asc === base.asc && (!prior || p.level >= prior.level)) {
         if (el('keep')?.checked)
           for (const k of available(p)) if (p.up[k] && !p.pending?.includes(k)) known[k] = p.up[k]
+        for (const k of available(p)) if (manual.has('up.' + k) && k in p.up) known[k] = p.up[k]
         Object.assign(known, info.rows)
       }
       for (const k of Object.keys(known))

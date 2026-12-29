@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compare, duplicate, pool, imported, sample, packet, number } from './pilot-data.js'
-import { cardsFrom, captureFrom, slots } from './pilot-read.js'
+import { cardsFrom, captureFrom, slots, progress } from './pilot-read.js'
 import { blank } from './profile.js'
 
 const window1 = {
@@ -152,4 +152,20 @@ test('abbreviated bank labels do not make the measured fragment counts inexact',
   p.sameLevel = false
   assert.equal(compare(p).ready, true)
   assert.equal(compare(p).rows.xp, undefined)
+})
+
+test('stamina counters distinguish a thin closed 8 from a 0 on either baseline', () => {
+  for (const line of [14, 15]) {
+    const lum = new Uint8Array(709 * 26)
+    const ink = (x, y) => { lum[(4 + y) * 709 + x] = 230 }
+    for (let y = -2; y < 18; y++) ink(115, y)
+    for (let y = 0; y <= line; y++) {
+      for (let x = 0; x < 8; x++) {
+        if (x === 0 || x === 7 || y === 0 || y === line || y === 8) ink(100 + x, y)
+        if (x === 0 || x === 7 || y === 0 || y >= 14) ink(130 + x, y)
+      }
+    }
+    for (let x = 0; x < 8; x++) ink(130 + x, 15)
+    assert.deepEqual(progress(lum, 4, 98, 140), ['8', '0'])
+  }
 })

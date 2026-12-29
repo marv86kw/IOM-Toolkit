@@ -434,3 +434,19 @@ article .goto, .window-body .goto {margin-top:12px}
   .lab-panel {padding:11px}
   .lab-panel td,.lab-panel th {font-size:11px;padding-inline:2px}
 }
+
+.lab-panel .window-body details {margin-top:12px}
+.lab-panel .window-body details select {margin:10px 0 4px}
+.lab-panel .window-body details .scroll {margin-block:8px}
+#release { color: #ffcf81; font-size: 12px; font-weight: 650 }
+#passSetup { margin: 12px 0; padding: 14px; font-size: 14px }
+#passHint { flex: 1 1 180px }
+#passSetup button, #gate button { min-height: 44px }
+#gate #unlock:not(.primary) { margin-top: 10px }
+.combined { margin-bottom: 16px }
+@media (max-width: 400px) {
+  header > .wrap, #tools { gap: 6px }
+  #passSetup button { width: 100% }
+  #gate { padding: 25px 20px }
+  #tools button { min-height: 40px }
+}

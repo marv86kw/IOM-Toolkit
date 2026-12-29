@@ -19,7 +19,7 @@
             <path d="M9 10 18 1 27 10 18 14Z" fill="#ffe6a8" />
             <path d="M4 33 18 37 32 33" stroke="#ffc566" stroke-width="3" fill="none" /></svg
           >IOM <span>Tools</span></a
-        ><small class="chip">Owner</small>
+        ><small id="release"></small>
         <div id="tools" class="flex" hidden>
           <button id="refresh">Refresh</button><button id="lock">Lock</button>
         </div>
@@ -41,15 +41,17 @@
           <path d="M24 30v6" />
         </svg>
         <h1>Owner sign-in</h1>
-        <p>
-          Select your private IOM key file to unlock this tab for 30 minutes. The file stays on this
-          device.
-        </p>
+        <p id="gateNote">Choose your owner key to unlock this tab for 30 minutes. The file stays on this device.</p>
+        <button class="primary" id="pass" hidden>Use passkey</button>
         <input id="key" type="file" accept=".json,application/json" hidden />
         <button class="primary" id="unlock">Choose owner key</button>
       </section>
       <p id="notice" role="status"></p>
       <div id="desk" hidden>
+        <div id="passSetup" class="card flex" hidden>
+          <span id="passHint"></span>
+          <button class="primary" id="managePass">Set up passkey</button>
+        </div>
         <nav aria-label="Owner tools">
           <button id="feedback">Feedback</button><button id="samples">Test data</button
           ><button id="credits">Credits</button><button id="models">Model lab</button>
@@ -66,6 +68,7 @@
           <div class="flex head">
             <h1>Model lab</h1>
             <div class="flex">
+              <button id="myRuns" hidden>My runs</button>
               <button id="demo">Try sample data</button>
               <input type="file" id="reportFile" accept=".json,application/json" hidden />
               <button class="primary" id="openReport">Open report</button>
@@ -94,10 +97,11 @@
             <p>
               Saved predictions are the values players shared from their comparison. Select a release
               and method to see those alone. Older submissions can only be replayed. Open report reads
-              a Test data JSON locally and keeps it separate from accepted submissions.
+              a Test data JSON locally. My runs shows your private saved report. Neither source is included in community results.
             </p>
             <p>
-              Current replay pools 128 complete digs using the current engine and fixed seeds. We carry
+              Current replay averages reward rolls over 128 digs. The raw replay samples each reward on the same seeds.
+              Both apply Gleaming to fragments only. The previous rule also multiplies XP for comparison. All three carry
               speed across digs, starting from the first speed reading or the backup. This estimates
               long-run yield, so partial digs and ability timing can move a short window.
             </p>

@@ -12,17 +12,24 @@ const close = (x, y, eps = 1e-7) => assert.ok(Math.abs(x - y) < eps, x + ' vs ' 
 const sum = (values) => values.reduce((a, b) => a + b, 0)
 
 for (const [i, { profile, runs }] of cases.entries()) {
-  test('Python reference ' + i + ' · all metrics for seeds 0–29', () => {
+  test('Legacy XP and current dig paths against Python reference ' + i + ' · all metrics for seeds 0–29', () => {
     // These older no-reward controls used an impossible OB0 with Ascension.
     // Model that same reward state explicitly and keep all reference outputs intact.
     const control =
       profile.asc && profile.ext.obelisk < 66
         ? { ...profile, ext: { ...profile.ext, ob38Claim: 2, ob66Claim: 2 } }
         : profile
-    const run = prepare(validate(control))
+    const p = validate(control)
+    const run = prepare(p, p.stats, false, { legacyGleamXP: true })
+    const current = prepare(p)
     assert.equal(runs.length, 30)
     for (const [seed, [floor, seconds, xp, frags, counts]] of runs.entries()) {
       const actual = run(seed)
+      const corrected = current(seed)
+      // Every non-XP metric still agrees with the original 180 dig fixtures.
+      assert.deepEqual({ ...corrected, xp: actual.xp }, actual)
+      assert.ok(corrected.xp <= actual.xp)
+      if (!player(p).gleam) close(corrected.xp, xp, 1e-6)
       assert.equal(actual.floor, floor)
       assert.equal(actual.seconds, seconds)
       close(actual.xp, xp, 1e-6)

@@ -22,3 +22,9 @@ CREATE TRIGGER IF NOT EXISTS on_removal AFTER DELETE ON samples BEGIN
   UPDATE totals SET pending=pending-(OLD.status='pending'),
    accepted=accepted-(OLD.status='accepted'), excluded=excluded-(OLD.status='excluded');
 END;
+
+-- Owner-only field reports are separate from submissions and their totals.
+CREATE TABLE IF NOT EXISTS owner_lab_reports (
+  id TEXT PRIMARY KEY,
+  report TEXT NOT NULL
+);

@@ -240,6 +240,10 @@ function largeDigit(lum, top, g) {
     lr = stroke(2, 4, 10, 12)
   const middle = stroke(0, 0, 7, 7) || stroke(0, 0, 8, 8),
     base = stroke(0, 0, 14, 15)
+  // A one-pixel baseline can fall on either scan line. Require the full
+  // horizontal stroke and four side walls before treating it as a closed 8.
+  if (ul && ur && ll && lr && middle &&
+      [14, 15].some((y) => [-1, 0, 1].every((x) => stroke(x, x, y, y)))) return '8'
   if (ul && ur && ll && lr && base) return middle ? '8' : '0'
   if (ul && ur && !ll && lr && base) return '9'
   if (ul && !ur && ll && lr && base) return '6'

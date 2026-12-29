@@ -98,3 +98,16 @@
 - Model Lab now compares predicted and actual XP and fragment gains for each test window, with signed errors, sample counts and daily trends.
 - Sharing a comparison now includes the prediction shown, simulation count and release in the review preview. Saved predictions and current replays are reported separately.
 - Test data reports can be reopened locally without affecting community results. The simulation rules are unchanged.
+
+## v0.6.0
+
+**Upgrade screenshots and reward checks** · 29 Dec 2026
+
+- My Game reads Arch level and Highest Stage from miner stats. You can still edit both. The wizard handles percentage rounding near a display boundary and lets you adjust Hestia during the fragment check.
+- Add multiple Upgrades screenshots in one selection or in batches. Review overlapping rows, conflicting ranks and visible MAX readings. When maxed upgrades are hidden, confirm compatible suggestions before applying them.
+- New replays average reward-only rolls on fixed combat seeds, using the same approach as search. Saved predictions remain unchanged. Model Lab can switch to raw rolls for comparison.
+- Model Lab supports an optional passkey for mobile access. My runs keeps personal comparisons separate from community results. Private reports open with their saved predictions and show combined results across runs.
+- Model Lab separates XP per fragment from timing differences, shows the effect of abbreviated counters and estimates individual block readouts with full-precision multipliers.
+- Gleaming now multiplies fragments only. The XP balance on a recorded stage rose by about 8K, consistent with the block rewards. Applying Gleaming to XP predicted about 40K. XP Mod still applies.
+- Compare the previous Gleaming XP calculation in Model Lab or run the offline benchmark. Previous forecasts remain intact.
+- Improved recognition of compressed 8s and 9s in miner stats and Digsite counters. The Upgrades reader cross-checks conflicting ranks across contrast settings.

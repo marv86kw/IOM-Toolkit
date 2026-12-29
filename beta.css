@@ -129,3 +129,35 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
 #setup .value-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:6px;margin:8px 0 12px}
 #setup .value-grid.bonus-grid {grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}
 #setup .value-grid button {font-size:.92rem;min-height:44px;min-width:0;padding:0 3px;overflow-wrap:anywhere}
+
+/* Multiple upgrade captures stay in this draft until the player confirms them. */
+#game .scan-extras {
+  align-items:center; gap:8px 14px; padding:14px;
+  border:1px dashed #555970; background:var(--inset); border-radius:12px; margin:18px 0 0;
+}
+.scan-extras > div:first-child { flex:1 1 245px }
+.scan-extras b { font-size:.94rem; font-weight:630 }
+.scan-extras small { color:var(--gray); margin-left:4px }
+.scan-extras p.sub { margin:4px 0 0; font-size:.83rem }
+.scan-extras button { flex:0 1 auto; white-space:normal }
+#extraStatus { flex-basis:100%; margin:0 }
+#extraStatus:empty { display:none }
+#rowStatus { position:sticky; top:0; padding:8px 0; background:var(--panel); z-index:1 }
+#rowStatus.problem,.reader-row.row-conflict small { color:var(--gold) }
+#rowList .reader-row { gap:6px; grid-template-columns:minmax(0,1fr) 63px auto }
+.reader-row small { grid-column:1/-1; color:var(--gray) }
+.reader-row.row-conflict input { border-color:var(--gold) }
+.reader-row.row-max span { color:var(--mint) }
+.reader-row.row-max small:after { content:' · MAX'; color:var(--mint) }
+.max-cover { margin:0 0 15px }
+.max-cover label { display:flex; align-items:center; gap:8px; width:fit-content; min-height:36px; cursor:pointer; font-size:.9rem; color:var(--soft) }
+.max-cover input { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--gold); flex:none }
+.max-cover .sub { font-size:.83rem; margin:4px 0 0 }
+#setup .suggest-max { padding:10px; border-radius:10px; background:var(--inset); margin-top:10px }
+#setup .suggest-max details { border:0; padding:0; margin:0 0 6px }
+#setup .suggest-max button { white-space:normal }
+@media(max-width:570px) {
+  #game .scan-extras { gap:8px; padding:11px }
+  #game .scan-extras > div:first-child { flex-basis:100% }
+  #game .scan-extras button { flex:1 1 0; font-size:.82rem }
+}

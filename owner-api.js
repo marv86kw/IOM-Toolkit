@@ -1,4 +1,12 @@
+import { contribution } from './submission.js'
 import { withCommunity, ratingSummary, privateCorrections } from './community-db.js'
+import {
+  setupPasskeys,
+  registered,
+  startPasskey,
+  finishPasskey,
+  revokePasskey,
+} from './passkeys.js'
 // Public verification key only. Replace to rotate and invalidate existing sessions.
 const ownerPublic = {
   kty: 'EC',
@@ -36,9 +44,13 @@ async function unlockOwner(db, data, origin, key) {
     !/^[a-zA-Z0-9+/]{86}==$/.test(signature)
   )
     return denied()
-  const pub = await crypto.subtle.importKey('jwk', key, { name: 'ECDSA', namedCurve: 'P-256' }, false, [
-    'verify',
-  ])
+  const pub = await crypto.subtle.importKey(
+    'jwk',
+    key,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['verify'],
+  )
   const message = JSON.stringify(['iom-owner/1', origin, nonce, time])
   if (
     !(await crypto.subtle.verify(
@@ -49,6 +61,9 @@ async function unlockOwner(db, data, origin, key) {
     ))
   )
     return denied()
+  return issueSession(db, key, nonce)
+}
+async function issueSession(db, key, nonce, proof = null) {
   const token = crypto.randomUUID() + crypto.randomUUID()
   const digest = await sessionDigest(token, key)
   await db
@@ -56,6 +71,27 @@ async function unlockOwner(db, data, origin, key) {
       'CREATE TABLE IF NOT EXISTS owner_sessions(nonce TEXT PRIMARY KEY, digest TEXT UNIQUE, expires INTEGER NOT NULL)',
     )
     .all()
+  if (proof) {
+    const owner = await sessionDigest('passkey', key)
+    // Require a still-enrolled credential at the instant the session is issued.
+    // D1 executes the counter and session changes in a single transaction.
+    const result = await db.batch([
+      db.prepare('DELETE FROM owner_sessions WHERE expires<=unixepoch()'),
+      db
+        .prepare(
+          `INSERT INTO owner_sessions(nonce,digest,expires) SELECT ?,?,unixepoch()+?
+        FROM owner_passkeys WHERE owner=? AND credential=? AND handle=? AND counter=? RETURNING expires`,
+        )
+        .bind(nonce, digest, ownerLifetime, owner, proof.id, proof.handle, proof.previous),
+      db
+        .prepare(
+          'UPDATE owner_passkeys SET counter=? WHERE owner=? AND credential=? AND handle=? AND counter=?',
+        )
+        .bind(proof.counter, owner, proof.id, proof.handle, proof.previous),
+    ])
+    if (!result[1].results.length) return denied()
+    return secureResponse({ token, ttl: ownerLifetime })
+  }
   const result = await db.batch([
     db.prepare('DELETE FROM owner_sessions WHERE expires <= unixepoch()'),
     db
@@ -154,10 +190,11 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
     return secureResponse({}, 403)
   const action = url.pathname.slice('/api/admin/'.length)
   const len = Number(request.headers.get('content-length'))
-  if (len > 4096 || !request.body) return secureResponse({}, 413)
+  const size = action === 'passkey-enroll' ? 16384 : 4096
+  if (len > size || !request.body) return secureResponse({}, 413)
   try {
     const reader = request.body.getReader(),
-      bytes = new Uint8Array(4096)
+      bytes = new Uint8Array(size)
     let n = 0
     for (;;) {
       const { value, done } = await reader.read()
@@ -172,11 +209,20 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
     const data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, n)))
     if (!data || typeof data !== 'object') return secureResponse({}, 400)
     if (action === 'login') return await unlockOwner(db, data, origin, key)
+    if (action === 'passkey-options' || action === 'passkey-login') {
+      const owner = await sessionDigest('passkey', key)
+      if (action === 'passkey-options') {
+        const options = await startPasskey(db, owner, origin)
+        return secureResponse({ options })
+      }
+      const proof = await finishPasskey(db, owner, origin, data)
+      return proof ? await issueSession(db, key, 'pk:' + crypto.randomUUID(), proof) : denied()
+    }
     const authorization = request.headers.get('authorization') || ''
     if (!/^Bearer [a-f0-9-]{72}$/.test(authorization)) return denied()
     const digest = await sessionDigest(authorization.slice(7), key)
     const active = await db
-      .prepare('SELECT 1 AS valid FROM owner_sessions WHERE digest=? AND expires>unixepoch()')
+      .prepare('SELECT nonce FROM owner_sessions WHERE digest=? AND expires>unixepoch()')
       .bind(digest)
       .first()
     if (!active) return denied()
@@ -185,6 +231,42 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
       return secureResponse({ locked: true })
     }
 
+    if (action === 'private-report') {
+      // An owner-only numerical report. It never joins the moderation queue,
+      // acceptance totals, public credits or the model's community dataset.
+      const row = await db.prepare("SELECT report FROM owner_lab_reports WHERE id='latest'").first()
+      if (!row) return secureResponse({ report: null })
+      const data = JSON.parse(row.report)
+      if (data.format !== 'iom-tools/field-1') return secureResponse({}, 422)
+      const { profile, windows } = contribution(data.profile, data.windows)
+      return secureResponse({
+        report: {
+          format: data.format,
+          reconstructed: data.reconstructed === true,
+          profile,
+          windows,
+        },
+      })
+    }
+    if (action.startsWith('passkey-')) {
+      if (active.nonce.startsWith('pk:')) return denied()
+      const owner = await sessionDigest('passkey', key)
+      await setupPasskeys(db)
+      if (action === 'passkey-status')
+        return secureResponse({ enrolled: !!(await registered(db, owner)) })
+      if (action === 'passkey-create') {
+        const options = await startPasskey(db, owner, origin, digest)
+        return options ? secureResponse({ options }) : secureResponse({}, 409)
+      }
+      if (action === 'passkey-enroll') {
+        const result = await finishPasskey(db, owner, origin, data, digest)
+        return result ? secureResponse(result) : secureResponse({}, 400)
+      }
+      if (action === 'passkey-remove') {
+        await revokePasskey(db, owner)
+        return secureResponse({ removed: true })
+      }
+    }
     if (action === 'corrections') {
       if (!Number.isSafeInteger(data.cursor) || data.cursor < 0) return secureResponse({}, 400)
       return secureResponse(await withCommunity(db, () => privateCorrections(db, data.cursor)))
@@ -192,11 +274,20 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
     if (action === 'ratings')
       return secureResponse({ rows: await withCommunity(db, () => ratingSummary(db)) })
     if (!Object.hasOwn(reviewStates, data.kind)) return secureResponse({}, 400)
-    if (action === 'list') return await withCommunity(db, () => ownerList(db, data.kind, data.cursor))
-    if (action === 'review') return await withCommunity(db, () => moderateOwner(db, data.kind, data))
+    if (action === 'list')
+      return await withCommunity(db, () => ownerList(db, data.kind, data.cursor))
+    if (action === 'review')
+      return await withCommunity(db, () => moderateOwner(db, data.kind, data))
     return secureResponse({}, 404)
   } catch (e) {
     if (e instanceof SyntaxError || e instanceof TypeError) return secureResponse({}, 400)
+    if (
+      action === 'private-report' &&
+      /no such table: (?:main\.)?owner_lab_reports/i.test(e.message)
+    )
+      return secureResponse({ report: null })
+    if (/no such table: (?:main\.)?owner_(passkeys|challenges)/i.test(e.message))
+      return action === 'passkey-options' ? secureResponse({ options: null }) : denied()
     if (/no such table: (?:main\.)?owner_sessions/i.test(e.message)) return denied()
     return secureResponse({}, 503)
   }
