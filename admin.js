@@ -1,3 +1,11 @@
+import { stage } from './dev.js'
+import { reportView, reviewFlags } from './lab-ui.js'
+let closeReport, closeStage
+function clearPrivateViews() {
+  closeReport?.()
+  closeStage?.()
+  closeReport = closeStage = null
+}
 import { mountExperiment } from './experiment-ui.js'
 import { upgrades } from './tables.js'
 import { readings } from './infer.js'
@@ -106,7 +114,8 @@ const pages = {
   feedback: 'Feedback',
   samples: 'Test data',
   credits: 'Contributor credits',
-  models: 'Model lab',
+  models: 'Model Lab',
+  staging: 'Staging',
 }
 let toast
 function notice(s) {
@@ -154,6 +163,7 @@ function clearExperiment() {
   $('compareModels').open = false
 }
 function lock() {
+  clearPrivateViews()
   clearExperiment()
   const previous = token
   revision++
@@ -232,7 +242,8 @@ async function beginSession(auth, time, fromFile) {
   timeout = setTimeout(lock, deadLine - Date.now())
   $('gate').hidden = true
   $('tools').hidden = false
-  tab = location.hash === '#models' ? 'models' : 'feedback'
+  const requested = location.hash.slice(1)
+  tab = Object.hasOwn(pages,requested) ? requested : location.pathname.startsWith('/dev') ? 'models' : 'feedback'
   const status = fromFile && canUsePasskey ? api('passkey-status', {}).catch(() => null) : null
   await load()
   const info = await status
@@ -488,8 +499,8 @@ function select(page, preserve = false) {
   clearExperiment()
   worker?.terminate()
   tab = page
-  if (!preserve && (page === 'models' || location.hash === '#models'))
-    history.replaceState(null, '', location.pathname + (page === 'models' ? '#models' : ''))
+  clearPrivateViews()
+  if (!preserve) history.replaceState(null, '', location.pathname + '#' + page)
   for (const [id, name] of Object.entries(pages)) {
     const count =
       id === 'credits'
@@ -502,7 +513,12 @@ function select(page, preserve = false) {
   }
   ratings.hidden = tab !== 'feedback'
   $('lab').hidden = tab !== 'models'
-  $('queue').hidden = tab === 'models'
+  $('stage').hidden = tab !== 'staging'
+  $('queue').hidden = tab === 'models' || tab === 'staging'
+  if (tab === 'staging') {
+    closeStage = stage($('preview'), api)
+    return
+  }
   if (tab === 'models') {
     analyze()
     return
@@ -589,6 +605,7 @@ function card(r) {
       num(w.rows.bank.delta) + ' s',
     ]
     el.append(make('p', meta.join(' · ')))
+    if (r.status === 'pending') el.append(reviewFlags(r))
     detail.append(
       make('summary', 'Readings & setup · ' + reason),
       table(
@@ -833,6 +850,12 @@ function analyze(event) {
           .filter((r) => r.status === 'accepted')
           .map((r) => ({ seq: r.seq, status: r.status, date: r.date, submission: r.submission })))
   if (event?.target !== $('reward')) {
+    closeReport?.()
+    closeReport = reportView($('labReport'), {
+      api, records: records.filter(r=>!version || (r.submission.profile.version || 'Unknown')===version),
+      archived: !!localReport?.stored, exact,
+      pending: practice ? [] : inbox.samples.filter(r=>r.status==='pending'), review:()=>select('samples'),
+    })
     const wasOpen =
       $('compareModels').open && [$('version'), $('exact'), $('source')].includes(event?.target)
     clearExperiment()

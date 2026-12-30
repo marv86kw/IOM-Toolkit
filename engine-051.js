@@ -121,7 +121,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  return function run(seed, onEnter) {
+  return function run(seed, onEnter, onBreak) {
     const rng = new Rolls(seed)
     let stamina = a.stamina,
       speed = p.speed,
@@ -142,6 +142,7 @@ export function prepare(p, allocation = p.stats, averageRewards = false) {
       counts[b.id]++
       stamina = Math.min(a.stamina, stamina + b.refund)
       speed += b.speed
+      onBreak?.(seconds, b.id, b.xp, b.frag)
     }
     function critical(angry) {
       if (rng.next() >= a.crit) return 1

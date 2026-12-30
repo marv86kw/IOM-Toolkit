@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101119" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>Owner · IOM Tools</title>
+    <title>Dev login · IOM Tools</title>
     <link rel="stylesheet" href="/admin.css" />
     <link rel="stylesheet" href="/experiment.css" />
+    <link rel="stylesheet" href="/lab.css" />
     <script type="module" src="/admin.js"></script>
   </head>
   <body>
@@ -41,7 +42,7 @@
           <rect x="8" y="22" width="32" height="21" rx="6" />
           <path d="M24 30v6" />
         </svg>
-        <h1>Owner sign-in</h1>
+        <h1>Dev login</h1>
         <p id="gateNote">Choose your owner key to unlock this tab for 30 minutes. The file stays on this device.</p>
         <button class="primary" id="pass" hidden>Use passkey</button>
         <input id="key" type="file" accept=".json,application/json" hidden />
@@ -53,10 +54,16 @@
           <span id="passHint"></span>
           <button class="primary" id="managePass">Set up passkey</button>
         </div>
-        <nav aria-label="Owner tools">
+        <nav aria-label="Dev">
+          <button id="models">Model Lab</button><button id="staging">Staging</button>
           <button id="feedback">Feedback</button><button id="samples">Test data</button
-          ><button id="credits">Credits</button><button id="models">Model lab</button>
+          ><button id="credits">Credits</button>
         </nav>
+        <section id="stage" hidden>
+          <div class="flex head"><h1>Staging</h1><span class="chip">Private preview</span></div>
+          <p>Test builds here without changing your live game. Leaving this tab clears the preview.</p>
+          <div id="preview"></div>
+        </section>
         <section id="queue">
           <div class="flex head">
             <h1 id="heading"></h1>
@@ -67,7 +74,7 @@
         </section>
         <section id="lab" hidden>
           <div class="flex head">
-            <h1>Model lab</h1>
+            <h1>Model Lab</h1>
             <div class="flex">
               <button id="myRuns" hidden>My runs</button>
               <button id="demo">Try sample data</button>
@@ -78,6 +85,9 @@
           <div id="example" hidden>
             Practice dataset · Synthetic observations. No player records or changes.
           </div>
+          <div id="labReport"></div>
+          <details id="toolsDetails" class="card">
+          <summary>Individual runs, saved forecasts and rule experiments</summary>
           <div class="flex filters">
             <select id="source" aria-label="Prediction source"></select>
             <select id="version" aria-label="Game version"></select>
@@ -132,6 +142,7 @@
               observations on each side. KS measures distribution separation from 0 to 1. A shift can
               reflect the mix of players. These diagnostics do not retrain the simulator.
             </p>
+          </details>
           </details>
         </section>
       </div>

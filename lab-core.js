@@ -1,0 +1,208 @@
+// Pure view of the same submitted builds. No model fitting or moderation.
+import { prepareLobo, prepareSimen } from './external.js'
+import { prepare as old } from './engine-051.js'
+import { prepare as shared } from './engine-061.js'
+import { prepare as live } from './engine.js'
+import { buildFor, simulateRate, differences } from './accuracy.js'
+import { measures } from './pilot-data.js'
+import { windowKey } from './submission.js'
+import { Rolls } from './random.js'
+import { player } from './player.js'
+import { validate } from './profile.js'
+
+export const engines = {
+  old: [old, false],
+  shared: [shared, true],
+  live: [live, true],
+  lobo: [prepareLobo, false],
+  simen: [prepareSimen, false],
+}
+export const methods = Object.keys(engines)
+export const types = measures.slice(0, -1)
+export const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null)
+export const error = (v, a) => (a > 0 && Number.isFinite(v) ? 100 * (v / a - 1) : null)
+
+// Independent rolled paths. A random phase avoids requiring every observed window
+// to start at S1. Crop using actual block times, including simultaneous AoE kills.
+export function paths(p, engine, seconds, trials, seed) {
+  if (
+    !(seconds > 0 && seconds <= 250000) ||
+    !Number.isSafeInteger(trials) ||
+    trials < 1 ||
+    trials > 512
+  )
+    return null
+  const values = Object.fromEntries([...measures, 'total'].map((k) => [k, []]))
+  for (let i = 0; i < trials; i++) {
+    const state = { ...p },
+      run = engine(state, state.stats, false)
+    let elapsed = 0,
+      j = 0
+    const base = seed + i * 100000
+    const first = run(base)
+    state.speed = first.speed
+    const start = new Rolls(base + 1).next() * first.seconds
+    const end = start + seconds
+    const sums = new Float64Array(7)
+    const collect = (t, id, xp, fragments) => {
+      if (elapsed + t > start && elapsed + t <= end) {
+        sums[0] += xp
+        if (id % 7) sums[id % 7] += fragments
+      }
+    }
+    while (elapsed < end) {
+      if (++j > 99997) throw Error('Window too long')
+      const d = run(base + j + 1, undefined, collect)
+      if (!Number.isFinite(d.seconds) || d.seconds <= 0) throw Error('Invalid time')
+      elapsed += d.seconds
+      state.speed = d.speed
+    }
+    const round = (x) => Math.round(x * 100) / 100
+    values.xp.push(round(sums[0]))
+    values.total.push(round(sums.slice(1).reduce((a, b) => a + b, 0)))
+    types.forEach((k, j) => values[k].push(round(sums[j + 1])))
+  }
+  return values
+}
+
+export function eligible(records) {
+  const seen = new Set(),
+    builds = new Map(),
+    skips = [],
+    cases = []
+  for (const { status, seq, submission } of records) {
+    if (status !== 'accepted') continue
+    const { profile, windows } = submission
+    for (const [index, w] of windows.entries()) {
+      const id = String(seq) + (windows.length > 1 ? '.' + (index + 1) : '')
+      try {
+        const p = buildFor({ submission: { profile, windows: [w] } })
+        const seconds = w.rows.bank.delta
+        if (!(seconds > 0 && Number.isFinite(seconds))) throw Error('Missing bank spend')
+        const key = w.rows.bank.before != null ? windowKey(w) : 'practice-' + id
+        if (seen.has(key)) throw Error('Duplicate readings')
+        seen.add(key)
+        const build = JSON.stringify({ ...p, speed: 0 })
+        if (!builds.has(build)) builds.set(build, builds.size + 1)
+        cases.push({ p, w, id, build: builds.get(build), seconds })
+      } catch (e) {
+        skips.push({ id, reason: e.message })
+      }
+    }
+  }
+  return { cases, skips }
+}
+
+export function compare({ p, w, id, build, seconds }, config, progress = () => {}) {
+  const { digs, trials, seed } = config
+  if (!Number.isSafeInteger(digs) || digs < 1 || digs > 8192) throw Error('Invalid dig count')
+  const row = {
+    id,
+    level: p.level,
+    rank: p.up[46] || 0,
+    build,
+    seconds,
+    rounded: w.rows.bank.abbreviated,
+    fields: {},
+    draws: {},
+  }
+  for (const [model, [engine, average]] of Object.entries(engines)) {
+    progress(model)
+    const rates = simulateRate(p, digs, average, undefined, engine)
+    const gains = differences(w, rates)
+    const kinds = types.slice(0, p.asc ? 6 : 5)
+    const families = kinds.map((k) => gains.find((g) => g.key === k))
+    if (families.every(Boolean)) {
+      const sum = (k) => families.reduce((v, g) => v + g[k], 0)
+      gains.push({
+        key: 'total',
+        actual: sum('actual'),
+        predicted: sum('predicted'),
+        approximate: families.some((g) => g.approximate),
+      })
+    }
+    for (const g of gains) {
+      const field = (row.fields[g.key] ??= { actual: g.actual, approx: !!g.approximate, sim: {} })
+      field.sim[model] = g.predicted
+    }
+    row.draws[model] = paths(p, engine, seconds, trials, seed)
+  }
+  return row
+}
+
+// Equal weight per positive window × fragment family. Require every model
+// to predict the same cell, never include an aggregate alongside its parts.
+export function matched(rows, keys, exact = false) {
+  return rows.flatMap((r) =>
+    keys.flatMap((key) => {
+      const f = r.fields[key]
+      if (
+        !f ||
+        !(f.actual > 0) ||
+        (exact && (r.rounded || f.approx)) ||
+        !methods.every((m) => Number.isFinite(f.sim[m]))
+      )
+        return []
+      return [{ ...f, key, id: r.id, seconds: r.seconds, approx: r.rounded || f.approx }]
+    }),
+  )
+}
+export function score(cells, model) {
+  const errors = cells.map((c) => error(c.sim[model], c.actual))
+  const bias = mean(errors)
+  return {
+    mape: mean(errors.map(Math.abs)),
+    bias,
+    sd:
+      errors.length > 1
+        ? Math.sqrt(errors.reduce((s, e) => s + (e - bias) ** 2, 0) / (errors.length - 1))
+        : null,
+  }
+}
+export function inspect(entry) {
+  return entry.submission.windows.map((w) => {
+    const { profile } = entry.submission,
+      b = profile.base
+    const flags = []
+    let valid = true
+    try {
+      buildFor({ submission: { profile, windows: [w] } })
+    } catch (e) {
+      valid = false
+      if (e.message === 'Stamina differs from backup') {
+        const p = validate({
+          level: b.level,
+          record: b.record,
+          asc: b.asc,
+          stats: b.stats,
+          up: b.upgrades,
+          speed: b.speedPool,
+          cards: b.cards,
+          ext: b.bonuses,
+        })
+        const observed = [
+          w.digsite.before.maxStamina,
+          w.digsite.after.maxStamina,
+          profile.confirmed?.stamina,
+        ].filter((v) => v != null)
+        flags.push(
+          'Max stamina ' +
+            [...new Set(observed.map(Number))].join(' / ') +
+            ' recorded, ' +
+            player(p).stamina +
+            ' in the saved build. Check the allocation, upgrades and cards.',
+        )
+      } else flags.push(e.message)
+    }
+    const missed = types.slice(0, profile.asc ? 6 : 5).filter((k) => w.rows[k]?.delta == null)
+    return {
+      valid,
+      flags,
+      missed,
+      level: profile.level,
+      seconds: w.rows.bank?.delta,
+      xp: w.levelUnchanged ? w.rows.xp?.delta : null,
+      rounded: w.rows.xp?.rateApproximate,
+    }
+  })
+}

@@ -351,3 +351,34 @@ test('Private reports require an owner session and stay out of the community', a
   await send('lock')
   assert.equal((await send('private-report')).status, 401)
 })
+
+test('Dev report and staging use the same revocable session, with no arbitrary uploads', async () => {
+  const { login, send, env }=await setup()
+  const {devPins}=await import('./dev-pins.js')
+  for (const name of ['benchmark','staging']) {
+    assert.equal((await send('dev-'+name)).status,401)
+    assert.equal((await send('dev-put-'+name,{payload:'YWJj'})).status,401)
+  }
+  await login()
+  assert.equal((await send('dev-staging')).status,404)
+  assert.equal((await send('dev-put-staging',{payload:'YWJj'})).status,422)
+  assert.equal((await send('dev-put-staging',{payload:'x'.repeat(950000)})).status,413)
+  assert.equal((await send('dev-put-other',{payload:'YWJj'})).status,404)
+  env.sql.exec('CREATE TABLE owner_dev_artifacts(name TEXT PRIMARY KEY,pin TEXT,payload TEXT)')
+  for (const name of ['staging','benchmark']){
+    env.sql.prepare('INSERT INTO owner_dev_artifacts VALUES(?,?,?)').run(name,devPins[name],'test')
+    const r=await send('dev-'+name)
+    assert.equal(r.status,200)
+    assert.match(r.headers.get('Cache-Control'),/private, no-store/)
+    assert.deepEqual(await r.json(),{payload:'test'})
+  }
+  env.sql.exec("UPDATE owner_dev_artifacts SET pin='retired'")
+  assert.equal((await send('dev-staging')).status,404)
+  await send('lock')
+  assert.equal((await send('dev-benchmark')).status,401)
+  assert.equal((await send('dev-staging')).status,401)
+  const shell=await onRequest({request:new Request(origin+'/api/dev-frame'),env})
+  assert.match(shell.headers.get('Content-Security-Policy'),/sandbox allow-scripts allow-forms allow-downloads;/)
+  assert.doesNotMatch(shell.headers.get('Content-Security-Policy'),/allow-same-origin/)
+  assert.doesNotMatch(await shell.text(),/owner_dev_artifacts|Dino|benchmark/)
+})

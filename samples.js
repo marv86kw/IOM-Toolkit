@@ -1,3 +1,4 @@
+import { devFrame } from './dev-store.js'
 import { cleanCorrections } from './corrections.js'
 import { ownerRoute } from './owner-api.js'
 import { contribution } from './submission.js'
@@ -24,6 +25,7 @@ const unavailable = () => reply({ error: 'Collection unavailable. Try again late
 export async function onRequest({ request, env }) {
   const url = new URL(request.url)
   const path = url.pathname
+  if(path==='/api/dev-frame' && request.method==='GET')return devFrame(url.origin)
   if (path.startsWith('/api/admin/')) return ownerRoute(request, env.DB)
   const feedback = path === '/api/feedback'
   const correction = path === '/api/import-corrections'

@@ -20,14 +20,22 @@ test('Pin the labeled engine versions, including their shared random and block t
     // Allocation eligibility changed for upgrade 45. The v0.6.0 combat and reward formulas are unchanged.
     player: 'e853a00a40426e32eea0dee50697603b6e8134e15c50f8ee1be9326566000421',
   }
-  for (const [id, hash] of Object.entries(files))
+  for (const [id, hash] of Object.entries(files)) {
+    let source = readFileSync(id + '.js', 'utf8').replaceAll('\r\n', '\n')
+    if (id === 'engine-051') {
+      // Pin the instrumented file and prove that removing only its observer
+      // restores the exact v0.5.1 source, with no combat or reward changes.
+      assert.equal(createHash('sha256').update(source).digest('hex'),
+        '4e8c0f9289e9779cc7a9efe974efb04fb668b8a2fb72367cbbd42d1fd498e009')
+      source = source.replace('run(seed, onEnter, onBreak)', 'run(seed, onEnter)')
+        .replace('      onBreak?.(seconds, b.id, b.xp, b.frag)\n', '')
+    }
     assert.equal(
-      createHash('sha256')
-        .update(readFileSync(id + '.js', 'utf8').replaceAll('\r\n', '\n'))
-        .digest('hex'),
+      createHash('sha256').update(source).digest('hex'),
       hash,
       'Freeze the previous release before registering a changed model: ' + id,
     )
+  }
 })
 test('Original Lab defaults, raw and averaged controls match independent calls and preserve the build', () => {
   const p = { ...demo(), asc: 2, record: 100, speed: 12 }

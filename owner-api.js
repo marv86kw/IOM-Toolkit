@@ -1,3 +1,4 @@
+import { artifact } from './dev-store.js'
 import { contribution } from './submission.js'
 import { withCommunity, ratingSummary, privateCorrections } from './community-db.js'
 import {
@@ -189,24 +190,28 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
   )
     return secureResponse({}, 403)
   const action = url.pathname.slice('/api/admin/'.length)
-  const len = Number(request.headers.get('content-length'))
+  const publishing = action === 'dev-put-staging' || action === 'dev-put-benchmark'
+  const len = publishing ? 0 : Number(request.headers.get('content-length'))
   const size = action === 'passkey-enroll' ? 16384 : 4096
   if (len > size || !request.body) return secureResponse({}, 413)
   try {
-    const reader = request.body.getReader(),
-      bytes = new Uint8Array(size)
-    let n = 0
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      if (n + value.length > bytes.length) {
-        await reader.cancel()
-        return secureResponse({}, 413)
+    let data = {}
+    if (!publishing) {
+      const reader = request.body.getReader(),
+        bytes = new Uint8Array(size)
+      let n = 0
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        if (n + value.length > bytes.length) {
+          await reader.cancel()
+          return secureResponse({}, 413)
+        }
+        bytes.set(value, n)
+        n += value.length
       }
-      bytes.set(value, n)
-      n += value.length
+      data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, n)))
     }
-    const data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, n)))
     if (!data || typeof data !== 'object') return secureResponse({}, 400)
     if (action === 'login') return await unlockOwner(db, data, origin, key)
     if (action === 'passkey-options' || action === 'passkey-login') {
@@ -226,6 +231,9 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
       .bind(digest)
       .first()
     if (!active) return denied()
+    if (publishing)
+      return await artifact(db, action.slice('dev-put-'.length), request, secureResponse)
+    if (action.startsWith('dev-')) return await artifact(db, action.slice(4), null, secureResponse)
     if (action === 'lock') {
       await db.prepare('UPDATE owner_sessions SET digest=NULL WHERE digest=?').bind(digest).all()
       return secureResponse({ locked: true })
