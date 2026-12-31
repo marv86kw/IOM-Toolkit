@@ -1,0 +1,88 @@
+{
+  "combined": {
+    "version": "v0.7.2",
+    "windows": 15,
+    "groups": 11,
+    "rows": [
+      {
+        "model": "lobo",
+        "xp": 4.7098,
+        "total": 20.8841,
+        "divine": 23.7207
+      },
+      {
+        "model": "simen",
+        "xp": 4.7098,
+        "total": 5.5757,
+        "divine": 9.3543
+      },
+      {
+        "model": "old",
+        "xp": 8.7817,
+        "total": 2.9464,
+        "divine": 6.9452
+      },
+      {
+        "model": "shared",
+        "xp": 3.5574,
+        "total": 2.9464,
+        "divine": 6.9452
+      },
+      {
+        "model": "v062",
+        "xp": 2.5165,
+        "total": 1.322,
+        "divine": 3.986
+      },
+      {
+        "model": "live",
+        "xp": 1.8562,
+        "total": 1.4333,
+        "divine": 4.2431
+      }
+    ]
+  },
+  "level97": {
+    "version": "v0.7.2",
+    "windows": 5,
+    "groups": 5,
+    "rows": [
+      {
+        "model": "lobo",
+        "xp": 3.7245,
+        "total": 22.6207,
+        "divine": 27.0206
+      },
+      {
+        "model": "simen",
+        "xp": 3.7245,
+        "total": 7.6576,
+        "divine": 12.9032
+      },
+      {
+        "model": "old",
+        "xp": 7.8674,
+        "total": 3.9694,
+        "divine": 9.4245
+      },
+      {
+        "model": "shared",
+        "xp": 4.1008,
+        "total": 3.9694,
+        "divine": 9.4245
+      },
+      {
+        "model": "v062",
+        "xp": 2.1766,
+        "total": 0.3404,
+        "divine": 2.2942
+      },
+      {
+        "model": "live",
+        "xp": 1.0046,
+        "total": 0.6952,
+        "divine": 4.0612
+      }
+    ]
+  }
+}

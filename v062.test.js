@@ -6,6 +6,7 @@ import { cardsFrom, infernalFrom } from './pilot-read.js'
 import { peakBand } from './rotation.js'
 import { player } from './player.js'
 import { prepare, tapMultiplier, pickTarget } from './engine.js'
+import { prepare as prepare062 } from './engine-062.js'
 import { Rolls } from './random.js'
 import { measure } from './search.js'
 import { forecast } from './field-check.js'
@@ -13,10 +14,10 @@ import { simulateRate } from './accuracy.js'
 import { compareGains, runRanges } from './run-range.js'
 import { locateGame } from './game-frame.js'
 
-test('Cooldowns advance on elapsed time across digs and never leak between builds', () => {
+test('v0.6.2 cooldowns advance on elapsed time across digs and never leak between builds', () => {
   const p = demo(),
     a = player(p)
-  const build = prepare(p)
+  const build = prepare062(p)
   function casts(run, seed) {
     const when = [[], [], []]
     const dig = run(seed, undefined, undefined, (k, s) => when[k].push(s))
@@ -29,10 +30,10 @@ test('Cooldowns advance on elapsed time across digs and never leak between build
     const elapsed = first.dig.seconds - first.when[k].at(-1) + next.when[k][0]
     assert.ok(elapsed >= a.cd[k] && elapsed < a.cd[k] + 1)
   }
-  const separate = casts(prepare(p), 41)
+  const separate = casts(prepare062(p), 41)
   assert.ok(separate.when.every((k) => k[0] <= 1))
   assert.notDeepEqual(next.when, separate.when)
-  const reset = prepare(p, p.stats, false, { carryCooldowns: false })
+  const reset = prepare062(p, p.stats, false, { carryCooldowns: false })
   assert.deepEqual(casts(reset, 40), first)
   assert.deepEqual(casts(reset, 41), separate)
 })

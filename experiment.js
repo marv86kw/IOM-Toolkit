@@ -5,7 +5,7 @@ import { windowKey } from './submission.js'
 import { player } from './player.js'
 import { prepare as prior } from './engine-051.js'
 import { prepare as previous } from './engine-061.js'
-import { prepare as current } from './engine.js'
+import { prepare as current } from './engine-062.js'
 
 export const models = {
   old: { name: 'v0.5.1', rule: 'Gleaming XP · rolled', engine: prior, mean: false },

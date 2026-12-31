@@ -1,18 +1,22 @@
 import { unpack } from './dev.js'
-import { combinedGains, matched, methods, types, score, inspect, mean, error } from './lab-core.js'
+import { toolkitVersion } from './community-rules.js'
+import { combinedGains, matched, methods, types, score, inspect, error, benchmarkSets, archivedScores } from './lab-core.js'
 import { labels } from './pilot-data.js'
 import { externalPins } from './external.js'
 
+const benchmarkVersion = 'v0.7.2'
 const names = {
   old: 'v0.5.1',
   shared: 'v0.6.0–1',
-  live: 'v0.6.2',
+  v062: 'v0.6.2',
+  live: 'v0.7.2',
   lobo: 'Lobo',
-  simen: 'Lobo + SimenB',
+  simen: 'Lobo + Simen',
 }
 const ink = {
   old: '#b7a5ff',
   shared: '#88baff',
+  v062: '#d4dcf0',
   live: '#76e0bf',
   lobo: '#fac36f',
   simen: '#ff96ac',
@@ -29,7 +33,7 @@ const short = (n) =>
       ? fmt(n / 1e3, 1) + 'k'
       : fmt(n, 1)
 const safe = (t) => String(t).replace(/[&<>"']/g, (k) => '&#' + k.charCodeAt(0) + ';')
-const compact = { old: '0.5.1', shared: '0.6.0/1', live: '0.6.2', lobo: 'Lobo', simen: 'L + S' }
+const compact = { old: '0.5.1', shared: '0.6', v062: '0.6.2', live: '0.7.2', lobo: 'Lobo', simen: 'L + S' }
 const model = (m) =>
   `<span class="lab-key" data-compact="${compact[m]}" style="--ink:${ink[m]}">${names[m]}</span>`
 const grid = (head, body) =>
@@ -79,7 +83,7 @@ export function reviewFlags(entry) {
 
 function historyChart(cells) {
   if (!cells.length) return '<p>No matched positive fragment readings in this selection.</p>'
-  const series = ['old', 'shared', 'shared', 'live'].map((m) => score(cells, m).mape)
+  const series = ['old', 'shared', 'v062', 'live'].map((m) => score(cells, m).mape)
   const cap = Math.max(0.2, Math.ceil(Math.max(...series) * 6) / 5)
   const x = (i) => 65 + i * 81,
     y = (v) => 131 - (100 * v) / cap
@@ -92,7 +96,7 @@ function historyChart(cells) {
     s +=
       dot(x(i), y(v), '#76e0bf', pct(v), 4.5) +
       text(x(i), y(v) - 10, pct(v), 'middle', '#effff9') +
-      text(x(i), 151, ['v0.5.1', 'v0.6.0', 'v0.6.1', 'v0.6.2'][i])
+      text(x(i), 151, ['v0.5.1', 'v0.6.0–1', 'v0.6.2', 'v0.7.2'][i])
   })
   return svg(
     'Fragment MAPE by IOM Tools release. ' + series.map((v) => pct(v)).join(', '),
@@ -201,11 +205,12 @@ function density(row, key) {
     })
     s += line(x(a), y + 4, x(a), y + 41, '#ffffff', 'stroke-width="1.6"')
   })
+  const baseline = methods.length * 64 + 17
   s +=
-    text(6, 337, short(lo), 'start') +
-    text(163, 337, short((lo + hi) / 2)) +
-    text(320, 337, short(hi), 'end')
-  return svg('Simulated ' + axis[key] + ' per window. Observed ' + fmt(a), 326, 343, s)
+    text(6, baseline, short(lo), 'start') +
+    text(163, baseline, short((lo + hi) / 2)) +
+    text(320, baseline, short(hi), 'end')
+  return svg('Simulated ' + axis[key] + ' per window. Observed ' + fmt(a), 326, baseline + 6, s)
 }
 
 function explainXP(row) {
@@ -279,14 +284,14 @@ function totalsPanel(rows, exact) {
   </details>`
 }
 
-function view(root, data, { archived, exact }) {
+function view(root, data, { exact }) {
   const { rows, skips, digs, trials } = data
   if (!rows.length) {
     root.innerHTML = '<p>No eligible runs. ' + skips.map((s) => safe(s.reason)).join(' · ') + '</p>'
     return
   }
   const options = [['all', rows.length === 1 ? '1 run' : 'All ' + rows.length + ' runs']]
-  if (archived) options.push(['long', '60k+ seconds'], ['recent', 'Latest two runs'])
+  if (rows.length > 2) options.push(['long', '60k+ seconds'], ['recent', 'Last two listed runs'])
   const builds = new Set(rows.map((r) => r.build))
   if (builds.size > 1)
     for (const b of builds) {
@@ -315,9 +320,9 @@ function view(root, data, { archived, exact }) {
           r.fields.xp ? (r.fields.xp.approx ? '≈' : '') + short(r.fields.xp.actual) : '—',
         ]),
       )}
-      <p>${archived ? 'Five reconstructed private runs from v2.2.66. Two short windows and three longer ones. Some readings use K or M. These runs informed model work, so this is a calibration check.' : ''} The forecast is long-run yield scaled by net bank spend. The selected readings are shared by every engine. Zero and missing values have no percentage score. Exact mode removes abbreviated bank spends and rounded readings. XP requires an unchanged level.</p>
+      <p>The forecast is long-run yield scaled by net bank spend. The selected readings are shared by every engine. Zero and missing values have no percentage score. Exact mode removes abbreviated bank spends and rounded readings. XP requires an unchanged level.</p>
       <p>${fmt(digs)} digs per run and engine, starting at seed 170000. v0.5.1 and both upstream ports roll rewards. Later IOM releases average reward rolls. The histograms always roll rewards over ${trials} separate paths, with a warm-up dig and a randomized start. Each path uses the displayed window length. The starting position and rounding can affect short runs.</p>
-      <p>v0.6.0 removed the Gleaming XP bonus. v0.6.1 corrected a stat cap and shares its reward engine. v0.6.2 rolls crits on crosshairs and carries cooldowns between digs. Staging uses the same yield rules.</p>
+      <p>v0.6.0 removed the Gleaming XP bonus. v0.6.1 corrected a stat cap and shares its reward engine. v0.6.2 rolls crits on crosshairs and carries cooldowns between digs. v0.7.2 adds delayed Auto-Taps and fractional cooldowns. Replays assume all unlocked abilities are on.</p>
       <p><a href="${externalPins.lobo}" target="_blank" rel="noreferrer">Lobo · 7de0f2d</a> and <a href="${externalPins.simen}" target="_blank" rel="noreferrer">Lobo + SimenB · 59702b1</a> use the earlier Gleaming calculation for both XP and fragments. SimenB adds OB38, OB66 and Founder bonuses. Both use the same combat rules, so their XP results overlap.</p>
       ${skips.length ? '<p>Skipped · ' + skips.map((s) => safe(s.id + ' ' + s.reason)).join(' · ') + '</p>' : ''}
     </details>`
@@ -335,8 +340,10 @@ function view(root, data, { archived, exact }) {
         'b' + r.build === group,
     )
     const cells = matched(selected, types, precise),
-      xp = matched(selected, ['xp'], precise)
-    const old = score(cells, 'old').mape,
+      xp = matched(selected, ['xp'], precise),
+      totals = matched(selected, ['total'], precise),
+      divine = matched(selected, ['div'], precise)
+    const old = score(cells, 'v062').mape,
       now = score(cells, 'live').mape
     const impact = cells.length
       ? pct(Math.abs(now - old), false, 2).replace('%', '') +
@@ -358,31 +365,37 @@ function view(root, data, { archived, exact }) {
             .join(' and ')
         : null
     const story =
-      cells.length && xp.length
-        ? 'Lowest fragment error · ' + winner(cells) + '. Lowest XP error · ' + winner(xp) + '.'
+      totals.length && xp.length
+        ? 'Lowest total fragment error · ' + winner(totals) + '. Lowest XP error · ' + winner(xp) + '.'
         : ''
     const count = new Set(cells.map((c) => c.id)).size
     q('.lab-overview').innerHTML = `<div class="lab-kpis">${[
-      ['Fragment MAPE', pct(now)],
-      ['vs v0.5.1', impact],
+      ['Per-type MAPE', pct(now)],
+      ['vs v0.6.2', impact],
       ['XP MAPE', pct(score(xp, 'live').mape)],
     ]
       .map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`)
       .join('')}</div>
-    <p><b>${story}</b></p><p>${cells.length} fragment readings · ${cells.filter((c) => c.approx).length} approximate · ${count} scored run${count === 1 ? '' : 's'}. ${worst ? 'Largest v0.6.2 bias is ' + axis[worst[0]] + ' at ' + pct(worst[1], true) + '.' : ''} ${cells.length < 12 ? 'Too few readings for a broad conclusion.' : 'Repeated runs on one build can move the average.'}</p>`
+    <p><b>${story}</b></p><p>${cells.length} fragment readings · ${cells.filter((c) => c.approx).length} approximate · ${count} scored run${count === 1 ? '' : 's'}. ${worst ? 'Largest v0.7.2 bias is ' + axis[worst[0]] + ' at ' + pct(worst[1], true) + '.' : ''} ${cells.length < 12 ? 'Too few readings for a broad conclusion.' : 'Repeated runs on one build can move the average.'}</p>`
     q('.lab-panels').innerHTML =
       `<div class="lab-grid"><section class="card lab-section"><h2>Fragment error by release</h2><p>Mean absolute percentage error across fragment types and runs. Lower is better.</p>${historyChart(cells)}<small>v0.6.0 and v0.6.1 share the same replay.</small></section>
-    <section class="card lab-section"><h2>How each model compares</h2>
+    <section class="card lab-section"><h2>Replay error by model</h2>
       ${grid(
-        ['Model', 'Frag MAPE', 'Bias', 'XP MAPE'],
+        ['Model', 'XP', 'Total', 'Divine'],
         methods.map((m) => [
           model(m),
-          pct(score(cells, m).mape),
-          pct(score(cells, m).bias, true),
           pct(score(xp, m).mape),
+          pct(score(totals, m).mape),
+          pct(score(divine, m).mape),
         ]),
       )}
-      <p>Bias averages signed errors. Choose XP under Expected vs observed to compare individual blocks.</p></section></div>
+      <p>Mean absolute percentage error · ${xp.length} XP, ${totals.length} total fragment and ${divine.length} Divine readings.</p>
+      <details><summary>Per-type error and bias</summary>
+      ${grid(
+        ['Model', 'MAPE', 'Bias'],
+        methods.map((m) => [model(m), pct(score(cells, m).mape), pct(score(cells, m).bias, true)]),
+      )}
+      <p>Bias averages signed errors across fragment types. Positive values mean overprediction.</p></details></section></div>
     ${totalsPanel(selected, precise)}
     <section class="card lab-section"><h2>Which fragments drift?</h2><p><span class="lab-low">Blue is low</span> · <span class="lab-high">Amber is high</span> · Mean signed error by fragment. L + S is Lobo + SimenB.</p>${heat(selected, precise)}</section>`
     for (const opt of metric.options) opt.disabled = !matched(selected, [opt.value], precise).length
@@ -409,7 +422,7 @@ function view(root, data, { archived, exact }) {
       selector.value = eligible.some((r) => r.id === prior) ? prior : eligible.at(-1).id
       plots.innerHTML =
         scatter(c) +
-        '<p>SD measures the spread of signed percentage errors across runs. All five panels use the same axes.</p><div class="lab-focus"></div><div class="lab-why"></div>'
+        '<p>SD measures the spread of signed percentage errors across runs. All six panels use the same axes.</p><div class="lab-focus"></div><div class="lab-why"></div>'
       function focus() {
         const row = eligible.find((r) => r.id === selector.value),
           f = row.fields[key]
@@ -431,12 +444,73 @@ function view(root, data, { archived, exact }) {
   paint()
 }
 
+function benchmarkTable({ rows }, key) {
+  const context = key === 'combined'
+    ? '10 older windows with reconstructed builds and 5 from one level-97 profile. All 11 groups have equal weight.'
+    : 'One level-97 profile with five ability setups. These windows also appear in the full benchmark.'
+  const metrics = ['xp', 'total', 'divine']
+  const best = metrics.map(k => Math.min(...rows.map(r => r[k])))
+  return `<p>${context}</p>
+    <p>Mean absolute percentage error · 6,144 digs per setup · Averaged rewards</p>
+    ${grid(
+      ['Model', 'XP', 'All fragments', 'Divine'],
+      rows.map(row => [
+        model(row.model),
+        ...metrics.map((key,i) => {
+          const result = pct(row[key])
+          return result === pct(best[i]) ? '<b class="lab-best">' + result + '</b>' : result
+        }),
+      ]),
+    )}`
+}
+
+function showBenchmark(root, sets) {
+  root.innerHTML = `<div class="lab-set" role="group" aria-label="Benchmark selection">
+    <button type="button" data-set="combined">All 15 windows</button>
+    <button type="button" data-set="level97">Level 97 · 5 windows</button>
+  </div><div class="lab-scoreboard"></div>`
+  const buttons = root.querySelectorAll('button[data-set]')
+  const select = key => {
+    for (const button of buttons)
+      button.setAttribute('aria-pressed', String(button.dataset.set === key))
+    root.querySelector('.lab-scoreboard').innerHTML = benchmarkTable(sets[key], key)
+  }
+  for (const button of buttons) button.onclick = () => select(button.dataset.set)
+  select('combined')
+}
+
 export function reportView(root, { api, records, archived, exact, pending, review }) {
   let active = true,
     worker,
     generation = 0
+  const abort = new AbortController()
+  const benchmark = root.ownerDocument.getElementById('modelBenchmark')
+  const load = async () => {
+    benchmark.textContent = 'Loading benchmark…'
+    try {
+      const url = '/model-benchmark.json?v=' + encodeURIComponent(benchmarkVersion + '-' + toolkitVersion)
+      const response = await fetch(url, { credentials:'omit', cache:'no-store', signal:abort.signal })
+      if (!response.ok) throw Error()
+      const sets = benchmarkSets(await response.json(), benchmarkVersion)
+      if (active) showBenchmark(benchmark, sets)
+    } catch {
+      if (!active) return
+      benchmark.textContent = 'Benchmark unavailable. '
+      const retry = document.createElement('button')
+      retry.type = 'button'
+      retry.textContent = 'Retry'
+      retry.onclick = load
+      benchmark.append(retry)
+    }
+  }
+  if (benchmark) load()
+  const scope = archived ? 'My runs' :
+    records[0]?.date === 'Local' ? 'Imported runs' :
+    records[0]?.submission.profile.version === 'Practice' ? 'Practice runs' : 'Accepted community runs'
   root.innerHTML =
-    '<div class="lab-audit"></div><div class="lab-loaded" aria-live="polite"></div><div class="lab-data"></div>'
+    '<div class="lab-audit"></div>' +
+    (records.length ? '<h2 class="lab-source">' + scope + '</h2>' : '') +
+    '<div class="lab-loaded" aria-live="polite"></div><div class="lab-data"></div>'
   const info = root.querySelector('.lab-loaded'),
     panel = root.querySelector('.lab-data'),
     audit = root.querySelector('.lab-audit')
@@ -447,8 +521,29 @@ export function reportView(root, { api, records, archived, exact, pending, revie
     b.onclick = review
     audit.append(b, reviewFlags(pending[0]))
   }
-  let cached = null
-  function controls() {
+  if (archived) {
+    const details = document.createElement('details')
+    details.className = 'card lab-archive'
+    details.innerHTML = '<summary>Archive · Five-model benchmark through v0.6.2</summary><div></div>'
+    const table = details.querySelector('div')
+    let revision = 0
+    details.ontoggle = async () => {
+      const current = ++revision
+      if (!details.open || !active) return table.replaceChildren()
+      table.textContent = 'Loading private archive…'
+      try {
+        const data = JSON.parse(await unpack(api, 'benchmark'))
+        if (!active || current !== revision || !details.open) return
+        const rows = archivedScores(data.rows)
+        table.innerHTML = grid(['Model', 'XP MAPE', 'Total fragment MAPE'],
+          rows.map(r => [model(r.model), pct(r.xp), pct(r.total)]))
+      } catch {
+        if (active && current === revision) table.textContent = 'Private archive unavailable.'
+      }
+    }
+    root.append(details)
+  }
+  function controls(digs) {
     const div = document.createElement('div')
     div.className = 'lab-actions'
     div.innerHTML = choose('labSize', 'Replay size', [
@@ -456,33 +551,34 @@ export function reportView(root, { api, records, archived, exact, pending, revie
       ['512', '512 digs · 32 paths'],
     ])
     const button = document.createElement('button')
-    button.textContent = archived ? 'Replay saved pair' : 'Run again'
-    button.onclick = () => run(+div.querySelector('select').value)
+    const size = div.querySelector('select')
+    size.value = String(digs)
+    button.textContent = 'Run again'
+    button.onclick = () => run(+size.value)
     div.append(button)
     info.append(div)
-    if (cached && !panel.querySelector('#labGroup option[value="recent"]')) {
-      const back = document.createElement('button')
-      back.textContent = 'All private runs'
-      back.onclick = () => archive(cached)
-      div.append(back)
-    }
   }
   function run(digs = 128) {
     const version = ++generation
     worker?.terminate()
     panel.replaceChildren()
+    function stop(message) {
+      if (!active || version !== generation) return
+      worker?.terminate()
+      generation++
+      info.textContent = message
+      controls(digs)
+    }
     const cancel = document.createElement('button')
     cancel.textContent = 'Stop replay'
-    cancel.onclick = () => {
-      worker.terminate()
-      generation++
-      info.textContent = 'Replay stopped'
-      if (cached) archive(cached)
-      else controls()
-    }
-    worker = new Worker('/lab-worker.js', { type: 'module' })
-    info.textContent = 'Replaying all five engines…'
+    cancel.onclick = () => stop('Replay stopped')
+    info.textContent = 'Replaying six models…'
     info.append(cancel)
+    try {
+      worker = new Worker('/lab-worker.js', { type: 'module' })
+    } catch {
+      return stop('Replay unavailable.')
+    }
     worker.onmessage = ({ data }) => {
       if (!active || version !== generation) return
       if (data.model) {
@@ -490,45 +586,22 @@ export function reportView(root, { api, records, archived, exact, pending, revie
         info.append(cancel)
         return
       }
+      if (data.failed) return stop('Replay failed. Check the input build and retry.')
       worker.terminate()
-      if (data.failed) {
-        info.textContent = 'Replay failed. Check the input build and retry.'
-        return
-      }
       info.textContent =
-        'Current selection · ' + data.digs + ' digs per engine · ' + data.trials + ' rolled windows'
-      view(panel, data, { archived: false, exact })
-      controls()
+        data.digs + ' digs per model · ' + data.trials + ' rolled windows · All unlocked abilities on Auto'
+      view(panel, data, { exact })
+      controls(digs)
     }
-    worker.onerror = () => {
-      if (active && version === generation) info.textContent = 'Replay failed. Refresh to retry.'
-    }
+    worker.onerror = () => stop('Replay failed.')
     worker.postMessage({ records, digs, trials: digs === 512 ? 32 : 12 })
   }
-  function archive(data) {
-    cached = data
-    view(panel, data, { archived: true, exact })
-    info.textContent =
-      'Private benchmark · ' +
-      fmt(data.digs) +
-      ' digs per engine and run · ' +
-      data.trials +
-      ' rolled windows'
-    controls()
-  }
-  if (archived) {
-    info.textContent = 'Loading the private benchmark…'
-    unpack(api, 'benchmark')
-      .then((s) => {
-        if (active) archive(JSON.parse(s))
-      })
-      .catch(() => {
-        if (active) run()
-      })
-  } else if (records.length) run()
+  if (records.length) run()
   return () => {
     active = false
+    abort.abort()
     worker?.terminate()
     root.replaceChildren()
+    benchmark?.replaceChildren()
   }
 }

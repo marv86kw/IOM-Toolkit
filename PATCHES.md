@@ -19,3 +19,9 @@ For a short example, see [v0.1.1](patch-v0.1.1.md). For a worked example with re
 - A share URL looks like `/patches/v0.6.0/`. Metadata is in the static HTML. To use a custom card, add a 1200 × 630 PNG named `patch-vX.Y.Z.png`. Otherwise the generic IOM Tools card is used. Verify the actual embed after an approved release.
 - The small unread dot uses `iom-tools:patch-read` in this browser. Reading an older note never marks the latest patch read. A failed load leaves the indicator in place. There is no tracking request.
 - Send the owner a private preview, exact release scope and public media list. Wait for explicit release approval before publishing a model or patch. GitHub main deploys to Cloudflare Pages automatically.
+
+## Version numbers
+
+Use 0 for beta and 1 for the first stable release. Change the middle number for a new simulation engine family. Use the final number for revisions within that family. The first release of the 0.7 engine is v0.7.2. The earlier v0.7.0 and v0.7.1 interfaces still ran v0.6.2 combat.
+
+For each MP4, supply a matching -before.webp poster in the same note. Use silent H.264 clips with controls and a visible description. Keep every file below 750 KB.

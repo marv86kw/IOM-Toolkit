@@ -10,6 +10,7 @@ const port = Number(process.argv[2] || 4176)
 const origin = 'http://127.0.0.1:' + port
 const types = {
   png: 'image/png',
+  mp4: 'video/mp4',
   gif: 'image/gif',
   jpg: 'image/jpeg',
   json: 'application/json',
@@ -61,14 +62,14 @@ createServer(async (req, res) => {
     const file =
       path === '/'
         ? 'index.html'
-        : path === '/admin'
+        : path === '/admin' || path === '/dev'
           ? 'admin.html'
           : path === '/pilot'
             ? 'pilot.html'
             : path === '/thanks'
               ? 'thanks.html'
-              : path.slice(1)
-    if (!/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt|webp)$/.test(file)) throw Error()
+              : path === '/model-study' ? 'model-study.html' : path.slice(1)
+    if (file !== 'model-benchmark.json' && !/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt|webp)$/.test(file)) throw Error()
     const data = await readFile('./' + file)
     res.writeHead(200, {
       ...policies,

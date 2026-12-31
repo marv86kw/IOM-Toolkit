@@ -14,7 +14,7 @@ const esc = (s) =>
 const inline = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
 const idHref = (id) => '/patches/' + id + '/'
 const versionLabel = (id) => (id === 'launch' ? 'Launch' : id)
-const imagePattern = /^!\[([^\]]+)\]\((patch-[a-z0-9.-]+\.(?:webp|png|jpg|gif))\)$/
+const imagePattern = /^!\[([^\]]+)\]\((patch-[a-z0-9.-]+\.(?:webp|png|jpg|gif|mp4))\)$/
 const check = (condition, message) => {
   if (!condition) throw new Error(message)
 }
@@ -74,7 +74,10 @@ export function note(markdown, id) {
             const asset = 'images/' + src.slice(6)
             media.push(asset)
             const url = '/patches/' + asset
-            const photo = src.endsWith('.gif')
+            const photo = src.endsWith('.mp4')
+              ? '<video controls muted playsinline preload="none" poster="' + url.replace(/\.mp4$/, '-before.webp') +
+                '" aria-label="' + esc(caption) + '" src="' + url + '"></video>'
+              : src.endsWith('.gif')
               ? '<a href="' + url + '" target="_blank" rel="noopener">Open recording ↗</a>'
               : '<a class="enlarge" href="' +
                 url +
@@ -187,6 +190,7 @@ export function article(r, all) {
       <h1>${esc(r.title)}</h1>
     </div>
     <div class="controls"><a class="action" href="/#game">Open My Game <span>↗</span></a>
+    ${r.id === 'v0.7.2' ? '<a class="action" href="/model-study">Read the study</a><a class="action" href="/model-study.html" download="IOM-v0.7.2.html">Download report</a>' : ''}
     <button type="button" class="share" data-copy="${site + idHref(r.id)}" hidden>${linkIcon} Copy link</button></div>
     <ul class="highlights">${items(r)}</ul>
     <aside>${inline(r.why)}</aside>
@@ -238,7 +242,7 @@ export function page(all, id = '', offline = false) {
 }
 export function mediaPath(file) {
   check(
-    /^images\/[a-z0-9.-]+\.(?:webp|png|jpg|gif)$/.test(file) && !file.includes('..'),
+    /^images\/[a-z0-9.-]+\.(?:webp|png|jpg|gif|mp4)$/.test(file) && !file.includes('..'),
     'Invalid patch media',
   )
   if (['images/guide-before.webp','images/guide-after.webp'].includes(file)) return file.slice(7)

@@ -155,3 +155,13 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Tag new feedback from the Dino goal as Dino. Keep existing submissions, privacy settings, search and combat rules unchanged.
 - Preserve entered progress when the imported Dino rank stays the same. Let players cancel a search even with an incomplete form.
 - Shorten My Game and feedback prompts. Rename the two-screenshot comparison to Compare with a run.
+
+## v0.7.2
+
+**One swing, two blocks** · 31 Dec 2026
+
+- Move the optimizer to the 0.7 combat model. Carry attack time across swings and check each free block at 0.8-second intervals. Use an estimated 2.138% chance per block per check.
+- Resolve queued Auto-Taps before the normal hit. Keep the hit on the same stage when the marked target breaks. Let a surviving block roll again.
+- Keep fractional ability cooldowns, apply Enrage to individual hits and account for the shorter and longer swing intervals around Flurry. Leave block rewards and stage layouts unchanged.
+- Freeze the v0.6.2 engine for replays. Compare six models on 15 burns across 11 setups and separately on five level-97 burns in Model Lab. Add a downloadable study, before-and-after frames and two slow-motion clips.
+- Mean absolute percentage error on the five level-97 burns fell from 2.18% to 1.00% for XP. It rose from 0.34% to 0.70% for total fragments and from 2.29% to 4.06% for Divine.

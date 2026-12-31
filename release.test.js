@@ -53,3 +53,24 @@ test('standalone Pages worker handles submissions and falls back to static asset
   assert.equal((await worker.fetch(new Request(origin+'/api/feedback'),env)).status,405)
   assert.equal(await (await worker.fetch(new Request(origin),env)).text(),'assets')
 })
+
+test('The 0.7 Lab bundles the frozen baseline, bounded metrics and portable study', t=>{
+  const dir=mkdtempSync(join(tmpdir(),'iom-study-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  execFileSync(process.execPath,['release.mjs',dir+'/build'])
+  const read=name=>readFileSync(join(dir,'build',name),'utf8')
+  const report=read('model-study.html')
+  assert.equal((report.match(/data:image\/webp;base64,/g)||[]).length,4)
+  assert.doesNotMatch(report,/<script|<iframe|\/api\/|<img[^>]*src="\//i)
+  assert.match(read('dev.html'),/download="IOM-v0.7.2.html"/)
+  assert.match(read('experiment.js'),/engine-062\.js\?v=/)
+  assert.match(read('_headers'),/media-src 'self';/)
+  const data=JSON.parse(read('model-benchmark.json'))
+  for (const set of [data.combined,data.level97]) {
+    assert.equal(set.rows.length,6)
+    for (const row of set.rows) {
+      assert.deepEqual(Object.keys(row).sort(),['divine','model','total','xp'])
+      for (const metric of ['xp','total','divine']) assert(report.includes(row[metric].toFixed(2)+'%'))
+    }
+  }
+})

@@ -87,7 +87,7 @@ export function fragmentValue(p, Per, gem, gain, dirt, legendary, reward) {
 
 // The miner panel is rounded. The Digsite tooltip needs the product before
 // this rounding. Keep the existing credited reward convention separate.
-export function player(p, stats = p.stats, { preciseGains = false } = {}) {
+export function player(p, stats = p.stats, { preciseGains = false, preciseCombat = false } = {}) {
   const ob = obeliskRewards(p)
   const [Str, Agi, Per, Int, Luck, Div, Corr] = stats
   const F = new Float64Array(56),
@@ -137,22 +137,27 @@ export function player(p, stats = p.stats, { preciseGains = false } = {}) {
     (Math.max(1, F[45]) * (x.ascBundle ? 1.15 : 1) * (1 + B.dirt2))
   const frag = fragmentValue(p, Per, F[5], H[21], B.dirt3, B.leg1, ob.fragment)
   const cooldown = [1, 0.97, 0.94, 0.9, 1 - x.abilityPct / 100][x.ability]
-  const adjust = (seconds) => Math.round((seconds - 10 * x.avada) * cooldown)
+  // Preserve display rounding for the stat panel, import solver and older engines.
+  const multiplierValue = preciseCombat ? (v) => v : cents
+  const adjust = (seconds) => {
+    const raw = (seconds - 10 * x.avada) * cooldown
+    return preciseCombat ? raw : Math.round(raw)
+  }
   return {
     stamina,
     armorPen,
     damage: even(attack * power * bonker),
     rageDamage: even(attack * (power + (0.2 + F[18])) * bonker),
     crit: F[13] + 0.02 * Luck + 0.01 * Agi + B.com4,
-    critMult: cents(1.5 * critBase * (1 + B.com1) * (1 + B.epic4)),
-    rageCrit: cents(1.5 * (critBase * (1 + B.com1) * (1 + B.epic4) + (1 + F[18]))),
+    critMult: multiplierValue(1.5 * critBase * (1 + B.com1) * (1 + B.epic4)),
+    rageCrit: multiplierValue(1.5 * (critBase * (1 + B.com1) * (1 + B.epic4) + (1 + F[18]))),
     superCrit: H[20] + F[37] + divChance + B.epic2 + B.com4,
-    superMult: cents(2 * (1 + H[30] + F[53]) * (1 + B.com2)),
+    superMult: multiplierValue(2 * (1 + H[30] + F[53]) * (1 + B.com2)),
     ultra: H[37] + H[49] + B.com4,
-    ultraMult: cents(3 * ((1 + F[40]) * (1 + B.com3))),
+    ultraMult: multiplierValue(3 * ((1 + F[40]) * (1 + B.com3))),
     auto: 0.05 * x.ascBundle + H[48] + H[54] + divChance + B.rare1,
     gold: 0.02 * x.ascBundle + F[48] + 0.005 * Luck + B.leg2,
-    goldMult: cents(3 * (1 + B.epic1)),
+    goldMult: multiplierValue(3 * (1 + B.epic1)),
     xp: preciseGains ? xp : cents(xp),
     frag: preciseGains ? frag : cents(frag),
     poly: 0.35 + F[41],

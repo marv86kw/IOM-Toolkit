@@ -5,7 +5,7 @@ const out = process.argv[2] || 'release'
 if(existsSync(out)) throw new Error('Choose an empty, new destination')
 mkdirSync(out,{recursive:true})
 // Explicit whitelist for the upload. No private bootstrap, fixture, report or save file.
-const files = 'crop-rules.js crop-ui.js blend.css dino.css dino-view.js dino-worker.js dino.js dev.js lab-core.js lab-worker.js lab-ui.js lab.css external.js experiment.css experiment.js experiment-ui.js experiment-worker.js engine-051.js engine-061.js player-051.js compare.css game-frame.js run-range.js diagnostics.js compare.js field-check.js share-sample.js patches.js patches.css model-guide.js stage-odds.js baselines.js rotation.js route-view.js joint.js import-worker.js upgrade-reader.js corrections.js review-ui.js admin.html admin.css admin.js accuracy.js replay.js community-rules.js community.js community.css thanks.html paste.js intake.css intake.js guide-stats.webp guide-cards.webp guide-infernal.webp guide-chests.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
+const files = 'crop-rules.js crop-ui.js blend.css dino.css dino-view.js dino-worker.js dino.js dev.js lab-core.js lab-worker.js lab-ui.js lab.css external.js experiment.css experiment.js experiment-ui.js experiment-worker.js engine-051.js engine-061.js engine-062.js model-study.html model-benchmark.json player-051.js compare.css game-frame.js run-range.js diagnostics.js compare.js field-check.js share-sample.js patches.js patches.css model-guide.js stage-odds.js baselines.js rotation.js route-view.js joint.js import-worker.js upgrade-reader.js corrections.js review-ui.js admin.html admin.css admin.js accuracy.js replay.js community-rules.js community.js community.css thanks.html paste.js intake.css intake.js guide-stats.webp guide-cards.webp guide-infernal.webp guide-chests.webp guide-before.webp guide-after.webp 404.html NOTICE.txt _headers _routes.json app.js beta.css cavern.svg costs.js editor.js engine.js icons.js index.html infer.js pilot-data.js pilot-read.js pilot.css pilot.html pilot.js plan-view.js planner.css planner.js player.js profile.js projections.js random.js results.css saved.js scan.js scoring.js search.js settings.js setup.js style.css submission.js tables.js worker.js'
 for (const file of files.split(' ')) {
   const path=file
   const content=readFileSync(path,'utf8')
@@ -19,6 +19,15 @@ for (const file of files.split(' ')) {
 }
 copyFileSync(out+'/admin.html',out+'/dev.html')
 writePatches(out)
+// Make the study portable. Embed only the four reviewed crops in this release.
+const study = out+'/model-study.html'
+let paper = readFileSync(study,'utf8')
+for (const stem of ['rare-before','rare-after','legendary-before','legendary-after']) {
+  const path = '/patches/images/'+stem+'.webp'
+  if (!paper.includes(path)) throw Error('Missing figure '+stem)
+  paper = paper.replaceAll(path,'data:image/webp;base64,'+readFileSync(out+path).toString('base64'))
+}
+writeFileSync(study,paper)
 // Use the same module graph as local tests, including the WebAuthn verifier.
 import {build} from 'esbuild'
 await build({

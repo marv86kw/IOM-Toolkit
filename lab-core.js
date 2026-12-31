@@ -2,6 +2,7 @@
 import { prepareLobo, prepareSimen } from './external.js'
 import { prepare as old } from './engine-051.js'
 import { prepare as shared } from './engine-061.js'
+import { prepare as v062 } from './engine-062.js'
 import { prepare as live } from './engine.js'
 import { buildFor, simulateRate, differences, replayOverlaps } from './accuracy.js'
 import { measures } from './pilot-data.js'
@@ -12,16 +13,68 @@ import { blockIDs, ores } from './tables.js'
 import { validate } from './profile.js'
 
 export const engines = {
-  old: [old, false],
-  shared: [shared, true],
-  live: [live, true],
   lobo: [prepareLobo, false],
   simen: [prepareSimen, false],
+  old: [old, false],
+  shared: [shared, true],
+  v062: [v062, true],
+  live: [live, true],
 }
 export const methods = Object.keys(engines)
 export const types = measures.slice(0, -1)
 export const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null)
 export const error = (v, a) => (a > 0 && Number.isFinite(v) ? 100 * (v / a - 1) : null)
+
+
+// The level-97 view is a subset of the research set. Both contain only
+// aggregate numbers. Private owner replays never enter these tables.
+const exactKeys = (obj, keys) =>
+  obj != null && typeof obj === 'object' && !Array.isArray(obj) &&
+  Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj, k))
+
+export function benchmarkSets(data, version) {
+  if (!exactKeys(data, ['combined', 'level97'])) throw Error('Unknown benchmark format')
+  const combined = researchScores(data.combined, version)
+  const level97 = researchScores(data.level97, version)
+  if (combined.windows !== 15 || combined.groups !== 11 ||
+      level97.windows !== 5 || level97.groups !== 5)
+    throw Error('Unexpected benchmark coverage')
+  return { combined, level97 }
+}
+
+export function researchScores(data, version) {
+  if (
+    !exactKeys(data, ['version', 'windows', 'groups', 'rows']) ||
+    data.version !== version ||
+    !Number.isSafeInteger(data.windows) ||
+    !Number.isSafeInteger(data.groups) ||
+    data.groups < 1 || data.windows < data.groups ||
+    !Array.isArray(data.rows) || data.rows.length !== methods.length
+  ) throw Error('Unexpected benchmark version or size')
+  const rows = methods.map(model => {
+    const row = data.rows.find(r => r?.model === model)
+    if (!exactKeys(row, ['model', 'xp', 'total', 'divine']) ||
+        !['xp', 'total', 'divine'].every(k => Number.isFinite(row[k]) && row[k] >= 0))
+      throw Error('Incomplete benchmark')
+    return { model, xp:row.xp, total:row.total, divine:row.divine }
+  })
+  return { windows:data.windows, groups:data.groups, rows }
+}
+
+// In the original five-engine private archive, "live" meant v0.6.2.
+// Never fill the missing current engine with an older prediction.
+export function archivedScores(rows) {
+  const ids = methods.filter(m => m !== 'live')
+  const cells = key => rows.flatMap(row => {
+    const f = row?.fields?.[key]
+    if (!f || !Number.isFinite(f.actual) || f.actual <= 0) return []
+    const sim = {...f.sim, v062:f.sim?.live}
+    if (!ids.every(m => Number.isFinite(sim[m]))) return []
+    return [{ actual:f.actual, sim }]
+  })
+  const xp = cells('xp'), total = cells('total')
+  return ids.map(model => ({model,xp:score(xp,model).mape,total:score(total,model).mape}))
+}
 
 // Independent rolled paths. A random phase avoids requiring every observed window
 // to start at S1. Crop using actual block times, including simultaneous AoE kills.
@@ -66,6 +119,18 @@ export function paths(p, engine, seconds, trials, seed) {
   return values
 }
 
+// Field reports record which abilities are unlocked, without tracking toggle
+// history. A partial mask belongs in the separately generated research study.
+function checkAuto(p, ...inputs) {
+  const unlocked = (1 << (p.up[8] || 0)) - 1
+  for (const obj of [p, ...inputs]) {
+    const mask = obj?.abilityMask
+    if (mask !== undefined &&
+      (!Number.isInteger(mask) || mask < 0 || mask > 7 || (mask & unlocked) !== unlocked))
+      throw Error('Replay requires all unlocked abilities on Auto')
+  }
+}
+
 export function eligible(records) {
   const overlaps = replayOverlaps(records)
   const seen = new Set(),
@@ -80,6 +145,7 @@ export function eligible(records) {
       try {
         if (overlaps.has(w)) throw Error('Overlapping capture')
         const p = buildFor({ submission: { profile, windows: [w] } })
+        checkAuto(p, profile, profile.base, w)
         const seconds = w.rows.bank.delta
         if (!(seconds > 0 && Number.isFinite(seconds))) throw Error('Missing bank spend')
         const key = w.rows.bank.before != null ? windowKey(w) : 'practice-' + id
@@ -136,6 +202,7 @@ export function xpBridge(p, { live, shared, lobo }) {
 }
 
 export function compare({ p, w, id, build, seconds }, config, progress = () => {}) {
+  checkAuto(p, w, config)
   const { digs, trials, seed } = config
   if (!Number.isSafeInteger(digs) || digs < 1 || digs > 8192) throw Error('Invalid dig count')
   const row = {

@@ -699,3 +699,6 @@ tr:nth-child(3) meter::-webkit-meter-optimum-value {
     width: 44%;
   }
 }
+
+.frames video { display:block; width:100%; max-width:100%; background:#10131c; aspect-ratio:720/486; border-radius:8px }
+article[data-version="v0.7.2"] .controls {flex-wrap:wrap}

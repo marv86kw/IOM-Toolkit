@@ -27,7 +27,8 @@ export function modelGuide(mode, input) {
     <details><summary>How a dig works</summary>
       <p>Each dig starts at S1. The engine fills 24 positions from a fixed layout or the stage’s block odds. The miner works across rows, reversing direction each row. Armor penetration reduces the armor on each block before damage is calculated.</p>
       <p>One timed swing costs one tick. Crosshair and Quake damage add no extra ticks. Critical hits, ability timing, speed and stamina refunds can change which blocks break before stamina runs out.</p>
-      <p>Adam flagged two combat issues. Regular and gold auto-taps both roll crits, then gold multiplies the damage. We model an opportunity every 3.5 seconds and pick uniformly among intact blocks. Timing and targeting odds are estimates. Cooldowns persist between digs of the same build. Active charges and buffs reset.</p>
+      <p>The v0.7.2 model checks each unmarked block every 0.8 seconds of attack time. A blue mark fires at the next check if the block survives. When it breaks the miner’s target, the regular hit moves to the next block on that stage. Red marks stay until the block breaks.</p>
+      <p>Adam flagged the crit rolls on regular and gold Auto-Taps. Gold multiplies the damage after the crit. Cooldowns carry across digs. Marks and active buffs reset. <a href="/model-study" target="_blank" rel="noopener">Timing tests and measured errors</a></p>
       <p>XP Mod increases XP. Gleaming and Loot Mod multiply fragments together. Search uses their expected multipliers to reduce noise. For example, a 20% chance of triple loot gives 1.4× on average.</p>
     </details>
     <details><summary>How the search picks a build</summary>
@@ -37,6 +38,7 @@ export function modelGuide(mode, input) {
     </details>
     <details><summary>How each goal is scored</summary>
       <p><b>Stage push</b> ranks the average finishing stage. A lucky peak counts as a single dig.</p>
+      <p><b>Dino Quest</b> ranks quest XP per 1,000 ticks. Each stage cleared from S110 onward earns one point.</p>
       <p><b>XP</b> and <b>Fragments</b> divide total rewards by total ticks or Archaeology minutes, including zero-yield digs. Efficiency multiplies each rarity’s count by its weight from Advanced before adding them together.</p>
       <p><b>XP + fragments</b> balances the two rates using a weighted geometric mean. A 70% XP priority gives a 1% XP gain about 7/3 as much influence as a 1% gain in weighted fragments. Scaling all rarity weights equally leaves the ranking unchanged.</p>
       <p><b>Cards &amp; shards</b> counts blocks broken for your chosen family and tier per unit of play. The actual drops depend on unlocks and luck.</p>

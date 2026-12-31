@@ -172,7 +172,7 @@
 }
 .lab-small {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 7px;
 }
 .lab-small > div {
@@ -278,11 +278,6 @@
     font-size: 13px;
     padding: 10px;
   }
-  .lab-small > div:last-child {
-    grid-column: 1/-1;
-    width: 50%;
-    justify-self: center;
-  }
 }
 @media (max-width: 570px) {
   nav[aria-label='Dev'] {
@@ -378,4 +373,108 @@
   top: 4px;
   height: 10px;
   border-radius: 2px;
+}
+
+
+.lab-research > .flex {
+  justify-content: space-between;
+}
+.lab-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lab-links a {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.lab-links a:not(.primary) {
+  color: var(--mint);
+}
+.lab-links a:hover {
+  border-color: var(--mint);
+}
+.lab-source {
+  margin-top: 24px;
+}
+.lab-best {
+  color: var(--mint);
+}
+#modelBenchmark {
+  margin-top: 9px;
+  color: var(--mute);
+  font-size: 14px;
+}
+#modelBenchmark table {
+  color: #e9eaf3;
+  font-size: 15px;
+}
+#modelBenchmark tbody tr:last-child {
+  background: #243339;
+}
+#modelBenchmark td:first-child,
+#modelBenchmark th:first-child {
+  padding-left: 9px;
+}
+#modelBenchmark td:last-child,
+#modelBenchmark th:last-child {
+  padding-right: 9px;
+}
+@media (max-width: 570px) {
+  #modelBenchmark table,
+  #modelBenchmark p {
+    font-size: 12px;
+  }
+  #modelBenchmark :is(th,td) {
+    padding: 8px 3px;
+  }
+  #modelBenchmark th {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  #modelBenchmark :is(td:first-child,th:first-child) {
+    padding-left: 3px;
+  }
+  #modelBenchmark :is(td:last-child,th:last-child) {
+    padding-right: 3px;
+  }
+  .lab-links a {
+    font-size: 13px;
+    padding: 9px;
+  }
+}
+
+.lab-set {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+  margin: 15px 0 10px;
+  background: var(--bg);
+  border-radius: 11px;
+  padding: 3px;
+}
+.lab-set button {
+  padding: 8px 12px;
+  min-height: 40px;
+  background: transparent;
+  color: var(--mute);
+  border-color: transparent;
+}
+.lab-set button[aria-pressed="true"] {
+  background: #263e3b;
+  color: var(--mint);
+}
+.lab-set button:hover {
+  border-color: var(--mint);
+}
+@media (max-width: 570px) {
+  .lab-set button {
+    padding: 7px;
+    font-size: 12px;
+  }
 }

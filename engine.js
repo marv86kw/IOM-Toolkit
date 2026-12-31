@@ -60,10 +60,7 @@ export function creditedBlock(p, a, id) {
   return base
 }
 
-// Each prepared simulator represents one sequence of digs on a single build.
-// New builds and independent trials start with a fresh set of cooldowns.
-// The extra stream for targeting leaves each ordinary combat roll independent of
-// how many blocks happen to be left when a crosshair lands.
+// Retained for callers replaying the single-target rule in v0.6.2.
 export function pickTarget(slots, i, aim) {
   let target = slots[path[i]],
     remaining = 1
@@ -78,13 +75,42 @@ export function tapMultiplier(gold, goldMult, critical, angry) {
   return (gold ? goldMult : 1) * critical(angry)
 }
 
+// The clock uses integer units of 50 ms. The estimated spawn probability
+// applies once per eligible tile on a check, independent of swing speed.
+const period = 16
+const spawnChance = 0.02138
+const open = 0, blue = 1, red = 2
+
+// Resolve a due tap before rerolling the same tile. A red mark stays until
+// the tile breaks. Return the first live target left on this board.
+export function checkCrosshairs(slots, start, aim, rng, auto, tap) {
+  let target = 24
+  for (let j = start; j < 24; j++) {
+    const tile = slots[path[j]]
+    if (tile.hp <= 0) continue
+    if (tile.mark === blue) {
+      tile.mark = open
+      tap(tile)
+      if (tile.hp <= 0) continue
+    }
+    if (target === 24) target = j
+    if (tile.mark !== red && aim.next() < spawnChance)
+      tile.mark = rng.next() < auto ? blue : red
+  }
+  return target
+}
+
+// Each build has its own clock and ability timers. The optional mask and
+// phase reproduce observations with some abilities off or a partial cycle.
 export function prepare(
   p,
   allocation = p.stats,
   averageRewards = false,
-  { legacyGleamXP = false, carryCooldowns = true } = {},
+  { legacyGleamXP = false, carryCooldowns = true, abilityMask = 7, initialPhase = 0 } = {},
 ) {
-  const a = player(p, allocation)
+  if (!Number.isInteger(initialPhase) || initialPhase < 0 || initialPhase >= period)
+    throw Error('Invalid crosshair phase.')
+  const a = player(p, allocation, { preciseCombat: true })
   // Conditional means are valid only for rolls that cannot change the dig.
   // Still consume each draw to preserve the exact world/combat sequence.
   const mean = (chance, multi) => 1 + Math.min(1, Math.max(0, chance)) * (multi - 1)
@@ -112,6 +138,7 @@ export function prepare(
   }
   const slots = Array.from({ length: 24 }, () => ({
     id: 0,
+    mark: open,
     hp: 0,
     armor: 0,
     xp: 0,
@@ -137,6 +164,7 @@ export function prepare(
         }
       }
       b.id = id
+      b.mark = open
       if (id < 0) {
         b.hp = 0
         continue
@@ -154,8 +182,9 @@ export function prepare(
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  // Only timers persist. Active charges and buff durations are dig-local.
-  let cooldowns = [0, 0, 0]
+  // Buff charges and marks reset at dig end. The next dig inherits the
+  // clock remainder and any outstanding Flurry exit gap.
+  let cooldowns = [0, 0, 0], carriedPhase = initialPhase, carriedGap = 0
   return function run(seed, onEnter, onBreak, onCast, onFinish) {
     const aim = a.auto ? new Rolls(seed ^ 0x3abe551e) : null
     const rng = new Rolls(seed)
@@ -163,7 +192,8 @@ export function prepare(
       speed = p.speed,
       seconds = 0,
       ticks = 0,
-      cross = 0,
+      phase = carriedPhase,
+      gap = carriedGap,
       floor = 0,
       xp = 0
     let rage = 0,
@@ -193,8 +223,9 @@ export function prepare(
     function tick(dt) {
       flurry = Math.max(0, flurry - dt)
       for (let k = 0; k < a.skills; k++) {
+        if (!(abilityMask & (1 << k))) continue
         if (timers[k] > 0) timers[k] -= dt
-        for (let chain = 0; timers[k] <= 0 && chain < 100; chain++) {
+        if (timers[k] <= 0) {
           onCast?.(k, seconds)
           if (k === 0) rage += a.duration
           if (k === 1) {
@@ -202,11 +233,16 @@ export function prepare(
             stamina = Math.min(a.stamina, stamina + a.flurryGain)
           }
           if (k === 2) quake += a.quakeHits
-          timers[k] = a.cd[k]
-          if (rng.next() >= a.instant) break
-          timers[k] = 0
+          // An instant recharge leaves one attack-second on the timer.
+          timers[k] = rng.next() < a.instant ? 1 : a.cd[k]
         }
       }
+    }
+    let hit, angry, current
+    function tap(tile) {
+      const bonus = tapMultiplier(rng.next() < a.gold, a.goldMult, critical, angry)
+      tile.hp -= Math.round(Math.max(1, (hit - tile.armor) * bonus))
+      if (tile !== current && tile.hp <= 0) collect(tile)
     }
     while (stamina > 0) {
       if (++floor > 1000) throw Error('Run exceeds the tested stage range.')
@@ -215,51 +251,60 @@ export function prepare(
       for (let i = 0; i < 24 && stamina > 0; i++) {
         const b = slots[path[i]]
         if (b.hp <= 0) continue
+        current = b
         while (b.hp > 0 && stamina > 0) {
-          const angry = rage > 0,
-            hit = angry ? a.rageDamage : a.damage
-          const dt = (speed > 0 ? 0.5 : 1) * (flurry > 0 ? 0.5 : 1)
+          angry = rage > 0
+          hit = angry ? a.rageDamage : a.damage
+          const fast = flurry > 0
+          const dt = (speed > 0 ? 0.5 : 1) * (fast ? 0.5 : 1)
           if (speed > 0) speed--
-          // One timed swing spends one tick, even when an auto-tap finishes the block.
           ticks++
-          seconds += dt
-          cross += dt
-          if (cross >= 3.5) {
-            cross -= 3.5
-            if (rng.next() < a.auto) {
-              // An auto-tap can land away from the miner. Uniform selection
-              // among intact blocks and the 3.5 s cadence are approximations.
-              const target = pickTarget(slots, i, aim)
-              const bonus = tapMultiplier(rng.next() < a.gold, a.goldMult, critical, angry)
-              target.hp -= Math.max(1, (hit - target.armor) * bonus)
-              if (target !== b && target.hp <= 0) collect(target)
-              if (b.hp <= 0) {
-                // Time still passed. The normal break path below pays this block once.
-                tick(dt)
-                break
+          // A Flurry cast advances the next swing. The first ordinary swing
+          // after expiry waits that extra interval. Both advance combat time.
+          seconds += gap < 0 ? 0 : dt + gap
+          gap = 0
+          let target = i
+          if (aim) {
+            phase += dt * 20
+            // A one-second swing can straddle two checks without Speed Mod.
+            while (phase >= period) {
+              phase -= period
+              target = checkCrosshairs(slots, target, aim, rng, a.auto, tap)
+            }
+          }
+          // A blue kill leaves the ordinary strike available for another
+          // block on this stage. With no survivor it cannot spill into the next.
+          if (target < 24) {
+            const block = slots[path[target]]
+            block.hp -= Math.round(Math.max(1, (hit - block.armor) * critical(angry)))
+            stamina--
+            if (rage > 0) rage--
+            if (quake > 0) {
+              quake--
+              for (let j = target + 1; j < 24; j++) {
+                const other = slots[path[j]]
+                if (other.hp <= 0) continue
+                other.hp -= Math.round(Math.max(1, (hit - other.armor) * 0.2 * critical(angry)))
+                if (other.hp <= 0) collect(other)
               }
             }
+            if (block !== b && block.hp <= 0) collect(block)
           }
+          // A newly cast ability first affects the following strike.
           tick(dt)
-          b.hp -= Math.max(1, (hit - b.armor) * critical(angry))
-          stamina--
-          if (rage > 0) rage--
-          if (quake > 0) {
-            quake--
-            for (let j = i + 1; j < 24; j++) {
-              const other = slots[path[j]]
-              if (other.hp <= 0) continue
-              other.hp -= Math.max(1, (hit * 0.2 - other.armor) * critical(angry))
-              if (other.hp <= 0) collect(other)
-            }
-          }
+          if (!fast && flurry > 0) gap = -dt / 2
+          if (fast && !flurry) gap = dt
         }
         if (b.hp <= 0) collect(b)
       }
     }
     if (!Number.isFinite(xp + seconds + stamina) || seconds <= 0)
       throw Error('Invalid run. Check My Game.')
-    if (carryCooldowns) cooldowns = timers
+    if (carryCooldowns) {
+      cooldowns = timers
+      carriedPhase = phase
+      carriedGap = gap
+    }
     onFinish?.(slots.every(b => b.hp <= 0) ? floor : floor - 1)
     return { floor, xp, seconds, counts, frags, speed, ticks }
   }
