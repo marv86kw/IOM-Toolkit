@@ -28,6 +28,9 @@ for (const stem of ['rare-before','rare-after','legendary-before','legendary-aft
   paper = paper.replaceAll(path,'data:image/webp;base64,'+readFileSync(out+path).toString('base64'))
 }
 writeFileSync(study,paper)
+// The HTML viewer has a clean URL. The attachment has its own URL without a Pages redirect.
+writeFileSync(out+'/model-study.dat',paper)
+writeFileSync(out+'/_headers', '\n/model-study.dat\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="IOM-v0.7.2.html"\n', {flag:'a'})
 // Use the same module graph as local tests, including the WebAuthn verifier.
 import {build} from 'esbuild'
 await build({

@@ -31,6 +31,16 @@ const policies = Object.fromEntries(
 createServer(async (req, res) => {
   try {
     const path = new URL(req.url, origin).pathname
+    if (path === '/model-study.dat') {
+      let doc = await readFile('model-study.html','utf8')
+      for (const id of ['rare-before','rare-after','legendary-before','legendary-after']) {
+        const crop = await readFile('patch-' + id + '.webp')
+        doc = doc.replaceAll('/patches/images/' + id + '.webp','data:image/webp;base64,' + crop.toString('base64'))
+      }
+      res.writeHead(200, { ...policies, 'Content-Type':'application/octet-stream',
+        'Content-Disposition':'attachment; filename="IOM-v0.7.2.html"' })
+      return res.end(doc)
+    }
     if (path.startsWith('/api/')) {
       const opts = { method: req.method, headers: req.headers }
       if (req.method === 'POST') {

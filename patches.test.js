@@ -73,7 +73,7 @@ test('Gleaming walkthrough matches its own 16 displayed block rewards', () => {
 test('The 0.7 study pairs silent clips with stills and a downloadable report', () => {
   const { pages, media } = buildPatches()
   const body = pages.get('patches/v0.7.2/index.html')
-  assert.match(body, /href="\/model-study.html" download=/)
+  assert.match(body, /href="\/model-study\.dat" download=/)
   assert.equal((body.match(/<video controls muted playsinline preload="none"/g) || []).length, 2)
   for (const name of ['rare', 'legendary']) {
     assert(media.has('images/' + name + '.mp4'))
