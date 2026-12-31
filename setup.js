@@ -1,4 +1,4 @@
-import { hiddenMaxProposal } from './upgrade-reader.js'
+import { hiddenMaxProposal, hiddenConstraints, clearHidden, scanScope } from './upgrade-reader.js'
 import { imageTarget } from './paste.js'
 import {
   bonusKeys,
@@ -378,6 +378,7 @@ export function setup(
     })
   }
   let step, report, current, conflicts
+  let coverageNotice = ''
   const readingLabels = Object.fromEntries(
     Object.keys(readings).map((key) => [key, el(key).closest('label')]),
   )
@@ -594,8 +595,9 @@ export function setup(
     return p
   }
   function note() {
-    if (!skipped.size) return ''
-    return `<div class="held-stat">Excluded from calculation · ${[...skipped].map(statText).join(', ')}</div>`
+    const notice = coverageNotice ? '<div class="held-stat">' + coverageNotice + '</div>' : ''
+    if (!skipped.size) return notice
+    return notice + `<div class="held-stat">Excluded from calculation · ${[...skipped].map(statText).join(', ')}</div>`
   }
   function showMismatch({ conflicts: keys, conflictHints = {} }) {
     conflicts = keys
@@ -930,9 +932,10 @@ export function setup(
         confirmed.filter((k) => k in info.rows),
         current,
       ) +
+      levels('Hidden at max', confirmed.filter(k => k in (info.coverage?.applied || {})), current) +
       levels(
         'Confirmed upgrades',
-        confirmed.filter((k) => !(k in info.rows)),
+        confirmed.filter((k) => !(k in info.rows) && !(k in (info.coverage?.applied || {}))),
         current,
       ) +
       levels('Inferred upgrades', inferred, current) +
@@ -1032,6 +1035,7 @@ export function setup(
     accepted = true
     delete context.reviewDraft
     if (!direct && context.rows) Object.assign(context.rows, info.rows)
+    if (coverageNotice) context.coverage = info.coverage
     dialog.close()
     if (direct && save) save(current)
     else apply(current)
@@ -1064,7 +1068,12 @@ export function setup(
       form.querySelectorAll('button:enabled, input:enabled, select:enabled'),
     )
     try {
-      const p = profile()
+      let p = profile()
+      if (Object.keys(info.coverage?.applied || {}).length && info.coverage.scope !== scanScope(p)) {
+        clearHidden(base, info)
+        p = profile()
+        coverageNotice = 'Build changed. Check hidden levels again.'
+      }
       const obs = observed()
       for (const k of skipped) delete obs[k]
       if (p.asc < minimumAscension(p.cards, obs))
@@ -1085,9 +1094,10 @@ export function setup(
         : []
       if (!smart && info.defer) unknown.push('totalInf')
       const known = { ...answers }
+      const hiddenRanks = hiddenConstraints(p, info)
       if (p.asc === base.asc && (!prior || p.level >= prior.level)) {
         if (el('keep')?.checked)
-          for (const k of available(p)) if (p.up[k] && !p.pending?.includes(k)) known[k] = p.up[k]
+          for (const k of available(p)) if (!(k in hiddenRanks) && p.up[k] && !p.pending?.includes(k)) known[k] = p.up[k]
         for (const k of available(p)) if (manual.has('up.' + k) && k in p.up) known[k] = p.up[k]
         Object.assign(known, info.rows)
       }
@@ -1101,7 +1111,7 @@ export function setup(
       $('solving').hidden = false
       $('calculate').textContent = 'Checking…'
       controls.forEach((el) => (el.disabled = true))
-      const opts = { known, rage, unknown: unknown.filter((k) => !(k in bonusAnswers)) }
+      const opts = { known: { ...hiddenRanks, ...known }, rage, unknown: unknown.filter((k) => !(k in bonusAnswers)) }
       // Adding an upgrade constraint cannot reintroduce any excluded bonuses.
       // Back and changed inputs always restart from all possibilities.
       const restrict = from === 'matches' && report?.draft
@@ -1110,7 +1120,19 @@ export function setup(
         opts.unknown = []
         opts.rage = report.rage
       }
-      const res = await solve([p, obs, opts])
+      let res = await solve([p, obs, opts])
+      if (res.conflicts?.length && Object.keys(hiddenRanks).length && !restrict) {
+        // A missing rank may have been cropped or misread. Retry the visible
+        // ranks alone and keep the original draft intact until acceptance.
+        const retry = { coverage: info.coverage }
+        clearHidden(p, retry)
+        const partial = await solve([p, obs, { ...opts, known }])
+        if (!partial.conflicts?.length) {
+          clearHidden(base, info)
+          coverageNotice = 'Hidden levels didn’t match Miner Stats. Using visible rows only.'
+          res = partial
+        }
+      }
       if (restrict) res.inferredBonuses = report.inferredBonuses
       if (res.conflicts?.length) {
         if (Object.keys(answers).length && from === 'matches') {

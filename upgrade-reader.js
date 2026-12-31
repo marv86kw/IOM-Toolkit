@@ -8,7 +8,7 @@ import { upCap } from './player.js'
 
 // Signatures include both lines. The cap disambiguates repeated labels,
 // e.g. Stat Points vs Flat Damage and the two Flat Damage / Crit upgrades.
-// Missing rows have no positional meaning when the player hides maxed items.
+// Row identity comes from the label and cap. Position is used for coverage only.
 const labels = {
   '11,3,4,3': [11],
   '4,6,2': [12, 15],
@@ -235,41 +235,95 @@ export function scanScope(p) {
   return [p.asc, p.record, p.level].join('/')
 }
 
-// Only pending, in-scope fragment upgrades can be proposed as hidden.
-// Check all proposed caps together. Passing the check is a reason to offer
-// the batch, never permission to apply it without a separate confirmation.
-export function hiddenMaxProposal(result, info, observed) {
+// A visible gap between readable cards can conceal an unreadable rank. Check
+// neighboring rails too. In the 709px coordinate system the row pitch is 162px.
+export function listEvidence(data, rows, p) {
+  const ordered = rows.length && rows.every((r, i) => r.id && (!i || r.id > rows[i - 1].id))
+  const gap = rows.some((r, i) => i && r.y - rows[i - 1].y > 195)
+  if (!ordered || gap) return { gap, whole: false }
+  const y = rows[0].y
+  const last = rows.at(-1)
+  const fits = y >= 340 && last.y + 118 <= data.length / (709 * 4) &&
+    rows.every((r, i) => !i || Math.abs(r.y - rows[i - 1].y - 162) <= 8)
+  // Extend the list by one row backwards. A visible panel there means the
+  // first decoded fraction was not the first row. Never infer a level here.
+  let rail = 0
+  for (let j = y - 75; j < y - 48; j++) {
+    const k = (709 * j + 54) * 4
+    if (Math.max(data[k], data[k + 1], data[k + 2]) > 95) rail++
+  }
+  return { gap, whole: !!(fits && rail < 5 && last.id === available(p).at(-1)) }
+}
+
+// A player can confirm the entire unmaxed list or just its beginning.
+// Only the three gem upgrades are known to precede every fragment upgrade.
+// Neither a screenshot boundary nor missing rows alone authorize a fill.
+export function hiddenLevels(p, rows, c) {
+  if (!c?.hidden || !(c.complete || c.top) || !c.shots || c.skipped ||
+      c.unread || c.gap || c.scope !== scanScope(p) || !Object.keys(rows).length) return {}
+  const ids = available(p)
+  for (const [id, level] of Object.entries(rows)) {
+    if (!ids.includes(+id) || !Number.isInteger(level) || level < 0 || level >= upCap(p, id))
+      return {}
+  }
+  const passedGems = Object.keys(rows).some(k => +k > 5)
+  return Object.fromEntries(ids.filter(k =>
+    !(k in rows) && (c.complete || (passedGems && k <= 5))
+  ).map(k => [k, upCap(p, k)]))
+}
+
+// Remember only the values replaced by this batch. Adding another image
+// must not make previously inferred caps count as observed screenshot rows.
+export function clearHidden(p, info) {
   const c = info.coverage
+  if (!c?.applied) return
+  for (const [id, level] of Object.entries(c.applied)) {
+    if (p.up[id] !== level) continue
+    if (c.before[id] == null) delete p.up[id]
+    else p.up[id] = c.before[id]
+    if (c.pending.includes(+id) && !p.pending?.includes(+id)) (p.pending ??= []).push(+id)
+  }
+  info.coverage = { ...c, applied: {}, complete: false, top: false, hidden: false }
+}
+
+export function applyHidden(p, info) {
+  const c = info.coverage
+  const levels = hiddenLevels(p, info.rows, c)
+  c.applied = levels
+  c.before = Object.fromEntries(Object.keys(levels).map(k => [k, p.up[k]]))
+  c.pending = (p.pending || []).filter(k => k in levels)
+  Object.assign(p.up, levels)
+  if (p.pending) p.pending = p.pending.filter(k => !(k in levels))
+}
+
+// Compatibility check for unresolved ranks. Reject the entire proposal when
+// individually plausible caps contradict each other or the observed stats.
+export function hiddenMaxProposal(result, info, observed) {
   const p = result.draft
-  if (
-    !c?.hidden ||
-    !c.complete ||
-    c.skipped ||
-    c.unread ||
-    !c.shots ||
-    c.scope !== scanScope(p) ||
-    !Object.keys(info.rows).length ||
-    !Object.keys(observed).length
-  )
-    return null
+  if (!p || !Object.keys(observed).length || info.coverage?.applied) return null
+  const candidates = hiddenLevels(p, info.rows, info.coverage)
   const levels = {}
-  for (const id of available(p)) {
-    if (id <= 5) continue
-    const cap = upCap(p, id)
-    if (id in info.rows) {
-      if (info.rows[id] === cap || result.fixed[id] !== info.rows[id]) return null
-      continue
-    }
+  for (const [k, v] of Object.entries(candidates)) {
+    const id = +k
     if (!result.pending.includes(id)) {
-      // A visible, nonmaxed rank is missing from the supposedly complete set.
-      if (result.fixed[id] !== cap) return null
+      if (result.fixed[id] !== v) return null
       continue
     }
-    if (Object.hasOwn(p.up, id) && p.up[id] !== cap && !info.prior?.pending?.includes(id)) continue
-    if (!result.domains[id].includes(cap)) return null
-    levels[id] = cap
+    if (Object.hasOwn(p.up, id) && p.up[id] !== v && !info.prior?.pending?.includes(id)) continue
+    if (!result.domains[id].includes(v)) return null
+    levels[id] = v
   }
   if (!Object.keys(levels).length) return null
   const test = infer(p, observed, { known: { ...result.fixed, ...levels }, rage: result.rage })
   return test.conflicts.length ? null : levels
+}
+
+// Apply exactly the accepted draft values. Never expand a prior selection
+// when the player reaches another stage, raises a cap or edits a rank.
+export function hiddenConstraints(p, info) {
+  const c = info.coverage
+  if (!c?.applied || c.scope !== scanScope(p)) return {}
+  return Object.fromEntries(Object.entries(c.applied).filter(([id, cap]) =>
+    p.up[id] === cap && cap === upCap(p, id) && !(id in info.rows)
+  ))
 }

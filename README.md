@@ -24,7 +24,7 @@ Farming scores use yield per 1,000 ticks by default. You can change the weights 
    Turn on **Show unowned and completed cards** and use fixed order before capturing all 28 slots. Use **Edit card grades** to correct a scan. Check your Ascension, choose the grades, then select **Apply cards** and **Save game**. The separate **Infernals** upload reads Total Infernal Cards across every set. You can also enter it by hand.
    Check **Founder** to enter your tier. Use the middle **Relics → Summary** count for Mythic chests. Exclude Mythic rolls from regular chests.
    On Digsite, the **Speed Mod Pool** is immediately left of Banked Seconds. Tap **?** for an example.
-   Add one or more **Upgrades** screenshots. Overlap is fine. Check conflicting ranks before you continue. If the game hides maxed upgrades, confirm whether you captured the whole visible list. You can review any suggested caps before accepting them.
+   Add **Upgrades** screenshots. Overlap is fine. If you hid maxed upgrades, use the full list to fill missing ranks at their current caps. A capture from the top through the first fragment upgrades can fill the missing gem ranks alone. For a middle or bottom crop, use visible rows only.
 2. In **Archaeology**, choose a goal and select **Find best build**. Compare the proposed split with your current one. The sample peak can come from a single lucky dig.
 3. Open **Planner** to compare purchases or plan up to five levels of farming and pushing. It reuses compatible search results and runs a Quick search for any missing baseline.
 

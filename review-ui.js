@@ -1,15 +1,14 @@
 import { offerCrops,rowTile } from './crop-ui.js'
 import { imageTarget } from './paste.js'
 import { pixels } from './pilot-read.js'
-import { rowChoices, upgradeRows, combineRows, mergeScans, scanScope } from './upgrade-reader.js'
+import { rowChoices, upgradeRows, combineRows, mergeScans, scanScope, listEvidence, hiddenLevels, clearHidden, applyHidden } from './upgrade-reader.js'
 import { upgrades, blockIDs, ores } from './tables.js'
 import { upCap } from './player.js'
 import { readings } from './infer.js'
 import { cleanCorrections } from './corrections.js'
 
 export const extrasMarkup = `<div class="scan-extras">
-  <div><b>Upgrade screenshots</b> <small>Optional</small>
-  <p class="sub">Add one or more. Overlapping rows count once.</p></div>
+  <div><b>Upgrade screenshots</b> <small>Optional</small></div>
   <button type="button" class="outlined" id="addRows">+ Add images</button>
   <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden id="rowFiles">
   <button type="button" class="quiet" data-paste-image>Paste screenshot</button>
@@ -21,7 +20,7 @@ function summary(p, shots, levels, skipped = 0, unread = 0) {
   return [
     shots + (shots === 1 ? ' screenshot' : ' screenshots'),
     ids.length + (ids.length === 1 ? ' upgrade' : ' upgrades'),
-    max + ' maxed',
+    max && max + ' maxed',
     skipped && skipped + ' skipped',
     unread && unread + ' unread images',
   ]
@@ -36,7 +35,9 @@ export function extraScans(form, p, info, modal, done) {
   const last = info.coverage || { shots: 0, skipped: 0, unread: 0 }
   if (last.shots) {
     add.textContent = '+ Add more'
-    status.textContent = summary(p, last.shots, info.rows, last.skipped, last.unread)
+    const count = Object.keys(last.applied || {}).length
+    status.textContent = summary(p, last.shots, info.rows, last.skipped, last.unread) +
+      (count ? ' · ' + count + ' hidden at max' : '')
   }
   add.onclick = () => $('rowFiles').click()
   $('rowFiles').onchange = (e) => {
@@ -58,6 +59,7 @@ export function extraScans(form, p, info, modal, done) {
     const previous = status.textContent
     const samples = []
     let unread = last.unread
+    let gap = !!last.gap, whole = false
     try {
       for (const [index, file] of files.entries()) {
         status.textContent = 'Reading on this device · ' + (index + 1) + ' / ' + files.length
@@ -71,6 +73,9 @@ export function extraScans(form, p, info, modal, done) {
         if (!add.isConnected) return
         const rows = upgradeRows(data, p)
         if (!rows.length) unread++
+        const evidence = listEvidence(data, rows, p)
+        gap ||= evidence.gap
+        whole = files.length === 1 && !last.shots && evidence.whole
         for (const row of rows) {
           const preview = document.createElement('canvas')
           const y = Math.max(0, row.y - 10)
@@ -92,14 +97,14 @@ export function extraScans(form, p, info, modal, done) {
       if (!samples.length)
         throw Error('No upgrade rows read. Check the screenshots, highest stage and Ascension.')
       status.textContent = previous
-      review(samples, last.shots + files.length, unread)
+      review(samples, last.shots + files.length, unread, gap, whole)
     } catch (err) {
       status.textContent = err.message
     } finally {
       controls.forEach((el) => (el.disabled = false))
     }
   }
-  function review(samples, shots, unread) {
+  function review(samples, shots, unread, gap, whole) {
     const previous = Object.entries(info.rows).map(([k, level]) => ({
       id: +k,
       level,
@@ -111,36 +116,63 @@ export function extraScans(form, p, info, modal, done) {
       `<div id="rowStatus" role="status"></div>
       <div id="rowList"></div>
       <div class="max-cover">
-        <label><input id="hiddenMax" type="checkbox">Hide maxed upgrades is on in game</label>
-        <label hidden><input id="completeRows" type="checkbox">I included every visible upgrade</label>
-        <p id="maxHint" class="sub" hidden></p>
-      </div>
-      <button type="button" class="primary full" id="takeRows">Use checked levels</button>`,
+        <p id="maxHint" class="sub" role="status"></p>
+        <details id="hiddenPreview" hidden><summary></summary><div></div></details>
+        <button type="button" class="primary full" id="takeFull" hidden></button>
+        <button type="button" class="outlined full" id="takeTop" hidden></button>
+        <button type="button" class="primary full" id="takeRows">Use visible rows only</button>
+      </div>`,
     )
     const box = document.getElementById('rowList'),
       button = document.getElementById('takeRows'),
-      hidden = document.getElementById('hiddenMax'),
-      complete = document.getElementById('completeRows'),
+      full = document.getElementById('takeFull'),
+      top = document.getElementById('takeTop'),
+      preview = document.getElementById('hiddenPreview'),
       hint = document.getElementById('maxHint')
     const msg = document.getElementById('rowStatus')
     const offer=offerCrops(button)
-    hidden.checked = !!last.hidden
-    hidden.onchange = complete.onchange = check
+    function coverage(skipped, mode) {
+      return { shots, skipped, unread, gap, scope: scanScope(p),
+        hidden: mode !== 'visible', complete: mode === 'full', top: mode === 'top' }
+    }
+    function options(known, skipped) {
+      const all = hiddenLevels(p, known, coverage(skipped, 'full'))
+      const gems = hiddenLevels(p, known, coverage(skipped, 'top'))
+      const n = Object.keys(all).length, g = Object.keys(gems).length
+      const visible = Object.keys(known).length
+      full.hidden = preview.hidden = !n
+      top.hidden = !g || g === n
+      const suggested = n && whole && rows.every(r=>r.id === r.originalId && r.level === r.original)
+      full.className = (suggested ? 'primary' : 'outlined') + ' full'
+      button.className = (suggested ? 'quiet' : 'primary') + ' full'
+      button.textContent = n ? 'Use visible rows only' : 'Use checked levels'
+      hint.textContent = n ? (suggested ? 'Full unmaxed list detected' : 'Maxed upgrades hidden?') :
+        gap ? 'Gap between rows. Add a clearer screenshot.' :
+        unread || skipped ? 'Skipped or unread rows. Only checked levels will change.' : ''
+      if (!n) return
+      full.textContent = (suggested ? 'Use ' + visible + ' shown' : 'Full list') + ' + ' + n + ' maxed'
+      top.textContent = 'Top only · max ' + g + ' gem ' + (g === 1 ? 'upgrade' : 'upgrades')
+      preview.querySelector('summary').textContent = 'Review ' + n + ' hidden ranks' +
+        (g ? ' · ' + g + (g === 1 ? ' gem upgrade' : ' gem upgrades') : '')
+      const content = preview.querySelector('div')
+      content.replaceChildren()
+      let changes = 0
+      for (const [id, cap] of Object.entries(all)) {
+        const row = document.createElement('div')
+        const previous = last.applied && id in last.applied ? last.before[id] : p.up[id]
+        const changed = previous != null && previous < cap && !p.pending?.includes(+id)
+        if (changed) changes++
+        row.textContent = upgrades[id][0] + ' · ' + (changed ? previous + ' → ' : '') + cap
+        content.append(row)
+      }
+      if (changes) preview.querySelector('summary').textContent =
+        'Review ' + changes + ' changed ' + (changes === 1 ? 'rank' : 'ranks') + ' before filling'
+    }
     function check() {
       const unresolved = rows.filter((r) => r.id === null).length
       const skipped = last.skipped + rows.filter((r) => r.id === 0).length
-      const marked = rows.some((r) => r.id && r.level === upCap(p, r.id))
-      const eligible = hidden.checked && !unread && !skipped && !unresolved && !marked
-      complete.closest('label').hidden = !eligible
-      if (!eligible) complete.checked = false
-      hint.hidden = !hidden.checked
-      hint.textContent = marked
-        ? 'Some rows already show MAX. Check the game setting.'
-        : !eligible
-          ? 'Missing levels stay open when rows are skipped or unread.'
-          : complete.checked
-            ? 'Review stats to confirm possible hidden levels.'
-            : 'Partial screenshots are fine. Missing levels stay open.'
+      full.hidden = top.hidden = preview.hidden = true
+      hint.textContent = ''
       for (const row of rows) {
         const conflict = !!row.id && rows.some((r) => r.id === row.id && r.level !== row.level)
         row.line.classList.toggle('row-conflict', conflict)
@@ -154,6 +186,7 @@ export function extraScans(form, p, info, modal, done) {
         const known = combineRows(p, rows)
         msg.textContent = summary(p, shots, known, skipped, unread)
         button.disabled = !Object.keys(known).length || !!unresolved
+        if (!button.disabled) options(known, skipped)
         if (unresolved) msg.textContent += ' · ' + unresolved + ' to identify or skip'
         return { known, skipped }
       } catch (e) {
@@ -214,10 +247,15 @@ export function extraScans(form, p, info, modal, done) {
       box.append(line)
     }
     check()
-    button.onclick = () => {
+    button.onclick = () => take('visible')
+    full.onclick = () => take('full')
+    top.onclick = () => take('top')
+    function take(mode) {
       const result = check()
       if (!result || button.disabled) return
+      if ((mode === 'full' && full.hidden) || (mode === 'top' && top.hidden)) return
       const { known: confirmed, skipped } = result
+      clearHidden(p, info)
       const original = {}
       for (const row of rows)
         if (row.id && row.id === row.originalId) original[row.id] = row.original
@@ -229,14 +267,8 @@ export function extraScans(form, p, info, modal, done) {
         }
       for (const k of Object.keys(confirmed)) if (!(k in info.rows)) info.before[k] = p.up[k]
       info.rows = confirmed
-      info.coverage = {
-        shots,
-        skipped,
-        unread,
-        hidden: hidden.checked,
-        complete: complete.checked,
-        scope: scanScope(p),
-      }
+      info.coverage = coverage(skipped, mode)
+      applyHidden(p, info)
       info.originalRows = { ...info.originalRows, ...original }
       Object.assign(p.up, confirmed)
       if (p.pending) p.pending = p.pending.filter((k) => !(k in confirmed))

@@ -165,3 +165,12 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Keep fractional ability cooldowns, apply Enrage to individual hits and account for the shorter and longer swing intervals around Flurry. Leave block rewards and stage layouts unchanged.
 - Freeze the v0.6.2 engine for replays. Compare six models on 15 burns across 11 setups and separately on five level-97 burns in Model Lab. Add a downloadable study, before-and-after frames and two slow-motion clips.
 - Mean absolute percentage error on the five level-97 burns fell from 2.18% to 1.00% for XP. It rose from 0.34% to 0.70% for total fragments and from 2.29% to 4.06% for Divine.
+
+## v0.7.3
+
+**Import hidden upgrades** · 1 Jan 2027
+
+- Apply confirmed hidden ranks before checking Miner Stats. A complete list fills unlocked upgrades at their current caps, including Gem Stamina, Gem Exp and Gem Loot.
+- Support top-only captures through the first fragment row and a visible-only option for partial lists. Withhold suggestions for conflicting, skipped or unread rows and detected gaps.
+- Restore the previous ranks when the build changes or the hidden ranks contradict Miner Stats. Keep the scanned levels for review.
+- Add five importer regression tests. Simulation rules remain at v0.7.2.

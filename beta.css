@@ -140,7 +140,7 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
 .scan-extras button { flex:0 1 auto; white-space:normal }
 #extraStatus { flex-basis:100%; margin:0 }
 #extraStatus:empty { display:none }
-#rowStatus { position:sticky; top:0; padding:8px 0; background:var(--panel); z-index:1 }
+#rowStatus { position:sticky; top:-23px; padding:11px 0; background:#1c1e2a; z-index:1; border-bottom:1px solid var(--line) }
 #rowStatus.problem,.reader-row.row-conflict small { color:var(--gold) }
 #rowList .reader-row { gap:6px; grid-template-columns:minmax(0,1fr) 63px auto }
 .reader-row small { grid-column:1/-1; color:var(--gray) }
@@ -148,8 +148,11 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
 .reader-row.row-max span { color:var(--mint) }
 .reader-row.row-max small:after { content:' · MAX'; color:var(--mint) }
 .max-cover { margin:0 0 15px }
-.max-cover label { display:flex; align-items:center; gap:8px; width:fit-content; min-height:36px; cursor:pointer; font-size:.9rem; color:var(--soft) }
-.max-cover input { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--gold); flex:none }
+.max-cover button {height:auto; font-size:.9rem; padding:8px 10px; display:block; margin:8px 0 0; min-height:42px; white-space:normal}
+.max-cover details {font-size:.88rem; margin:8px 0 12px}
+.max-cover details > div {max-height:200px; overflow:auto; color:var(--soft)}
+.max-cover details > div > div {padding:4px 0}
+#maxHint:empty {display:none}
 .max-cover .sub { font-size:.83rem; margin:4px 0 0 }
 #setup .suggest-max { padding:10px; border-radius:10px; background:var(--inset); margin-top:10px }
 #setup .suggest-max details { border:0; padding:0; margin:0 0 6px }

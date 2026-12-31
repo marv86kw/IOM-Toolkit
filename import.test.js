@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, demo } from './profile.js'
 import { available } from './infer.js'
-import { player } from './player.js'
+import { player, upCap } from './player.js'
 import { solveImport, bonusKeys, minimumAscension, resetProgress, savedAnswers } from './joint.js'
 import {
   combineRows,
@@ -10,6 +10,11 @@ import {
   mergeScans,
   scanScope,
   hiddenMaxProposal,
+  hiddenLevels,
+  hiddenConstraints,
+  applyHidden,
+  clearHidden,
+  listEvidence,
 } from './upgrade-reader.js'
 import { correctionItems } from './review-ui.js'
 import { cleanCorrections } from './corrections.js'
@@ -233,7 +238,7 @@ test('A complete hidden list can offer compatible caps without changing the draf
   const coverage = { hidden: true, shots: 2, complete: true, scope: scanScope(p) }
   const info = { rows: known, coverage }
   const caps = hiddenMaxProposal(result, info, obs)
-  assert.deepEqual(caps, { 8: 3, 9: 25, 10: 25, 11: 25, 16: 10 })
+  assert.deepEqual(caps, { 3: 10, 4: 10, 5: 10, 8: 3, 9: 25, 10: 25, 11: 25, 16: 10 })
   assert.deepEqual(result.draft, draft)
   assert.deepEqual(result.inferred, [13])
   for (const changes of [
@@ -402,4 +407,74 @@ test('A five-letter Maxed marker needs a complete unambiguous label for a sugges
   assert.equal(unknown.id, null)
   assert.equal(unknown.level, null)
   assert.equal(unknown.maxButton, true)
+})
+
+
+test('A complete unmaxed list constrains the whole build before stat inference', () => {
+  const rows = { 27: 20, 46: 24, 53: 29, 54: 26, 55: 8 }
+  const p = { ...blank(), level: 97, record: 152, asc: 2, up: { ...rows }, pending: [3, 8] }
+  const info = { rows, coverage: { hidden: true, complete: true, shots: 1, scope: scanScope(p) } }
+  const before = structuredClone(p)
+  applyHidden(p, info)
+  assert.deepEqual(p.pending, [])
+  assert.equal(Object.keys(p.up).length, 51)
+  assert.equal(Object.keys(hiddenConstraints(p, info)).length, 46)
+  assert.deepEqual([p.up[3], p.up[4], p.up[5]], [50, 25, 25])
+  for (const k of available(p)) assert.equal(p.up[k], rows[k] ?? upCap(p, k))
+  const known = { ...rows, ...hiddenConstraints(p, info) }
+  const r = solveImport(p, { gleamMult: 5.16 }, { known })
+  assert.deepEqual(r.pending, [])
+  assert.deepEqual(r.draft.up, p.up)
+  assert.deepEqual(hiddenConstraints({ ...p, level: 98 }, info), {})
+  clearHidden(p, info)
+  assert.deepEqual(p, before)
+})
+
+test('Top through a fragment row fills only omitted gems, with caps for this level', () => {
+  for (const asc of [0, 1, 2]) for (const level of [1, 18, 25, 97]) {
+    const p = { ...blank(), level, record: 95, asc }
+    const c = { hidden: true, shots: 1, top: true, scope: scanScope(p) }
+    const a = Math.min(50, level + 4), b = Math.min(25, level + 4)
+    assert.deepEqual(hiddenLevels(p, { 11: 2 }, c), { 3: a, 4: b, 5: b })
+    assert.deepEqual(hiddenLevels(p, { 4: 0, 11: 2 }, c), { 3: a, 5: b })
+    assert.deepEqual(hiddenLevels(p, { 3: 1 }, c), {})
+    assert.deepEqual(hiddenLevels(p, { 11: 2 }, { ...c, top: false }), {})
+  }
+})
+
+test('No hidden ranks from missing coverage, unread rows, MAX rows or locked upgrades', () => {
+  const p = { ...blank(), level: 6, record: 6 }
+  const c = { hidden: true, shots: 1, complete: true, scope: scanScope(p) }
+  for (const patch of [{ skipped: 1 }, { gap: true }, { hidden: false }, { unread: 1 },
+    { scope: '1/6/6' }, { complete: false }, { shots: 0 }])
+    assert.deepEqual(hiddenLevels(p, { 11: 1 }, { ...c, ...patch }), {})
+  for (const rows of [{}, { 11: 25 }, { 11: -1 }, { 12: 0 }, { 54: 0 }, { 11: null }])
+    assert.deepEqual(hiddenLevels(p, rows, c), {})
+  const result = hiddenLevels(p, { 11: 1 }, c)
+  assert.equal(result[45], undefined)
+  assert.equal(result[12], undefined)
+})
+
+test('A changed or removed capture restores earlier ranks and preserves manual edits', () => {
+  const p = { ...blank(), level: 9, record: 13, up: { 3: 0, 4: 2, 11: 1 }, pending: [3] }
+  const rows = { 11: 1 }
+  const info = { rows, coverage: { hidden: true, top: true, shots: 1, scope: scanScope(p) } }
+  applyHidden(p, info)
+  p.up[4] = 6
+  assert.deepEqual(hiddenConstraints(p, info), { 3: 13, 5: 13 })
+  clearHidden(p, info)
+  assert.deepEqual(p.up, { 3: 0, 4: 6, 11: 1 })
+  assert.deepEqual(p.pending, [3])
+})
+
+test('A clipped or interrupted list never gets the full-list recommendation', () => {
+  const p = { ...blank(), asc: 2, record: 152, level: 97 }
+  const image = new Uint8ClampedArray(709 * 1536 * 4)
+  const rows = [27, 46, 53, 54, 55].map((id, i) => ({ id, y: 367 + i * 162 }))
+  assert.equal(listEvidence(image, rows, p).whole, true)
+  assert.equal(listEvidence(image, rows.slice(0, -1), p).whole, false)
+  assert.equal(listEvidence(image, rows.filter(r => r.id !== 46), p).gap, true)
+  assert.equal(listEvidence(image, rows.map(r => ({ ...r, y: r.y - 120 })), p).whole, false)
+  for (let y = 295; y < 319; y++) image[4 * (709 * y + 54)] = 146
+  assert.equal(listEvidence(image, rows, p).whole, false)
 })

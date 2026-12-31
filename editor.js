@@ -1,3 +1,4 @@
+import { clearHidden, scanScope } from './upgrade-reader.js'
 import { extraScans, extrasMarkup } from './review-ui.js'
 import { minimumAscension, resetProgress } from './joint.js'
 import {
@@ -391,6 +392,8 @@ export function editor(
     }
   }
   function updateDraft(next) {
+    if (info.coverage?.applied && info.coverage.scope !== scanScope(next))
+      clearHidden(next, info)
     p = next
     filter = ''
     render()
@@ -1063,10 +1066,21 @@ export function editor(
     if (part === 'up') {
       if (k in info.rows) info.rows[k] = value
       info.manual.add('up.' + k)
+      if (info.coverage?.applied) delete info.coverage.applied[k]
       if (info.coverage) info.coverage.complete = false
     }
     if (part === 'speed') info.manual.add('speed')
     if (part === 'record' || part === 'level') {
+      if (Object.keys(info.coverage?.applied || {}).length && p[part] !== value) {
+        const replaced = Object.keys(info.coverage.applied)
+        clearHidden(p, info)
+        for (const id of replaced) {
+          const input = form.elements['up.' + id]
+          if (input) input.value = p.up[id] ?? 0
+        }
+        showUpgrades()
+        form.querySelector('#extraStatus').textContent = 'Build changed. Check hidden levels again.'
+      }
       if (stats) {
         stats[part] = value
         reviewedStats = false
