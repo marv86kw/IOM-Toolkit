@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { blank, demo } from './profile.js'
 import { player } from './player.js'
 import { prepare } from './engine.js'
+import { prepare as combat062 } from './engine-062.js'
 import { measure, optimize, compare } from './search.js'
 import { plan, income } from './planner.js'
 import {
@@ -31,10 +32,17 @@ test('Starting speed, Flurry and free Quake damage do not convert seconds direct
   const p = blank()
   p.up[8] = 3
   p.speed = 5000
-  const r = prepare(p)(76)
+  const casts = []
+  const r = prepare(p)(76, undefined, undefined, (ability, time) => casts.push([ability, time]))
   assert.equal(p.speed - r.speed, r.ticks)
   assert.ok(2 * r.seconds < r.ticks)
-  assert.equal(r.ticks, player(p).stamina)
+  // Flurry first casts after one strike. Its refill is capped at that single spent point.
+  assert.deepEqual(casts.filter(([id]) => id === 1), [[1, 0.5]])
+  assert.equal(r.ticks, player(p).stamina + 1)
+  assert.equal(combat062(p)(76).ticks, player(p).stamina)
+  const withoutFlurry = prepare(p, p.stats, false, { abilityMask: 5 })(76)
+  assert.equal(withoutFlurry.ticks, player(p).stamina)
+  assert.equal(withoutFlurry.seconds * 2, withoutFlurry.ticks)
 })
 test('Projected per-dig totals and rates agree with the same individual digs', () => {
   const p = demo(),

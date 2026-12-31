@@ -149,5 +149,9 @@ test('historical forecasts stay separate by method and release, WAPE is rate-wei
   const replay = evaluate(records, 'com', false)
   assert.equal(replay.summary.n, 5)
   assert.equal(replay.windows[0].n, 128)
-  assert.equal(replay.summary.predicted, evaluate([e], 'com', false).summary.predicted)
+  const single = evaluate([e], 'com', false).summary.predicted
+  // Every replay must match exactly. Adding five equal rates can round the mean by one ULP.
+  assert.equal(replay.rows.length, 5)
+  for (const row of replay.rows) assert.equal(row.sim, single)
+  assert.ok(Math.abs(replay.summary.predicted - single) <= Number.EPSILON * single)
 })

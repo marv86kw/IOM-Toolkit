@@ -4,6 +4,7 @@ import { demo } from './profile.js'
 import { measured } from './field-check.js'
 import { replay, runExperiment, compare } from './experiment.js'
 import { prepare as previous } from './engine-061.js'
+import { prepare as combat062 } from './engine-062.js'
 import { simulateRate } from './accuracy.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -16,13 +17,14 @@ test('Pin the labeled engine versions, including their shared random and block t
     'engine-051': '3903d06e029ba1dc83e98fa3d168222b648dcb2be2f4ff676c55b24371385f67',
     'player-051': 'f56c6ae6e18f8ea9be6b638815e36e3d0ca0130247583a5354c995f2147f2468',
     'engine-061': '5a2bd968662ba971c404febf9d0450ddbd6a7d39f0fb70c758eed45ab80f7431',
-    engine: '972eee9a9efbee7f3f36309f23ef2c68671d0096e5ea1c98f8878b31c4c125da',
-    // Allocation eligibility changed for upgrade 45. The v0.6.0 combat and reward formulas are unchanged.
-    player: 'e853a00a40426e32eea0dee50697603b6e8134e15c50f8ee1be9326566000421',
+    'engine-062': '972eee9a9efbee7f3f36309f23ef2c68671d0096e5ea1c98f8878b31c4c125da',
+    // Only v0.7.2 opts into fractional cooldowns and unrounded combat multipliers.
+    engine: 'c50b79050288a549ae8f25bd41cabcff2fd9adc403802aac2f05bf081549bd70',
+    player: '5b1ebc985a57565ccaf59841b17029234bb5bf5e391f304454fceb0dfda72d5d',
   }
   for (const [id, hash] of Object.entries(files)) {
     let source = readFileSync(id + '.js', 'utf8').replaceAll('\r\n', '\n')
-    if (id === 'engine') {
+    if (id === 'engine-062') {
       // Only the final read-only Dino callback is new. Removing these two
       // fragments must recover the exact v0.6.2 source pinned above.
       assert.equal(createHash('sha256').update(source).digest('hex'),
@@ -52,8 +54,9 @@ test('Original Lab defaults, raw and averaged controls match independent calls a
   const r = replay(p, 128, 170000)
   assert.deepEqual(p, before)
   const legacy = (mean,options) => simulateRate(p,128,mean,options,previous)
-  assert.deepEqual(r.live, simulateRate(p,128,true))
-  assert.deepEqual(r.taps, simulateRate(p,128,true,{carryCooldowns:false}))
+  assert.deepEqual(r.live, simulateRate(p,128,true,undefined,combat062))
+  assert.notDeepEqual(r.live, simulateRate(p,128,true))
+  assert.deepEqual(r.taps, simulateRate(p,128,true,{carryCooldowns:false},combat062))
   assert.deepEqual(r.old, legacy(false, { legacyGleamXP: true }))
   assert.deepEqual(r.now, legacy(true))
   assert.deepEqual(r.oldMean, legacy(true, { legacyGleamXP: true }))
