@@ -28,6 +28,7 @@ const art = {
   block:
     '<path fill="#3b957f" d="m1 8 21-6 8 27-21 7Z"/><rect x="10" y="5" width="25" height="32" rx="4" fill="#6ce0b8" stroke="#143639" stroke-width="2"/><rect x="14" y="9" width="17" height="24" rx="2" fill="#236c64"/><path fill="#b1ffe5" d="m22 12 6 7-6 7-5-7Z"/><path fill="#5bc29b" d="m22 12 6 7-6 7Z"/><path d="M18 29h9" stroke="#a4f7cc" stroke-width="2"/>',
 }
+art.blend = '<g transform="translate(0 3) scale(.72)">' + art.xp + '</g><g transform="translate(15 10) scale(.73)">' + art.frag + '</g>'
 export const symbol = (key) =>
   '<svg class="gem" aria-hidden="true" viewBox="0 0 40 40">' + art[key] + '</svg>'
 

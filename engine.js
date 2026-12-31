@@ -156,7 +156,7 @@ export function prepare(
   }
   // Only timers persist. Active charges and buff durations are dig-local.
   let cooldowns = [0, 0, 0]
-  return function run(seed, onEnter, onBreak, onCast) {
+  return function run(seed, onEnter, onBreak, onCast, onFinish) {
     const aim = a.auto ? new Rolls(seed ^ 0x3abe551e) : null
     const rng = new Rolls(seed)
     let stamina = a.stamina,
@@ -260,6 +260,7 @@ export function prepare(
     if (!Number.isFinite(xp + seconds + stamina) || seconds <= 0)
       throw Error('Invalid run. Check My Game.')
     if (carryCooldowns) cooldowns = timers
+    onFinish?.(slots.every(b => b.hp <= 0) ? floor : floor - 1)
     return { floor, xp, seconds, counts, frags, speed, ticks }
   }
 }

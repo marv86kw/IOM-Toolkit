@@ -99,6 +99,7 @@ export function upgradeRows(data, p) {
   // Normalize green rank text, and locate full-width green buttons in case
   // the numeric fraction is missing. The rank strip starts 31 px above.
   const buttons = []
+  const lifted = new Uint8ClampedArray(lum.length)
   const contrast = new Uint8Array(lum.length)
   const crisp = new Uint8Array(lum.length)
   let stripe = false
@@ -112,6 +113,10 @@ export function upgradeRows(data, p) {
         if (g > 135) lum[n] = Math.max(lum[n], g)
       }
       // Compression dims narrow white strokes on the dark rank strip.
+      // Recover dim zeros without clipping the slanted strokes of a 4.
+      // A threshold alone can make a 4 look like a 6 on the only pass
+      // with a legible denominator.
+      lifted[n] = (lum[n] - 26) * 1.27 + 26
       contrast[n] = lum[n] > 80 ? 255 : 0
       crisp[n] = lum[n] > 105 ? 255 : 0
     }
@@ -129,7 +134,7 @@ export function upgradeRows(data, p) {
     if (!shape.includes(',')) continue
     const votes = new Map()
     const numerators = new Map()
-    for (const strip of [lum, contrast, crisp]) {
+    for (const strip of [lum, lifted, contrast, crisp]) {
       for (const dy of [0, 1, -1, 2, -2, 3]) {
         const [a, b] = progress(strip, y + dy, 543, 644)
         if (!/^(0|[1-9]\d?)$/.test(a)) continue
@@ -160,7 +165,11 @@ export function upgradeRows(data, p) {
     const id = labels[shape]?.find((k) => ids.includes(k)) ?? null
     // Accept a single complete read only when both the label and repeated
     // numerators agree. A blurred denominator cannot supply a rank alone.
-    if (first[1] < 2 && (!id || numerators.get(String(level)) < 4)) continue
+    if (first[1] < 2) {
+      const count = numerators.get(String(level))
+      if (!id || count < 4 || [...numerators].some(([k, n]) => +k !== level && n >= count))
+        continue
+    }
     rows.push({ id, level, cap, y })
     y += 95
   }

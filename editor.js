@@ -18,7 +18,7 @@ import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades, requiredStage } from './tables.js'
 import { external, components, validate, blank, demo, parseSave, withObelisk } from './profile.js'
-import { budget, caps, upCap, obeliskMinimum } from './player.js'
+import { player, budget, caps, upCap, obeliskMinimum } from './player.js'
 
 const levels = ['None', 'Standard', 'Gilded', 'Polychrome', 'Infernal']
 const mainKeys = ['level', 'record', 'asc', 'speed']
@@ -67,6 +67,60 @@ const group = (title, body, open = false) =>
   '</summary><div class="inputs">' +
   body +
   '</div></details>'
+const upgradeTitle = (i) =>
+  upgrades[i][0]
+    .replace(/\bExp\b\.?/g, 'XP')
+    .replace(/\bSta\b/g, 'Stamina')
+    .replace(/\bDmg\b/g, 'Damage')
+    .replaceAll('/', ' / ')
+    .replaceAll('&', ' &amp; ')
+
+export function upgradeRowsFor(profile, before) {
+  const all = available(profile)
+  const check = all.filter((id) => profile.pending?.includes(id))
+  const left = all.filter((id) => (profile.up[id] ?? 0) < upCap(profile, id))
+  const changed = all.filter((id) =>
+    (profile.up[id] ?? 0) !== (before.up[id] ?? 0) ||
+    (!!before.pending?.includes(id) && !check.includes(id)))
+  return { all, check, left, changed }
+}
+
+export function matchesUpgrade(id, query) {
+  const normal = (s) => s.toLowerCase()
+    .replace(/\b(?:experience|exp)\b/g, 'xp')
+    .replace(/\bsta\b/g, 'stamina')
+    .replace(/\bdmg\b/g, 'damage')
+    .replace(/\bpenetration\b/g, 'pen')
+    .replace(/\bfragments?\b/g, 'frag')
+    .replace(/\bcritical\b/g, 'crit')
+  const name = normal(upgrades[id][0])
+  return normal(query).split(/[^a-z0-9]+/).every((part) =>
+    /^\d+$/.test(part) ? +part === +id : name.includes(part))
+}
+
+function upgradeRow(i, profile) {
+  const title = upgradeTitle(i)
+  const cap = upCap(profile, i)
+  const control = (kind, text, action) =>
+    `<button type="button" data-rank="${kind}" aria-label="${action} ${title} #${i}">${text}</button>`
+  return `<div class="upgrade-row" data-upgrade="${i}">
+    <label for="rank-${i}"><span>${title}</span>
+      <small>#${i} · Cap <b>${cap}</b><em></em></small>
+    </label>
+    <div class="rank-steps">
+      ${control('decrease','−','Decrease')}
+      <input type="number" id="rank-${i}" name="up.${i}" required inputmode="numeric" min="0" max="${cap}" step="1" value="${profile.up[i] ?? 0}">
+      ${control('increase','+','Increase')}
+      ${control('max','Max','Max out')}
+      ${control('confirm','Keep','Confirm')}
+    </div>
+  </div>`
+}
+
+// Visiting My Game and explicitly choosing Import have different intents.
+export function startView(profile, openImport = false) {
+  return profile.source === 'Example' || openImport ? 'import' : 'edit'
+}
 export function editor(
   form,
   initial,
@@ -76,25 +130,10 @@ export function editor(
   notify,
   modal,
   header,
-  resume = true,
+  openImport = false,
+  warning = '',
 ) {
   form.replaceChildren()
-  const viewKey = 'iom-tools:game-view:1'
-  let view
-  try {
-    if (resume) view = JSON.parse(sessionStorage.getItem(viewKey))
-  } catch {}
-  const title = (d) => d.querySelector('summary')?.textContent
-  function remember() {
-    const open = Array.from(form.querySelectorAll('details[open]'), title)
-    const query = form.querySelector('#searchUpgrades').value
-    try {
-      sessionStorage.setItem(
-        viewKey,
-        JSON.stringify({ open, query, manual, filter, y: window.scrollY }),
-      )
-    } catch {}
-  }
   const hasInfernal = (cards) => Object.values(cards).includes(4)
   const access = (id, on) =>
     '<label class="access-toggle"><input type="checkbox" id="' +
@@ -151,6 +190,13 @@ export function editor(
   // Never mix demonstration bonuses into a player's first import.
   let p = initial.source === 'Example' ? blank() : structuredClone(initial)
   const existing = initial.source !== 'Example'
+  const original = { up: { ...p.up }, pending: p.pending?.slice() }
+  function warn(message) {
+    warning = message
+    const box = form.querySelector('#saveIssue')
+    box.textContent = message
+    box.hidden = !message
+  }
   function imports(prior = null) {
     return { prior, rows: {}, originalRows: {}, before: {}, manual: new Set(), defer: false }
   }
@@ -174,20 +220,89 @@ export function editor(
     next.asc = tier
   }
   let receivedJSON = false
-  let filter = view?.filter || ''
-  let manual = !!view?.manual,
+  // One draft and one set of form controls serve both paths. Switching to
+  // import is reversible and must never reset a partly edited build.
+  let view = startView(initial, openImport)
+  let filter = 'left',
     stats = null,
     scannedCards = false,
     reviewedStats = false
+  function setView(next, focus = true) {
+    const was = form.dataset.view
+    view = next
+    form.dataset.view = view
+    const editing = view === 'edit'
+    const importing = view === 'import'
+    const $ = (id) => form.querySelector('#' + id)
+    $('wizardPanel').hidden = editing
+    $('sources').hidden = !importing
+    $('gameFields').hidden = !editing
+    $('accountFields').hidden = importing
+    $('accountFields').querySelector('summary').hidden = !editing
+    if (!editing || was !== 'edit') $('accountFields').open = !editing
+    $('cardFields').hidden = !editing
+    $('profileActions').hidden = !editing
+    $('bonusIntro').hidden = view !== 'bonuses'
+    const step = $(importing ? 'wizardSources' : 'wizardBonuses')
+    $(importing ? 'wizardBonuses' : 'wizardSources').removeAttribute('aria-current')
+    step.setAttribute('aria-current', 'step')
+    $('importTitleMain').textContent = importing ? 'Import game data' : 'Check your bonuses'
+    $('cancel').hidden = !editing
+    $('openFields').hidden = !importing
+    $('backFiles').hidden = view !== 'bonuses'
+    $('nextStep').hidden = !importing
+    $('readStats').hidden = view !== 'bonuses'
+    $('readStats').textContent = stats ? 'Review stats →' : 'Enter stats →'
+    $('saveBuild').hidden = !editing
+    $('statusNote').hidden = !editing
+    $('pendingReview').hidden = !stats || reviewedStats
+    // Level and record constrain upgrade scans. Keep them next to the
+    // screenshots while importing and at the very top when editing.
+    const basics = $('buildBasics')
+    const cards = form.querySelector('.card-corrections')
+    if (editing) {
+      $('allocation').prepend(basics)
+      $('cardFields').querySelector('summary').after(cards)
+    } else {
+      $('myUploads').after(cards, basics)
+    }
+    if (focus) {
+      const heading = $(editing ? 'profileHeading' : 'importTitleMain')
+      heading.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }
+  }
   function showFields() {
-    manual = true
-    form.querySelector('#gameFields').hidden = false
-    form.querySelector('#openFields').hidden = true
-    form.querySelector('#readStats').hidden = false
-    form.querySelector('.bottom').hidden = false
-    form.querySelector('#saveBuild').hidden = false
-    form.querySelector('#backup').hidden = false
-    form.querySelector('#gameFields').scrollIntoView({ block: 'start' })
+    setView('edit')
+  }
+  function reveal(input) {
+    if (input.id === 'gamePaste') setView('import', false)
+    else if (input.closest('#gameFields,#cardFields')) setView('edit', false)
+    else if (view === 'import' && input.closest('#accountFields')) setView('bonuses', false)
+    else if (view === 'bonuses' && input.closest('#buildBasics')) setView('import', false)
+    if (input.closest('#groups')) {
+      filter = 'all'
+      form.querySelector('#searchUpgrades').value = ''
+      showUpgrades()
+    }
+    for (let el = input; el && el !== form; el = el.parentElement)
+      if (el.tagName === 'DETAILS') el.open = true
+    input.scrollIntoView({ block: 'center' })
+    input.focus({ preventScroll: true })
+  }
+  function readyForReview(saving = false) {
+    const paste = form.querySelector('#gamePaste')
+    if (paste.value.trim()) {
+      notify('Use the pasted JSON or clear it first.')
+      reveal(paste)
+      return false
+    }
+    syncCards()
+    const invalid = form.querySelector(saving ? ':invalid' : '#buildBasics :invalid, #accountFields :invalid')
+    if (!invalid) return true
+    reveal(invalid)
+    invalid.reportValidity()
+    return false
   }
   function readFile(key, value) {
     if (key === 'json') {
@@ -213,7 +328,9 @@ export function editor(
           receivedJSON = false
           scannedCards = false
           reviewedStats = false
+          view = 'edit'
           updateDraft(next)
+          setView('edit')
         }
         return
       }
@@ -365,6 +482,17 @@ export function editor(
       form.querySelector('#editCards').scrollIntoView({ block: 'nearest' })
     }
   }
+  function bindReviewLink() {
+    const link = document.querySelector('#hero .review-link')
+    if (link) link.onclick = (e) => {
+      e.preventDefault()
+      setView('edit')
+      filter = 'check'
+      form.querySelector('#searchUpgrades').value = ''
+      showUpgrades()
+      form.querySelector('#upgradeHead').scrollIntoView({ block: 'start' })
+    }
+  }
   function render() {
     p = withObelisk(p)
     header(p)
@@ -448,37 +576,63 @@ export function editor(
     const upgradesFor = (start, end) =>
       Object.keys(upgrades)
         .filter((i) => +i >= start && +i <= end && upCap(p, i) > 0)
-        .map((i) =>
-          field('up.' + i, upgrades[i][0] + ' · ' + upCap(p, i), p.up[i] || 0, upCap(p, i)),
-        )
+        .map((i) => upgradeRow(i, p))
         .join('')
+    const points = names.map((name, i) => {
+      if (!cap[i]) return ''
+      const title = name === 'Intelligence' ? 'Intellect' : name
+      return `<div class="point-row">
+        <label for="point-${i}">${title}<span aria-hidden="true"><i></i></span></label>
+        <button type="button" data-step="down" aria-label="Decrease ${title}">−</button>
+        <div><input type="number" id="point-${i}" inputmode="numeric" name="stats.${i}" min="0" max="${cap[i]}" step="1" required value="${Number(p.stats[i])}"><small></small></div>
+        <button type="button" data-step="up" aria-label="Increase ${title}">+</button>
+      </div>`
+    }).join('')
     form.innerHTML =
-      '<section class="panel edit import-panel">' +
-      '<div class="head"><h2 id="importTitleMain" tabindex="-1">Import game data</h2><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
-      (existing || manual
-        ? '<div class="edit-shortcuts"><button class="quiet" type="button" id="jumpBuild">Stat points</button><button class="quiet" type="button" id="jumpUpgrades">Upgrades</button><button class="quiet" type="button" id="jumpCards">Cards</button></div>'
-        : '') +
+      '<p class="held-stat" role="alert" id="saveIssue" hidden></p>' +
+      '<section class="panel edit import-panel" id="wizardPanel">' +
+      '<ol class="import-path" aria-label="Game setup"><li id="wizardSources">1. Import</li><li id="wizardBonuses">2. Bonuses</li><li>3. Review</li></ol>' +
+      '<h2 id="importTitleMain" tabindex="-1"></h2>' +
+      '<p id="bonusIntro" class="sub">Check what the export left out. You’ll review stat points and upgrades next.</p>' +
+      '<div id="sources">' +
+      '<p class="sub">' + (existing ? 'Update only what changed. Your saved build stays in place until you save.' : 'Start with a game export or a screenshot. You can fill in missing details by hand.') + '</p>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
       '<div class="card-corrections"><button type="button" class="outlined" id="editCards">Edit card grades</button>' +
       '<p class="intake-lead" id="draftTip" role="status"></p></div>' +
-      '<div class="inputs basics">' +
+      '<div id="buildBasics"><div class="inputs basics">' +
       field('level', 'Arch level', p.level, 999, 1) +
       field('record', 'Highest stage', p.record, 999, 1) +
       select('asc', 'Ascension', p.asc, ['None', 'I', 'II']) +
       '</div><div id="rankAlert" class="held-stat" hidden><span></span> <button type="button" class="quiet">Clear locked ranks</button></div>' +
-      extrasMarkup +
       (info.reset
         ? '<p class="held-stat">Level or Ascension changed · check points and Speed Mod Pool again.</p>'
         : '') +
-      (info.prior
-        ? '<p class="sub resume-note">Updating saved game · Level ' +
-          info.prior.level +
-          ' · Record ' +
-          info.prior.record +
-          ' · Ascension ' +
-          info.prior.asc +
-          '</p>'
-        : '') +
+      '</div>' + extrasMarkup +
+      '</div></section>' +
+      '<div id="gameFields">' +
+      '<section id="allocation" class="panel edit">' +
+      '<div class="head"><h2 id="profileHeading" tabindex="-1">Stat points</h2><span id="used" role="status"></span></div>' +
+      '<div id="pointRows">' + points + '</div>' +
+      '<div id="minerReadout"><div>XP gain<b data-miner="xp"></b></div><div>Fragment gain<b data-miner="frag"></b></div><div>Super crit<b aria-label="Super crit chance" data-miner="superCrit"></b></div></div>' +
+      '<label class="access-toggle"><input type="checkbox" id="capUpgrade">2× XP and +5 to all stat caps</label>' +
+      '<p class="sub" id="capNote" role="status"></p>' +
+      '<button type="button" class="outlined full" id="pendingReview">Review imported stats</button>' +
+      '</section>' +
+      '<section class="panel edit" id="upgradePanel">' +
+      '<div class="head" id="upgradeHead"><h2>Upgrades</h2><span class="sub" id="upgradeCount" role="status"></span></div>' +
+      '<div class="filterbar"><select aria-label="Show upgrades" id="filter"></select><input type="search" id="searchUpgrades" aria-label="Search upgrades" placeholder="Search upgrades"></div>' +
+      '<div id="groups">' +
+      group('Gems & abilities', upgradesFor(3, 8)) +
+      group('Upgrades 9–25', upgradesFor(9, 25)) +
+      group('Upgrades 26–40', upgradesFor(26, 40)) +
+      group('Upgrades 41–55', upgradesFor(41, 55)) +
+      '<p id="noUpgrades" class="sub" hidden></p></div>' +
+      '<button type="button" class="quiet" id="max">Max all available upgrades</button></section></div>' +
+      '<details class="panel edit" id="cardFields"><summary>Block cards</summary>' +
+      access('infernalAccess', p.infernalArch) +
+      cards +
+      '</details>' +
+      '<details class="panel edit" id="accountFields"><summary>Bonuses, idols &amp; Speed Mod Pool</summary>' +
       '<div class="manual-entry"><div class="head"><h3>Account bonuses</h3><span class="fill-label">Manual fill</span></div><p class="sub">Use the middle chest counter in Relics → Summary. Leave out Mythic rolls from regular chests.</p>' +
       '<div class="inputs basics">' +
       founderField(p.ext.founder, 'ext.', p.from.includes('founder')) +
@@ -486,7 +640,7 @@ export function editor(
       guidedField('infernal', extFields(['totalInf'])) +
       speedField('profileSpeed', p.speed) +
       extFields(['ability', 'abilityPct']) +
-      '</div><div class="bonus-options">' +
+      '</div><p class="sub bonus-tip" id="abilityTip">Use the reduction on the Arch Ability Misc card. For −18.10%, enter 18.10.</p><div class="bonus-options">' +
       ['archBundle', 'ascBundle', 'dc14', 'dc17'].map(toggle).join('') +
       diggyFields(p.ext, 'ext.') +
       '</div></div>' +
@@ -514,51 +668,42 @@ export function editor(
                 : ''),
           )
         : '') +
-      '<div class="draft-actions"><button type="button" id="openFields" class="outlined" ' +
-      (manual ? 'hidden' : '') +
-      '>' +
-      (existing || stats || receivedJSON || scannedCards ? 'Edit manually' : 'Enter manually') +
-      '</button>' +
-      '<button type="button" class="quiet" id="readStats">' +
-      (stats ? (reviewedStats ? 'Recheck stats' : 'Review stats →') : 'Find upgrades manually') +
-      '</button></div>' +
-      '</section>' +
-      '<section class="panel edit" id="gameFields" ' +
-      (manual ? '' : 'hidden') +
-      '><h2>Build &amp; upgrades</h2>' +
-      '<div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span id="used"></span></div>' +
-      '<label class="access-toggle"><input type="checkbox" id="capUpgrade">I bought 2× XP and +5 to all stat caps</label>' +
-      '<p class="sub" id="capNote" role="status"></p>' +
-      '<div class="inputs points">' +
-      names.map((k, i) => (cap[i] ? field('stats.' + i, k, p.stats[i], cap[i]) : '')).join('') +
-      '</div>' +
-      '<div class="head"><h3>Upgrades</h3><button type="button" class="quiet" id="max">Max available</button></div>' +
-      '<div class="filterbar"><select aria-label="Show upgrades" id="filter"></select><input type="search" id="searchUpgrades" aria-label="Search upgrades" placeholder="Search upgrades"></div>' +
-      '<div id="groups">' +
-      group('Gems & abilities', upgradesFor(3, 8)) +
-      group('Upgrades 9–25', upgradesFor(9, 25)) +
-      group('Upgrades 26–40', upgradesFor(26, 40)) +
-      group('Upgrades 41–55', upgradesFor(41, 55)) +
-      '<p id="noUpgrades" class="sub" hidden>No matching upgrades</p></div>' +
-      '<h3 id="cardHeading">Block cards</h3>' +
-      access('infernalAccess', p.infernalArch) +
-      cards +
-      '</section><div class="bottom"><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Example</button><button type="button" class="quiet" id="cancel">Cancel</button><button type="submit" id="saveBuild" class="primary" ' +
-      (p.source === 'Example' && !manual ? 'hidden' : '') +
-      '>Save game</button></div>'
-    for (const [id, to] of [
-      ['jumpBuild', '#used'],
-      ['jumpUpgrades', '#filter'],
-      ['jumpCards', '#cardHeading'],
-    ]) {
-      form.querySelector('#' + id)?.addEventListener('click', () => {
-        showFields()
-        form.querySelector(to).scrollIntoView({ block: 'center' })
-      })
+      '</details>' +
+      '<section id="profileActions" class="panel edit">' +
+      '<div class="head"><h3>Profile</h3><button type="button" class="quiet" id="backup">Export JSON</button></div>' +
+      '<p class="sub">Saves stay in this browser. Export a backup to move your build to another device.</p>' +
+      '<div><button type="button" id="fresh" class="quiet">New profile</button><button type="button" id="example" class="quiet">Load example</button></div></section>' +
+      '<div class="bottom" id="gameActions">' +
+      '<small id="statusNote" role="status"></small>' +
+      '<button type="button" id="cancel" class="quiet">Cancel</button>' +
+      '<button type="button" id="openFields" class="quiet">' + (existing ? 'Edit build' : 'Enter manually') + '</button>' +
+      '<button type="button" id="backFiles" class="quiet">Back</button>' +
+      '<button type="button" id="nextStep" class="primary">Next · Bonuses</button>' +
+      '<button type="button" class="primary" id="readStats">Review stats →</button>' +
+      '<button type="submit" id="saveBuild" class="primary">Save game</button></div>'
+    warn(warning)
+    form.querySelector('#pointRows').onclick = (e) => {
+      const control = e.target.closest('[data-step]')
+      if (!control || control.disabled) return
+      const input = control.closest('.point-row').querySelector('input')
+      if (control.dataset.step === 'up') input.stepUp()
+      else input.stepDown()
+      input.dispatchEvent(new Event('input', { bubbles: true }))
     }
+    form.querySelector('#openFields').onclick = () => {
+      if (form.querySelector('#gamePaste').value.trim()) return readyForReview()
+      showFields()
+    }
+    form.querySelector('#nextStep').onclick = () => {
+      if (readyForReview()) setView('bonuses')
+    }
+    form.querySelector('#backFiles').onclick = () => setView('import')
+    form.querySelector('#pendingReview').onclick = () => form.querySelector('#readStats').click()
+    bindReviewLink()
     form.querySelector('#infernalAccess').onchange = (e) => {
       p.infernalArch = e.target.checked
       refreshCards()
+      update()
     }
     // Edit the existing rank so imports, filters and manual corrections share one value.
     form.querySelector('#capUpgrade').onchange = (e) => {
@@ -581,7 +726,6 @@ export function editor(
     }
     extraScans(form, p, info, modal, () => {
       reviewedStats = false
-      if (!stats && Object.keys(info.rows).length) manual = true
       render()
     })
     if (info.defer || (!p.ext.totalInf && !p.totalInfChecked && !p.from.includes('totalInf'))) {
@@ -604,15 +748,11 @@ export function editor(
     for (const k of ['level', 'record'])
       if (stats?.[k] && info.statScan?.[k] === p[k]) mark(k, 'Scan', 'imported')
     const backup = p.source === 'Backup' || p.source === 'Archaeology'
-    form.querySelector('#readStats').hidden = !manual && !stats
-    const changedCards =
-      info.cardsEdited || info.manual.has('totalInf') || p.from.includes('totalInf')
-    form.querySelector('.bottom').hidden = !manual && !backup && !existing && !changedCards
+    const changedCards = info.cardsEdited || info.manual.has('totalInf')
     form.querySelector('#editCards').onclick = () => {
       syncCards()
       reviewCards(Object.fromEntries(blockIDs.map((id) => [id, p.cards[id] ?? 0])), true)
     }
-    form.querySelector('#backup').hidden = !existing && !manual && !backup
     const tip = form.querySelector('#draftTip')
     tip.textContent = info.defer
       ? 'Enter Total Infernal Cards, upload Infernals or review miner stats before saving.'
@@ -622,15 +762,6 @@ export function editor(
           ? 'Backup loaded'
           : ''
     tip.hidden = !tip.textContent
-    const reviewLink = document.querySelector('#hero .review-link')
-    if (reviewLink)
-      reviewLink.onclick = () => {
-        showFields()
-        form.querySelector('#filter').scrollIntoView({ block: 'center' })
-      }
-    form.querySelector('#openFields').onclick = () => {
-      showFields()
-    }
     inputTiles(
       form.querySelector('#myUploads'),
       {
@@ -651,7 +782,7 @@ export function editor(
       readFile,
       (busy) => {
         for (const el of form.querySelectorAll(
-          '#saveBuild,#editCards,#openFields,#fresh,#example,#readStats,#backup,#addRows',
+          '#saveBuild,#editCards,#openFields,#fresh,#example,#readStats,#backup,#addRows,#nextStep,#backFiles',
         ))
           el.disabled = busy
       },
@@ -661,49 +792,53 @@ export function editor(
       paste.value = pendingPaste
       paste.dispatchEvent(new Event('input'))
     }
-    if (stats && !reviewedStats) form.querySelector('#readStats').className = 'primary'
     for (const el of form.querySelectorAll('details'))
       if (open.has(el.querySelector('summary').textContent)) el.open = true
     const selector = form.querySelector('#filter')
     const search = form.querySelector('#searchUpgrades')
-    if (!filter) {
-      const left = available(p).filter((k) => (p.up[k] || 0) < upCap(p, k))
-      filter = p.pending?.length ? 'check' : left.length > 0 && left.length < 10 ? 'left' : 'all'
+    const preserveSearch = Boolean(filter)
+    if (!filter) filter = 'left'
+    form.querySelector('#groups').onclick = (event) => {
+      const clicked = event.target.closest('[data-rank]')
+      if (!clicked || clicked.disabled) return
+      const input = clicked.closest('.upgrade-row').querySelector('input')
+      const action = clicked.dataset.rank
+      if (action === 'max') input.value = input.max
+      if (action === 'decrease') input.stepDown()
+      if (action === 'increase') input.stepUp()
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
     }
     selector.onchange = () => {
       filter = selector.value
       search.value = ''
       showUpgrades()
     }
-    if (filter) search.value = previousQuery
+    if (preserveSearch) search.value = previousQuery
     search.oninput = () => showUpgrades()
     form.querySelector('#readStats').onclick = () => {
-      if (form.querySelector('#gamePaste').value.trim()) {
-        notify('Use the pasted JSON or clear it before reviewing stats.')
-        form.querySelector('#gamePaste').focus()
-        return
-      }
-      syncCards()
-      const invalid = form.querySelector('.import-panel :invalid')
-      if (invalid) {
-        const details = invalid.closest('details')
-        if (details) details.open = true
-        invalid.reportValidity()
-        return
-      }
+      if (!readyForReview()) return
       setup(
         p,
         modal,
         (next) => {
           info.defer = false
           reviewedStats = true
-          manual = true
+          view = 'edit'
           updateDraft(next)
-          form.querySelector('#filter').scrollIntoView({ block: 'center' })
+          setView('edit')
           notify('Draft updated. Save game to keep it.')
         },
         stats,
-        save,
+        (next) => {
+          if (save(next) === false) {
+            reviewedStats = true
+            view = 'edit'
+            info.defer = false
+            updateDraft(next)
+            form.querySelector('#saveIssue').scrollIntoView({ block: 'center' })
+          }
+        },
         receivedJSON && scannedCards,
         info,
       )
@@ -714,7 +849,7 @@ export function editor(
       stats = null
       info = imports()
       receivedJSON = scannedCards = reviewedStats = false
-      manual = true
+      view = 'import'
       p = blank()
       filter = ''
       render()
@@ -725,7 +860,7 @@ export function editor(
       stats = null
       info = imports()
       receivedJSON = scannedCards = reviewedStats = false
-      manual = true
+      view = 'edit'
       p = demo()
       filter = ''
       render()
@@ -755,9 +890,47 @@ export function editor(
     }
     showUpgrades()
     update()
+    setView(view, false)
   }
   function lockedRanks() {
     return Object.keys(p.up).filter((k) => p.up[k] > 0 && requiredStage[k] > p.record)
+  }
+  function rankStatus(row, rows) {
+    const id = Number(row.dataset.upgrade)
+    const input = row.querySelector('input')
+    const valid = input.validity.valid
+    const changed = rows.changed.includes(id)
+    const pending = rows.check.includes(id)
+    row.classList.toggle('pending', pending)
+    row.classList.toggle('rank-changed', changed)
+    row.querySelector('em').textContent =
+      pending
+        ? ' · To check'
+        : changed
+          ? original.up[id] === p.up[id]
+            ? ' · Confirmed'
+            : ' · Was ' + (original.up[id] ?? 0)
+          : ''
+    const control = (k) => row.querySelector('[data-rank="' + k + '"]')
+    control('decrease').disabled = !valid || input.valueAsNumber <= 0
+    control('increase').disabled = !valid || input.valueAsNumber >= +input.max
+    control('max').hidden = pending
+    control('max').disabled = input.valueAsNumber === +input.max
+    control('confirm').hidden = !pending
+    control('confirm').disabled = !valid
+  }
+  function counts(rows) {
+    const { all, changed } = rows
+    const maxed = all.filter((id) => p.up[id] === upCap(p, id)).length
+    form.querySelector('#upgradeCount').textContent =
+      maxed + ' of ' + all.length + ' maxed' +
+      (changed.length ? ' · ' + changed.length + ' changed' : '')
+    const selector = form.querySelector('#filter')
+    const labels = { all: 'All', left: 'Below max', check: 'To check', changed: 'Changed' }
+    for (const option of selector.options) {
+      option.textContent = labels[option.value] + ' · ' + rows[option.value].length
+      option.disabled = option.value === 'changed' && !rows.changed.length
+    }
   }
   function showUpgrades() {
     const locked = lockedRanks()
@@ -768,44 +941,49 @@ export function editor(
         'Saved ranks require stage ' +
         Math.max(...locked.map((k) => requiredStage[k])) +
         '. Check your highest stage or clear those ranks.'
-    const active = available(p)
-    const left = active.filter((k) => (p.up[k] || 0) < upCap(p, k))
-    const pending = (p.pending || []).filter((k) => active.includes(k))
+    const rows = upgradeRowsFor(p, original)
     const selector = form.querySelector('#filter')
-    if (filter === 'check' && !pending.length) filter = 'all'
-    selector.innerHTML =
-      '<option value="all">All · ' +
-      active.length +
-      '</option><option value="left">Below max · ' +
-      left.length +
-      '</option>' +
-      (pending.length ? '<option value="check">To check · ' + pending.length + '</option>' : '')
+    if (!Object.hasOwn(rows, filter) || (filter === 'check' && !rows.check.length)) filter = 'left'
+    form.querySelector('#groups').classList.toggle('flat', filter !== 'all')
+    selector.innerHTML = '<option value="all"></option><option value="left"></option>' +
+      (rows.check.length ? '<option value="check"></option>' : '') +
+      '<option value="changed"></option>'
     selector.value = filter
-    const term = form.querySelector('#searchUpgrades').value.trim().toLowerCase()
+    counts(rows)
+    const term = form.querySelector('#searchUpgrades').value.trim()
     let visible = 0
     for (const group of form.querySelectorAll('#groups details')) {
       let count = 0
-      for (const label of group.querySelectorAll('label')) {
-        const input = label.querySelector('input'),
-          k = Number(input.name.slice(3))
-        const allowed = filter === 'check' ? pending : filter === 'left' ? left : active
-        label.hidden = !allowed.includes(k) || !label.textContent.toLowerCase().includes(term)
-        label.classList.toggle('pending', pending.includes(k))
-        if (!label.hidden) count++
+      for (const row of group.querySelectorAll('.upgrade-row')) {
+        const k = Number(row.dataset.upgrade)
+        row.hidden = !rows[filter].includes(k) || !matchesUpgrade(k, term)
+        rankStatus(row, rows)
+        if (!row.hidden) count++
       }
       group.hidden = !count
-      if (term || filter !== 'all' || active.length <= 12) group.open = true
+      if (term || filter !== 'all' || rows.all.length <= 12) group.open = true
       visible += count
     }
-    form.querySelector('#noUpgrades').hidden = visible > 0
+    const empty = form.querySelector('#noUpgrades')
+    empty.hidden = visible > 0
+    empty.textContent = !term && filter === 'left' ? 'All available upgrades are maxed.' : 'No matching upgrades.'
   }
   function update() {
+    const status = form.querySelector('#statusNote')
+    const changed = dirty()
+    status.classList.toggle('changed', changed)
+    status.textContent = changed ? 'Unsaved edits' : existing ? 'Saved locally' : 'New profile'
+    form.querySelector('#pendingReview').hidden = !stats || reviewedStats
     const cooldown = form.elements['ext.abilityPct']
     cooldown.closest('label').hidden = cooldown.disabled = p.ext.ability !== 4
+    form.querySelector('#abilityTip').hidden = cooldown.disabled
     const used = p.stats.reduce((a, b) => a + b, 0)
     const el = form.querySelector('#used')
-    el.textContent = used + ' / ' + budget(p)
-    el.className = used > budget(p) ? 'bad' : 'sub'
+    const left = budget(p) - used
+    el.textContent = Number.isFinite(left)
+      ? used + ' / ' + budget(p) + (left > 0 ? ' · ' + left + ' left' : left < 0 ? ' · ' + -left + ' over' : '')
+      : 'Check points'
+    el.className = left >= 0 ? 'sub' : 'bad'
     const toggle = form.querySelector('#capUpgrade')
     const unlocked = p.record >= requiredStage[45]
     toggle.disabled = toggle.closest('label').hidden = !unlocked
@@ -813,8 +991,20 @@ export function editor(
     const limits = caps(p)
     limits.forEach((max, i) => {
       const input = form.elements['stats.' + i]
-      if (input) input.max = max
+      if (!input) return
+      input.max = max
+      const row = input.closest('.point-row')
+      row.querySelector('small').textContent = '/ ' + max
+      row.querySelector('i').style.width = Math.min(100, (input.valueAsNumber || 0) * 100 / max) + '%'
+      row.querySelector('[data-step="down"]').disabled = !input.validity.valid || input.valueAsNumber <= 0
+      row.querySelector('[data-step="up"]').disabled = !input.validity.valid || input.valueAsNumber >= max
     })
+    const display = form.querySelector('#minerReadout')
+    const totals = player(p)
+    for (const [key, value] of Object.entries({
+      xp: totals.xp, frag: totals.frag, superCrit: totals.superCrit * 100,
+    })) display.querySelector('[data-miner="' + key + '"]').textContent =
+      Number.isFinite(value) ? value.toFixed(2) + (key === 'superCrit' ? '%' : '×') : '—'
     const note = form.querySelector('#capNote')
     note.textContent = unlocked
       ? 'Stage ' + requiredStage[45] + ' · Mythic upgrade · STR and AGI cap at ' + limits[0]
@@ -858,7 +1048,6 @@ export function editor(
       tip.textContent = info.defer
         ? 'Enter Total Infernal Cards or review miner stats.'
         : 'Tap Save game to keep your changes.'
-      form.querySelector('.bottom').hidden = false
       el.required = false
       el.closest('label').querySelector('small.imported')?.remove()
       reviewedStats = false
@@ -884,16 +1073,16 @@ export function editor(
       p[part][k] = value
     if (part === 'up' && el.validity.valid && p.pending?.includes(Number(k))) {
       p.pending = p.pending.filter((id) => id !== Number(k))
-      el.closest('label').classList.remove('pending')
       header(p)
+      bindReviewLink()
+    }
+    if (part === 'up') {
+      const rows = upgradeRowsFor(p, original)
+      rankStatus(el.closest('.upgrade-row'), rows)
+      counts(rows)
     }
     if (part === 'ext' || mainKeys.includes(part)) {
       reviewedStats = false
-      if (stats) {
-        const review = form.querySelector('#readStats')
-        review.className = 'primary'
-        review.textContent = 'Review stats →'
-      }
     }
     if (part === 'ext') {
       if (k === 'obelisk') delete p.priorObelisk
@@ -923,15 +1112,6 @@ export function editor(
       notify('Ascension I and II require at least OB66.')
     }
     if (!e.target.validity.valid) return
-    if (e.target.name.startsWith('up.')) {
-      // Leave an edited row in place until the user next filters.
-      const active = available(p)
-      const select = form.querySelector('#filter')
-      select.options[1].textContent =
-        'Below max · ' + active.filter((k) => (p.up[k] || 0) < upCap(p, k)).length
-      if (select.options[2])
-        select.options[2].textContent = 'To check · ' + (p.pending?.length || 0)
-    }
     if (e.target.name.startsWith('cards.')) {
       syncCards()
       update()
@@ -947,8 +1127,7 @@ export function editor(
       for (const k of [3, 4, 5]) {
         const input = form.elements['up.' + k]
         input.max = upCap(p, k)
-        input.closest('label').querySelector('span').textContent =
-          upgrades[k][0] + ' · ' + input.max
+        input.closest('.upgrade-row').querySelector('small b').textContent = input.max
       }
       showUpgrades()
       return
@@ -980,7 +1159,7 @@ export function editor(
     if (e.target.name === 'asc') {
       if (info.defer) setCardTotal(p, '', info)
       if (!p.asc) delete p.infernalArch
-      filter = 'all'
+      filter = 'left'
       if (p.pending) p.pending = p.pending.filter((k) => available(p).includes(k))
       render()
     }
@@ -988,38 +1167,19 @@ export function editor(
   form.noValidate = true
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (view !== 'edit' && e.submitter) {
+      // The keyboard's enter key follows the visible wizard action.
+      form.querySelector(view === 'import' ? '#nextStep' : '#readStats').click()
+      return
+    }
     try {
-      if (form.querySelector('#gamePaste').value.trim()) {
-        notify('Use the pasted JSON or clear it before saving.')
-        form.querySelector('#gamePaste').focus()
-        return
-      }
-      syncCards()
+      if (!readyForReview(true)) return
       if (info.defer || p.ext.totalInf < archCount(p.cards)) {
-        const total = form.elements['ext.totalInf']
-        total.focus()
-        total.scrollIntoView({ block: 'center' })
-        notify(
-          'Enter Total Infernal Cards across all sets, at least ' +
-            archCount(p.cards) +
-            ', or upload Infernals.',
-        )
+        reveal(form.elements['ext.totalInf'])
+        notify('Enter the total across all sets, at least ' + archCount(p.cards) + ', or upload Infernals.')
         return
       }
-      const invalid = form.querySelector(':invalid')
-      if (invalid) {
-        showFields()
-        const panel = invalid.closest('details')
-        if (panel) {
-          filter = 'all'
-          form.querySelector('#searchUpgrades').value = ''
-          showUpgrades()
-          panel.open = true
-        }
-        invalid.reportValidity()
-        return
-      }
-      if (stats && !reviewedStats && !manual) {
+      if (stats && !reviewedStats) {
         modal(
           'Save with current upgrade levels?',
           '<p>Your card grades will be saved. The miner screenshot also contains stats you can use to find upgrade levels.</p>' +
@@ -1038,6 +1198,7 @@ export function editor(
         return
       }
       if (lockedRanks().length) {
+        setView('edit')
         showUpgrades()
         form.querySelector('#rankAlert').scrollIntoView({ block: 'center' })
         return
@@ -1049,7 +1210,6 @@ export function editor(
       notify(err.message)
     }
   }
-  render()
   const baseline = JSON.stringify(p)
   const dirty = () =>
     !!(
@@ -1060,13 +1220,11 @@ export function editor(
       form.querySelector('#gamePaste')?.value.trim() ||
       JSON.stringify(p) !== baseline
     )
-  if (view) {
-    form.querySelector('#searchUpgrades').value = view.query || ''
-    showUpgrades()
-    for (const d of form.querySelectorAll('details')) d.open = !!view.open?.includes(title(d))
-    requestAnimationFrame(() => {
-      if (!form.hidden) window.scrollTo(0, view.y || 0)
-    })
+  render()
+  return {
+    dirty,
+    warn,
+    home: () => setView(existing ? 'edit' : 'import'),
+    startImport: () => setView('import'),
   }
-  return { dirty, remember }
 }

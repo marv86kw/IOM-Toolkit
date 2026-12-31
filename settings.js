@@ -8,10 +8,19 @@ export function getPreferences() {
     const data = JSON.parse(localStorage.getItem(storage))
     if (['ticks', 'minutes'].includes(data?.basis)) {
       checkWeights(data.weights)
-      return { basis: data.basis, weights: data.weights }
+      const xpShare = Number.isInteger(data.xpShare) && data.xpShare >= 0 && data.xpShare <= 100 ? data.xpShare : defaults.xpShare
+      return { basis: data.basis, weights: data.weights, xpShare }
     }
   } catch {}
   return structuredClone(defaults)
+}
+
+export function rememberSettings(next, notify) {
+  try {
+    localStorage.setItem(storage, JSON.stringify(next))
+  } catch {
+    notify('Settings apply to this tab only.')
+  }
 }
 
 export function advanced(preferences, asc, modal, notify, save) {
@@ -43,6 +52,10 @@ export function advanced(preferences, asc, modal, notify, save) {
   basis.value = preferences.basis
   const fields = Array.from(form.querySelectorAll('input'))
   const fill = (v) => fields.forEach((el, i) => (el.value = v[i]))
+  if (!asc) {
+    fields[5].disabled = true
+    fields[5].closest('label').hidden = true
+  }
   fill(preferences.weights)
   preset.value =
     Object.keys(presets).find((k) => presets[k].every((v, i) => v === preferences.weights[i])) ||
@@ -63,12 +76,8 @@ export function advanced(preferences, asc, modal, notify, save) {
       document.getElementById('weightError').textContent = err.message
       return
     }
-    const next = { basis: basis.value, weights }
-    try {
-      localStorage.setItem(storage, JSON.stringify(next))
-    } catch {
-      notify('Settings apply to this tab only.')
-    }
+    const next = { basis: basis.value, weights, xpShare: preferences.xpShare ?? 50 }
+    rememberSettings(next, notify)
     document.getElementById('dialog').close()
     save(next)
   }

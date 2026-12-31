@@ -207,7 +207,50 @@ function otherReadings(p, obs, known, rage, cache) {
   return result
 }
 
-export function solveImport(
+// Diagnose all independently impossible readings together. A trial with
+// Enrage off can flag both damage rows even though they fit with it on.
+// Use both extremes of every unresolved bonus and rank. These are outer
+// bounds only, never replacements for the player's readings or answers.
+function conflictReview(p, obs, { known = {}, unknown = [], rage = false }, result) {
+  const auto = new Set(unknown)
+  const active = available(p)
+  const own = Object.values(p.cards).filter((v) => v === 4).length
+  const totals = infernalRange(p, obs, auto)
+  const limit = (upper) => {
+    const up = Object.fromEntries(active.map((id) => [
+      id, known[id] ?? (upper ? upCap(p, id) : 0),
+    ]))
+    const ext = { ...p.ext }
+    for (const key of bonusKeys) {
+      if (key === 'rage' || !auto.has(key)) continue
+      if (key.endsWith('Claim')) ext[key] = upper ? 1 : 2
+      else if (key === 'totalInf')
+        ext[key] = totals?.at(upper ? -1 : 0) ?? (upper ? external.totalInf[1] : own)
+      else ext[key] = upper ? external[key][1] : 0
+    }
+    const a = player({ ...p, up, ext })
+    return (key) => displayStat(a, key, auto.has('rage') ? upper : rage)
+  }
+  const low = limit(false), high = limit(true)
+  const conflicts = [], conflictHints = {}
+  for (const [key, [, unit]] of Object.entries(readings)) {
+    if (obs[key] == null || (key.startsWith('gleam') && p.asc < 2)) continue
+    const tolerance = displayTolerance(unit)
+    const lo = low(key) - tolerance, hi = high(key) + tolerance
+    if (obs[key] >= lo && obs[key] <= hi) continue
+    conflicts.push(key)
+    conflictHints[key] = { min: Math.ceil(lo * 100) / 100, max: Math.floor(hi * 100) / 100 }
+  }
+  // Linked readings can conflict even when each falls within its own bounds.
+  return conflicts.length ? { ...result, conflicts, conflictHints } : result
+}
+
+export function solveImport(input, obs, options = {}, cache = null) {
+  const result = searchImport(input, obs, options, cache)
+  return result.conflicts?.length ? conflictReview(input, obs, options, result) : result
+}
+
+function searchImport(
   input,
   obs,
   { unknown = [], known = {}, rage = false } = {},
@@ -250,7 +293,7 @@ export function solveImport(
     if (!survivors.length) {
       // A failed trial with a speculative buff is never a diagnosis.
       // Prefer the player's own readings for the mismatch screen.
-      const baseline = infer(p, part, { known, rage })
+      const baseline = infer({ ...p, ext: { ...p.ext, totalInf: totals[0] } }, part, { known, rage })
       return baseline.conflicts.length ? baseline : failed
     }
   } else if (!Object.keys(obs).length) throw Error('Read a screenshot or enter a stat value.')

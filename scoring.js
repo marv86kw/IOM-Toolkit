@@ -6,7 +6,7 @@ export const presets = {
   Quantity: [1, 1, 1, 1, 1, 1],
   'Rare focus': [1, 2, 4, 8, 16, 32],
 }
-export const defaults = { basis: 'ticks', weights: presets.Balanced }
+export const defaults = { basis: 'ticks', weights: presets.Balanced, xpShare: 50 }
 
 export function checkWeights(weights, asc = 2) {
   if (
@@ -24,12 +24,32 @@ export function target(kind, index, settings) {
   if (kind !== 'push') result.basis = settings.basis
   if (kind === 'frag' || kind === 'block') result.index = index
   if (kind === 'frag' && index === 0) result.weights = settings.weights.slice()
+  if (kind === 'blend') {
+    result.weights = settings.weights.slice()
+    result.xpShare = settings.xpShare ?? defaults.xpShare
+  }
   return result
 }
+// A proportional improvement matters equally at equal priority, whatever
+// the numerical scales of the two currencies. Apply this to pooled rates.
+export function blendRate(xp, points, share) {
+  if (share === 100) return xp
+  if (share === 0) return points
+  if (!xp || !points) return 0
+  const a = share / 100
+  return Math.exp(a * Math.log(xp) + (1 - a) * Math.log(points))
+}
+
 export function objective(goal, asc) {
   if (goal.basis !== undefined && !['minutes', 'ticks'].includes(goal.basis))
     throw Error('Unknown yield unit.')
-  if (goal.kind === 'frag' && goal.index === 0) {
+  // For the blend, collect the two streams separately in measure().
+  if (goal.kind === 'blend') {
+    if (!Number.isInteger(goal.xpShare) || goal.xpShare < 0 || goal.xpShare > 100)
+      throw Error('XP priority must be between 0 and 100%.')
+    if (goal.xpShare === 100) return (r) => r.xp
+  }
+  if (goal.kind === 'blend' || (goal.kind === 'frag' && goal.index === 0)) {
     const weights = goal.weights ?? defaults.weights
     checkWeights(weights, asc)
     return (r) => weights.reduce((total, w, i) => total + w * r.frags[i + 1], 0)
@@ -42,6 +62,7 @@ export function objective(goal, asc) {
 
 export function unit(goal) {
   if (goal.kind === 'push') return 'Avg. stage'
+  if (goal.kind === 'blend') return 'Blend score'
   const label =
     goal.kind === 'xp'
       ? 'XP'

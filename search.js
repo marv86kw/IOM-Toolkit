@@ -1,6 +1,6 @@
 import { stageRecorder } from './stage-odds.js'
 import { summarize } from './baselines.js'
-import { objective, samples, modes } from './scoring.js'
+import { blendRate, objective, samples, modes } from './scoring.js'
 import { prepare } from './engine.js'
 import { caps, budget } from './player.js'
 import { blockIDs } from './tables.js'
@@ -39,7 +39,7 @@ export function generate(p, count, rand) {
   return [...candidates.values()]
 }
 
-function neighbors(leaders, p, count, steps = [1, 2, 4, 8]) {
+export function neighbors(leaders, p, count, steps = [1, 2, 4, 8]) {
   const list = new Map(leaders.map((s) => [s.join(','), s]))
   const limits = caps(p)
   // Interleave leaders so the first promising split cannot use up the search.
@@ -64,6 +64,9 @@ export function measure(p, stats, goal, seed, n, retain = false, advance, trackS
   const recorder = trackStages ? stageRecorder(n) : null
   const run = prepare(p, stats, true),
     reward = objective(goal, p.asc)
+  const mixed = goal.kind === 'blend' && goal.xpShare > 0 && goal.xpShare < 100
+  const xpDigs = mixed && retain ? [] : null
+  let paid = 0
   const units = [],
     times = [],
     floors = [],
@@ -85,10 +88,12 @@ export function measure(p, stats, goal, seed, n, retain = false, advance, trackS
     if (!Number.isFinite(value)) throw Error('Choose a valid farming target.')
     recorder?.finish(r.ticks)
     if (retain) {
+      xpDigs?.push(r.xp)
       units.push(value)
       times.push(goal.basis === 'ticks' ? r.ticks / 1000 : r.seconds / 60)
       floors.push(r.floor)
     }
+    if (mixed && value > 0) paid++
     total += value
     seconds += r.seconds
     ticks += r.ticks
@@ -103,9 +108,22 @@ export function measure(p, stats, goal, seed, n, retain = false, advance, trackS
     if (advance && i + 1 < n && (i + 1) % cadence === 0) advance(i + 1, ticks)
   }
   const perTicks = goal.basis === 'ticks'
-  const score =
+  let score =
     goal.kind === 'push' ? floorSum / n : perTicks ? (1000 * total) / ticks : (60 * total) / seconds
+  if (mixed) {
+    const xpRate = perTicks ? (1000 * xp) / ticks : (60 * xp) / seconds
+    score = blendRate(xpRate, score, goal.xpShare)
+    // Linearize both pooled rates together. This preserves their covariance
+    // and the shared time denominator for compare() on paired fresh digs.
+    if (retain) {
+      const a = goal.xpShare / 100
+      const scale = score * (perTicks ? ticks / 1000 : seconds / 60)
+      for (let i = 0; i < n; i++)
+        units[i] = score ? scale * (a * (xpDigs[i] / xp) + (1 - a) * (units[i] / total)) : 0
+    }
+  }
   return {
+    ...(mixed ? { paid } : {}),
     ...(recorder ? { stageOdds: recorder.forecast(floors, p.record) } : {}),
     stats,
     score,
@@ -146,11 +164,13 @@ export function compare(current, pick, kind, z = 1.96) {
     kind === 'push'
       ? pick.units.filter((floor, i) => floor > current.units[i]).length >= 5
       : pick.units.filter(Boolean).length >= 5
-  return { delta, margin, better: delta > margin && enough }
+  const supported = kind !== 'blend' || pick.paid === undefined ||
+    (pick.paid >= 5 && (current.paid >= 5 || current.paid === 0))
+  return { delta, margin, better: delta > margin && enough && supported }
 }
 export function optimize({ profile: p, goal, mode, seed = 27013, iterations }, notify = () => {}) {
   validate(p)
-  if (!['push', 'xp', 'frag', 'block'].includes(goal.kind) || !Object.hasOwn(modes, mode))
+  if (!['push', 'xp', 'frag', 'block', 'blend'].includes(goal.kind) || !Object.hasOwn(modes, mode))
     throw Error('Invalid search')
   if (
     goal.kind === 'frag' &&

@@ -1,8 +1,10 @@
 import { imageTarget } from './paste.js'
 import { captureFrom, pixels, slots } from './pilot-read.js'
 import {
+  backupCheck,
   compare,
   contextLabels,
+  coveredWindows,
   sameLevel,
   duplicate,
   imported,
@@ -95,7 +97,7 @@ let readerOnly = false,
 function savedBuild() {
   try {
     const current = JSON.parse(localStorage.getItem(saveKey))
-    if (!current || current.source === 'Example') return null
+    if (!current || current.source === 'Example' || current.exampleBuild) return null
     return imported(JSON.stringify({ format: 'iom-tools/1', profile: current }))
   } catch {
     return null
@@ -105,18 +107,25 @@ const missingSetup = () => setupPrompt(profile, readerOnly)
 function updateSetup() {
   const locked = !!samples.length
   const full = profile.base?.kind === 'backup'
+  const replayable = full && !profile.base.unverified?.length
   const saved = savedBuild()
   const need = missingSetup()
   const started = !!Object.keys(profile).length
   $('playerUploads').hidden = locked || readerOnly || full
   document.querySelector('#profile [data-paste-image]').hidden = $('playerUploads').hidden
   $('setupHint').textContent = locked
-    ? 'This build stays fixed for every sample in this batch.'
+    ? replayable
+      ? 'This build stays fixed for every sample in this batch.'
+      : 'Readings only. This batch does not include a replayable build.'
     : readerOnly
       ? 'Reader test only. These samples can check readings but cannot validate a build.'
       : full
-        ? 'Your saved build includes stats, upgrades and cards. Check it matches your current dig.'
-        : 'Paste your game JSON, then add screenshots of your miner stats and cards. A saved IOM Tools backup covers all three.'
+        ? replayable
+          ? 'Your saved build includes stats, upgrades and cards. Check it matches your current dig.'
+          : 'Confirm outstanding upgrades in My Game before using this build for replay.'
+        : saved
+          ? 'Use My Game for a simulation replay. Game JSON and screenshots alone can check readings, but leave out upgrades.'
+          : 'For a replay, set up My Game or import an IOM Tools backup. To check the reader, add game JSON, miner stats and cards.'
   $('useGame').hidden = !saved || locked || full || readerOnly
   $('useGame').textContent = saved ? 'Use My Game · Lv ' + saved.level : 'Use My Game'
   $('skipProfile').hidden = locked || (started && !readerOnly)
@@ -127,8 +136,10 @@ function updateSetup() {
       ? 'Reader only'
       : need
         ? [profile.base, profile.screen, profile.cards].filter(Boolean).length + ' / 3'
-        : 'Ready'
-  $('profileLabel').className = need || readerOnly ? 'tag' : 'tag ok'
+        : replayable
+          ? 'Replay ready'
+          : 'Readings only'
+  $('profileLabel').className = need || !replayable ? 'tag' : 'tag ok'
   $('profileText').textContent = readerOnly
     ? 'No build attached'
     : (need === 'Review your setup' ? 'Ready to check' : need) ||
@@ -197,6 +208,7 @@ function receiveFile(kind, value) {
   refresh()
 }
 function confirmBuild(base) {
+  const check = backupCheck(base)
   show(
     'Use this build?',
     '<p>Arch level ' +
@@ -205,7 +217,9 @@ function confirmBuild(base) {
       base.record +
       ' · Ascension ' +
       base.asc +
-      '</p>' +
+      ' · Max stamina ' +
+      fmt(check.stamina) +
+      '</p><p>' + check.split + '</p>' +
       '<p>Use this build, including its cards and upgrades, in place of any setup in this tab. Your saved game stays unchanged.</p>' +
       (base.unverified?.length
         ? '<p>' + base.unverified.length + ' upgrades still need checking in My Game.</p>'
@@ -515,13 +529,38 @@ function review() {
     show('Already recorded', '<p>These bank readings match a saved sample. Check the captures.</p>')
     return
   }
+  const check = backupCheck(profile.base, entry.digsite)
+  if (check?.mismatch) {
+    const [before, after] = check.observed.map((n) => n == null ? '—' : fmt(n))
+    show(
+      'Check max stamina',
+      `<p>Build <b>${fmt(check.stamina)}</b> · Before <b>${before}</b> · After <b>${after}</b></p>
+       <p>${check.split}</p>
+       <p>Check the Digsite readings and the build you used. You can also review this pair separately without attaching your build or changing your saved samples.</p>
+       <div class="actions"><button class="primary" id="checkStamina">Check readings</button>
+       <button class="outline" id="readerPair">Review as reader only</button></div>`,
+    )
+    $('checkStamina').onclick = () => {
+      close()
+      $('context').open = true
+      field(check.observed[0] != null && check.observed[0] !== check.stamina ? 'before' : 'after', 'maxStamina').focus()
+    }
+    $('readerPair').onclick = () => showReport(packet({}, [entry]), false, true)
+    return
+  }
+  // Keep grouped numbers such as 1,081 comparable to the build in Model Lab.
+  if (check) stages.forEach((side, i) => {
+    if (check.observed[i] != null) entry.digsite[side].maxStamina = String(check.observed[i])
+  })
+  const overlap = coveredWindows([...samples, entry]).size > coveredWindows(samples).size
   show(
     'Review sample',
     `<p>${$('conditionsText').textContent} · ${fmt(entry.rows.bank.delta)} net banked seconds</p>
  <div class="report">${Object.entries(entry.rows)
    .map(([k, r]) => `<div class="line">${badge(k)}<span>${r.before} → ${r.after}</span></div>`)
    .join('')}</div>
- <p>${Object.keys(profile).length ? 'Player setup included.' : 'No player setup. This sample can check the reader only.'} ${samples.length ? '' : 'The setup locks when you save the first sample.'}</p>
+ ${overlap ? '<p role="status">This overlaps an earlier capture. The report keeps both readings and counts the shared time once.</p>' : ''}
+ <p>${profile.base?.kind === 'backup' && !profile.base.unverified?.length ? 'Build included for replay.' : 'Readings only. For a simulation replay, use a confirmed My Game build or full backup before saving.'} ${samples.length ? '' : 'The setup locks when you save the first sample.'}</p>
  <label class="check"><input type="checkbox" id="approve">I checked the readings and XP level, kept my build unchanged and spent no rewards between captures.</label>
  <div class="actions"><button class="outline" id="back">Back</button><button class="primary" id="keep" disabled>Save sample</button></div>`,
   )
@@ -534,7 +573,11 @@ function review() {
   }
 }
 function shareReport(offerContinue = false) {
-  const report = packet(profile, samples)
+  showReport(packet(profile, samples), offerContinue === true)
+}
+function showReport(report, offerContinue, separate = false) {
+  const { profile, windows: samples } = report
+  const overlaps = coveredWindows(samples)
   const json = JSON.stringify(report, null, 2)
   const file = new File([json], samples.length ? 'IOM-dig-samples.json' : 'IOM-setup.json', {
     type: 'application/json',
@@ -547,14 +590,15 @@ function shareReport(offerContinue = false) {
     })
     .join('')
   show(
-    samples.length ? 'Sample report' : 'Player setup report',
-    `<p>${samples.length ? samples.length + ' sample' + (samples.length === 1 ? '' : 's') + ' in this tab · ' : 'Setup only · '}${Object.keys(profile).length ? 'setup included' : 'no setup'}</p>
+    separate ? 'Reader-only report' : samples.length ? 'Sample report' : 'Player setup report',
+    `<p>${separate ? 'One pair · no build attached · separate from your saved samples' : (samples.length ? samples.length + ' sample' + (samples.length === 1 ? '' : 's') + ' in this tab · ' : 'Setup only · ') + (Object.keys(profile).length ? 'setup included' : 'no setup')}</p>
+ ${overlaps.size ? '<p role="status">Some captures cover the same burn. Totals count that time once. All readings stay in your file.</p>' : ''}
  ${summary ? '<div class="report">' + summary + '<p>≈ includes abbreviated readings. Unresolved gains are excluded.</p></div>' : samples.length ? '<p>Abbreviated results are saved separately.</p>' : ''}
  <div id="submitArea"></div>
  <p>Download a personal copy with your readings, corrections, test settings and any setup you added.</p>
  <details><summary>Preview data</summary><pre id="json"></pre></details>
  <div class="actions">${canShare ? '<button class="primary" id="share">Share file</button>' : ''}<button class="${canShare ? 'outline' : 'primary'}" id="save">Download JSON</button><button class="outline" id="copy">Copy data</button></div>
- <div class="actions">${offerContinue === true && samples.length < 8 ? '<button class="primary" id="reuse">Use After as next Before</button>' : ''}<button class="outline" id="another">${samples.length ? '+ Another sample' : 'Back to samples'}</button></div>`,
+ <div class="actions">${offerContinue && samples.length < 8 ? '<button class="primary" id="reuse">Use After as next Before</button>' : ''}<button class="outline" id="another">${separate ? 'Back to readings' : samples.length ? '+ Another sample' : 'Back to samples'}</button></div>`,
   )
   $('json').textContent = json
   if ($('reuse')) $('reuse').onclick = continueFromLast
@@ -680,7 +724,7 @@ function showSetup() {
     $('asc').value = draft.asc ?? ''
     $('scanned').innerHTML = draft.screen
       ? `<h3>Stats · ${Object.keys(draft.screen).length} readings</h3>
-    <label>Enrage <select class="select" id="rage"><option value="">Unsure</option><option value="on">Active</option><option value="off">Inactive</option></select></label>
+    <label>Enrage <select class="select" id="rage"><option value="">Unsure</option><option value="on">Active</option><option value="off">Inactive</option></select></label><p>Check the first ability in the screenshot. A remaining charge count above the timer means Enrage is active. Leave this on Unsure if you can’t tell.</p>
     <details open><summary>Check readings</summary><div class="fields">${Object.entries(
       draft.screen,
     )
@@ -869,6 +913,10 @@ function offerSubmission(area, profile, samples) {
   }
   let payload
   try {
+    if (samples.some((s) => backupCheck(profile.base, s.digsite)?.mismatch)) {
+      area.textContent = 'The saved build and Digsite max stamina differ. Check your build before submitting.'
+      return
+    }
     payload = contribution(profile, samples)
   } catch {
     area.textContent =

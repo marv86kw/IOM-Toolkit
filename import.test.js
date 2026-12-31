@@ -40,6 +40,43 @@ test('Only infer bonuses supported by evidence and preserve manual answers', () 
   ])
 })
 
+test('Stale Divinity and Hestia surface together without rejecting a valid Enrage screenshot', () => {
+  const p = { ...blank(), level: 75, record: 120, asc: 2, stats: [0, 0, 0, 0, 0, 13, 0] }
+  const known = { 5: 25, 20: 25, 21: 20, 34: 5, 37: 20, 42: 1, 45: 1 }
+  const next = {
+    ...p,
+    up: known,
+    ext: { ...p.ext, hestia: 200 },
+    stats: [0, 0, 0, 0, 0, 14, 0],
+  }
+  const a = player(next)
+  const obs = { superCrit: 57.75, frag: a.frag, critMult: a.rageCrit, damage: a.rageDamage }
+  const options = { known, unknown: ['rage'] }
+  const result = solveImport(p, obs, options)
+  assert.deepEqual(result.conflicts, ['superCrit', 'frag'])
+  assert.equal(result.conflictHints.superCrit.max, 54.75)
+  assert.equal(result.conflictHints.frag.max, player({ ...p, up: known }).frag)
+  assert.equal(result.draft, undefined)
+  assert.equal(p.stats[5], 13)
+  assert.equal(p.ext.hestia, 0)
+  const retry = solveImport(next, obs, options)
+  assert.deepEqual(retry.conflicts, [])
+  assert.equal(retry.rage, true)
+  assert.equal(retry.inferredBonuses.rage, 1)
+})
+
+test('A missing bonus keeps its full range during conflict review', () => {
+  const p = blank()
+  p.ext.geoduck = 1
+  const known = { 5: 0 }
+  const r = solveImport(p, { frag: 1.5, superCrit: 99 }, { known, unknown: ['chests'] })
+  assert.deepEqual(r.conflicts, ['superCrit'])
+  assert.equal(r.conflictHints.frag, undefined)
+  const retry = solveImport(p, { frag: 1.5, superCrit: 0 }, { known, unknown: ['chests'] })
+  assert.equal(retry.question.field, 'chests')
+  assert.ok(retry.question.values.includes(200))
+})
+
 test('Joint inference preserves rounded alternatives and uses the full fragment product with Diggy', () => {
   const target = demo()
   target.cards = { epic1: 4 }
@@ -135,8 +172,8 @@ test('Overlapping upgrade screenshots deduplicate without filling other rows', (
 test('Record comparison reports the selected build peak and count without modifying the saved record', () => {
   const build = { peak: 115, wins: 7, n: 80 }
   assert.match(recordComparison(107, build), /107.*115.*\+8 vs record.*8.75%.*7 of 80 digs/)
-  assert.match(recordComparison(115, { ...build, wins: 0 }), /Tied record.*0%/)
-  assert.match(recordComparison(120, { ...build, wins: 0 }), /-5 vs record/)
+  assert.match(recordComparison(115, { ...build, wins: 0 }), /Tied record.*No hits.*0 of 80 digs/)
+  assert.match(recordComparison(120, { ...build, wins: 0 }), /-5 vs record.*No hits.*0 of 80 digs/)
 })
 
 test('Correction labels exclude skipped readings, bulk actions, raw data and invalid values', () => {
@@ -282,6 +319,53 @@ test('Green MAX candidates require identification. A visible fraction beats the 
   assert.equal(candidate.maxButton, true)
   assert.equal(candidate.id, null)
   assert.deepEqual(combineRows(p, [candidate]), {})
+})
+
+test('A faint zero in the cap must not turn a rank ending in 4 into a 6', () => {
+  const p = { ...blank(), level: 75, record: 120, asc: 2 }
+  const image = new Uint8ClampedArray(709 * 180 * 4)
+  function bar(x, y, w, h, v = 220) {
+    for (let i = y; i < y + h; i++)
+      for (let j = x; j < x + w; j++) image.set([v, v, v, 255], 4 * (709 * i + j))
+  }
+  function words(y, lengths) {
+    let x = 143
+    for (const n of lengths) {
+      const w = Math.round(n * 12.62) - 3
+      bar(x, y, w, 15)
+      x += w + 16
+    }
+  }
+  function four(x) {
+    bar(x + 2, 60, 2, 6)
+    bar(x + 1, 64, 2, 5)
+    bar(x, 68, 2, 4)
+    bar(x, 70, 8, 2)
+    bar(x + 5, 66, 2, 10)
+  }
+  words(69, [5, 4, 6, 7])
+  words(94, [3, 3, 4, 3])
+  bar(562, 60, 9, 2)
+  bar(569, 60, 2, 8)
+  bar(562, 67, 9, 2)
+  bar(562, 68, 2, 8)
+  bar(562, 74, 9, 2)
+  four(576)
+  bar(580, 72, 1, 4, 90) // Soft shadow just left of the stem
+  bar(592, 57, 2, 19)
+  four(602)
+  bar(614, 60, 8, 2)
+  bar(614, 74, 8, 2)
+  bar(614, 60, 2, 16)
+  bar(620, 60, 2, 16, 105) // Dim right edge on the zero
+  assert.deepEqual(combineRows(p, upgradeRows(image, p)), { 53: 24 })
+  bar(576, 60, 8, 16, 0)
+  bar(576, 60, 8, 2)
+  bar(576, 60, 2, 16)
+  bar(576, 67, 8, 2)
+  bar(582, 67, 2, 9)
+  bar(576, 74, 8, 2)
+  assert.deepEqual(combineRows(p, upgradeRows(image, p)), { 53: 26 })
 })
 
 test('A five-letter Maxed marker needs a complete unambiguous label for a suggested cap', () => {

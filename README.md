@@ -4,6 +4,8 @@ A community Archaeology simulator and build planner for **Idle Obelisk Miner**. 
 
 [Open IOM Tools](https://iom-tools.pages.dev/#optimizer) · [Patch notes](https://iom-tools.pages.dev/patches/) · [Technical changelog](CHANGELOG.md) · [How the model works](https://iom-tools.pages.dev/?model) · [Test data](https://iom-tools.pages.dev/pilot)
 
+[Dino and idols](DINO.md) covers quest XP, rank targets and fragment budgets.
+
 ## Choose a goal
 
 | Goal | What the optimizer ranks |
@@ -11,6 +13,7 @@ A community Archaeology simulator and build planner for **Idle Obelisk Miner**. 
 | Stage push | Average stage reached before stamina runs out |
 | Fragments | One fragment type or a weighted mix of all six |
 | XP | Archaeology experience gained |
+| XP + fragments | Your preferred balance of XP and weighted fragments |
 | Cards & shards | Blocks broken for a chosen family and tier |
 
 Farming scores use yield per 1,000 ticks by default. You can change the weights and units in **Advanced**. A block count measures chances to earn a drop. The game rolls the reward.
@@ -25,7 +28,15 @@ Farming scores use yield per 1,000 ticks by default. You can change the weights 
 2. In **Archaeology**, choose a goal and select **Find best build**. Compare the proposed split with your current one. The sample peak can come from a single lucky dig.
 3. Open **Planner** to compare purchases or plan up to five levels of farming and pushing. It reuses compatible search results and runs a Quick search for any missing baseline.
 
-Screenshots and game exports stay in your browser. **Use build** updates your local profile. Export a backup before changing devices. Sharing reviewed test data, feedback or corrections is optional.
+**My Game** starts with import on your first visit. Once you save, it opens your stat points and unfinished upgrades. Review uncertain readings or filter for changed levels before saving. Export a JSON backup before clearing site data or changing devices.
+
+## XP and fragment priorities
+
+Select **XP + fragments**. The slider sets XP priority. **Edit frag weights** sets each rarity’s value. At 50%, gaining 1% XP matters as much as gaining 1% weighted fragments. The endpoints rank only XP or only fragments. The results show both changes, including any loss.
+
+The mixed score uses the weighted geometric mean of the two total rewards divided by their common time base. Both reward streams come from the same digs. The paired uncertainty estimate uses both rates and their shared denominator. Multiplying every weight by the same positive factor changes the displayed score but preserves the order. Single-goal plans use ticks. See [Dino and idols](DINO.md) for the separate quest search.
+
+Full screenshots and game exports stay in your browser. Sharing reviewed test data, feedback or corrections is optional.
 
 ## Compare a dig
 
@@ -41,7 +52,7 @@ For a deeper check, [run a local reward study](BENCHMARK.md) on an example or a 
 
 ## Release history
 
-[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [v0.6.1](CHANGELOG.md#v061) · [v0.6.2](CHANGELOG.md#v062) · [Latest patch notes](https://iom-tools.pages.dev/patches/)
+[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [v0.6.1](CHANGELOG.md#v061) · [v0.6.2](CHANGELOG.md#v062) · [v0.7.0](CHANGELOG.md#v070) · [Latest patch notes](https://iom-tools.pages.dev/patches/)
 
 The [full changelog](CHANGELOG.md) covers launch and every numbered beta release. It includes SimenB’s Obelisk and Founder changes and the [Block Bonker fix](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69). The original Pathfinder used its S200 search limit as the player record. IOM Tools uses your saved highest stage, with the bonus capped at S100.
 

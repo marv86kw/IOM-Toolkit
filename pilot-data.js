@@ -1,5 +1,26 @@
 import { parseSave } from './profile.js'
 import { families, slots } from './pilot-read.js'
+import { player } from './player.js'
+import { keys } from './tables.js'
+
+// A backup can have the right level but a different stat split from the dig.
+// Missing readings are optional. Never reconstruct the split from stamina.
+export function backupCheck(base, digsite = {}) {
+  if (base?.kind !== 'backup') return null
+  const { stamina } = player({
+    ...base,
+    up: base.upgrades,
+    ext: base.bonuses,
+    speed: base.speedPool,
+  })
+  const observed = stages.map((side) => number(digsite[side]?.maxStamina, true)?.value)
+  return {
+    stamina,
+    split: keys.map((key, i) => key + ' ' + base.stats[i]).join(' · '),
+    observed,
+    mismatch: observed.some((n) => n != null && n !== stamina),
+  }
+}
 
 const scales = { '': 1, k: 1000, m: 1e6, b: 1e9, t: 1e12 }
 export const measures = [...families, 'xp']
@@ -149,6 +170,63 @@ export function compare(pair) {
   return { rows, errors, warnings, ready: count > 0 && !Object.keys(errors).length }
 }
 
+// Captures can describe the whole burn as well as successive checkpoints.
+// A balance by itself is not an ID. Link only matching reward snapshots at an
+// exact bank reading, within the same build and play conditions. Each linked
+// group contributes the widest non-overlapping coverage, preferring the full
+// reading on ties so rounded interior readings cannot inflate the sample size.
+export function coveredWindows(samples) {
+  const groups = new Map()
+  const skipped = new Set()
+  const owners = new Map()
+  for (const w of samples) {
+    const bank = w.rows?.bank
+    if (!bank?.before || !bank.after || bank.abbreviated || !(bank.delta > 0)) continue
+    const keys = measures.filter((k) => w.rows[k]?.before != null && w.rows[k]?.after != null)
+    if (!keys.length) continue
+    const endpoints = stages.map((side) => JSON.stringify([
+      w.mode, w.manualTaps, number(bank[side]).value,
+      ...keys.map((k) => [k, number(w.rows[k][side]).value]),
+    ]))
+    let group = owners.get(endpoints[0]) || owners.get(endpoints[1])
+    if (!group) {
+      group = new Set()
+      groups.set(group, [])
+    }
+    for (const key of endpoints) {
+      const prior = owners.get(key)
+      if (prior && prior !== group) {
+        groups.get(group).push(...groups.get(prior))
+        groups.delete(prior)
+        for (const k of prior) {
+          group.add(k)
+          owners.set(k, group)
+        }
+      }
+      group.add(key)
+      owners.set(key, group)
+    }
+    groups.get(group).push({ w, lo: number(bank.after).value, hi: number(bank.before).value })
+  }
+  for (const rows of groups.values()) {
+    if (rows.length < 2) continue
+    rows.sort((a, b) => a.hi - b.hi || a.lo - b.lo)
+    const best = [{ seconds: 0, count: 0 }]
+    for (const [i, row] of rows.entries()) {
+      let j = i
+      while (j && rows[j - 1].hi > row.lo) j--
+      const previous = best[j]
+      const seconds = previous.seconds + row.hi - row.lo
+      const take = seconds > best[i].seconds ||
+        (seconds === best[i].seconds && previous.count + 1 < best[i].count)
+      best.push(take ? { seconds, count: previous.count + 1, previous, row } : best[i])
+      skipped.add(row.w)
+    }
+    for (let s = best.at(-1); s.row; s = s.previous) skipped.delete(s.row.w)
+  }
+  return skipped
+}
+
 export function pool(samples, includeEstimates = false) {
   const output = {}
   for (const key of measures) {
@@ -156,9 +234,14 @@ export function pool(samples, includeEstimates = false) {
       bank = 0,
       n = 0,
       estimated = false
-    for (const s of samples) {
+    const eligible = samples.filter((s) => {
       const r = s.rows[key]
-      if (!r || r.delta === null || (!includeEstimates && r.rateApproximate)) continue
+      return r?.delta != null && (includeEstimates || !r.rateApproximate)
+    })
+    const overlaps = coveredWindows(eligible)
+    for (const s of eligible) {
+      if (overlaps.has(s)) continue
+      const r = s.rows[key]
       if (r.rateApproximate) estimated = true
       gained += r.delta
       bank += s.rows.bank.delta

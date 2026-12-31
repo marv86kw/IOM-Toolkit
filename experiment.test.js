@@ -22,6 +22,14 @@ test('Pin the labeled engine versions, including their shared random and block t
   }
   for (const [id, hash] of Object.entries(files)) {
     let source = readFileSync(id + '.js', 'utf8').replaceAll('\r\n', '\n')
+    if (id === 'engine') {
+      // Only the final read-only Dino callback is new. Removing these two
+      // fragments must recover the exact v0.6.2 source pinned above.
+      assert.equal(createHash('sha256').update(source).digest('hex'),
+        '91f3c571d08654ce1bd0fd99b3e3f7079f476367f4ad66edc13631d8534dce22')
+      source = source.replace('run(seed, onEnter, onBreak, onCast, onFinish)', 'run(seed, onEnter, onBreak, onCast)')
+        .replace('    onFinish?.(slots.every(b => b.hp <= 0) ? floor : floor - 1)\n', '')
+    }
     if (id === 'engine-051') {
       // Pin the instrumented file and prove that removing only its observer
       // restores the exact v0.5.1 source, with no combat or reward changes.

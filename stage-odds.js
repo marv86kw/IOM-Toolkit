@@ -48,7 +48,7 @@ export function stageRecorder(n) {
       const histogram = [...counts].sort((a, b) => b[0] - a[0])
       const info = stageSummary(histogram)
       const targets = new Set([info.modes[0], info.top, info.peak, record + 1])
-      if (record >= info.modes[0] && record < info.peak) targets.add(record)
+      if (record >= info.modes[0]) targets.add(record)
       const rows = [...targets]
         .sort((a, b) => a - b)
         .map((stage) => {

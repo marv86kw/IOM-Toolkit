@@ -160,6 +160,13 @@ export function validate(p) {
       ))
   )
     throw Error('Expected six fragment balances.')
+  if (
+    p.idols !== undefined &&
+    (!Array.isArray(p.idols) ||
+      p.idols.length > 37 ||
+      Array.from(p.idols).some((n) => !Number.isSafeInteger(n) || n < 0 || n > 1000000))
+  )
+    throw Error('Check the idol counts in your export.')
   if (p.totalInfChecked !== undefined && typeof p.totalInfChecked !== 'boolean')
     throw Error('Invalid Infernal total confirmation.')
   if (p.infernalArch !== undefined && typeof p.infernalArch !== 'boolean')
@@ -223,6 +230,7 @@ function importStats(data, prior) {
   const enabled = (n) => Number(n > 0)
   if (s.obelisk_level !== undefined) delete p.priorObelisk
   take('obelisk', s.obelisk_level)
+  if (s.idols_array) p.idols = s.idols_array.slice(0, 37)
   take('hestia', s.idols_array?.[24])
   take('hades', s.idols_array?.[34])
   take('axolotl', s.pet_quest_array?.[5], (n) => (s.pet_skin_set_b_array?.[5] === 0 ? -1 : n))
@@ -289,6 +297,7 @@ export function parseSave(text, prior) {
     if (q.totalInfChecked !== undefined) p.totalInfChecked = q.totalInfChecked
     if (q.infernalArch !== undefined) p.infernalArch = q.infernalArch
     if (q.priorObelisk !== undefined) p.priorObelisk = q.priorObelisk
+    if (q.idols !== undefined) p.idols = q.idols
     if (q.fragments !== undefined) p.fragments = q.fragments
     p.source = 'Backup'
     p.pending = q.pending ?? []

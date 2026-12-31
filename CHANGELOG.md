@@ -134,3 +134,13 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Keep corrected grades in the draft through review and save. Separate the Archaeology count from Total Infernal Cards and read the latter from the Infernals header or an explicit game export field.
 - Respect the Founder checkbox during import and preserve legacy tier values. Add screenshot help for Mythic chests and Total Infernal Cards. Remind players to show unowned and completed cards before scanning.
 - Add an illustrated Speed Mod Pool hint. Explain why a recorded stage can exceed the sample peak or the planner’s projected range.
+
+## v0.7.0
+
+**Dino quests, idol planning and My Game** · 31 Dec 2026
+
+- Compare a stat split with candidates for Dino XP per 1,000 attack ticks and stages cleared per dig. Estimate rank and idol completion times from quest progress, income, owned levels and fragment balances.
+- Add an optional full-board counter after each dig. Keep the v0.6.2 combat rules and verify that both reward modes return the same results with and without the observer.
+- Rank builds by a weighted mix of Archaeology XP and fragments. Show both changes and include the current record in the stage breakdown even when it exceeds the sample peak.
+- Start new profiles in the import wizard. Open saved profiles on stat points and unfinished upgrades. Keep draft readings through review and improve recognition of partial inputs.
+- Check maximum stamina before attaching a saved build to a Digsite pair. Flag overlapping captures and avoid counting shared time twice in the local Test data report.

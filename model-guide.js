@@ -35,9 +35,10 @@ export function modelGuide(mode, input) {
       <p>Verify compares up to two alternatives with your build using fresh seeds. Both sides of each comparison start from the same seed. This pairs the trials and reduces noise in the difference.</p>
       <p>A recommendation needs a gain larger than the approximate 95% margin of error, adjusted for two comparisons when needed. Push also needs five paired wins. Farming needs five positive yields. Repeating the same search uses the same seed unless you change it under Search details.</p>
     </details>
-    <details><summary>How the four goals are scored</summary>
+    <details><summary>How each goal is scored</summary>
       <p><b>Stage push</b> ranks the average finishing stage. A lucky peak counts as a single dig.</p>
       <p><b>XP</b> and <b>Fragments</b> divide total rewards by total ticks or Archaeology minutes, including zero-yield digs. Efficiency multiplies each rarity’s count by its weight from Advanced before adding them together.</p>
+      <p><b>XP + fragments</b> balances the two rates using a weighted geometric mean. A 70% XP priority gives a 1% XP gain about 7/3 as much influence as a 1% gain in weighted fragments. Scaling all rarity weights equally leaves the ranking unchanged.</p>
       <p><b>Cards &amp; shards</b> counts blocks broken for your chosen family and tier per unit of play. The actual drops depend on unlocks and luck.</p>
     </details>
     <details><summary>Stage odds and ticks</summary>
@@ -50,6 +51,7 @@ export function modelGuide(mode, input) {
       <p>For a new record, the planner uses the lower end of a Wilson interval for the per-dig chance. It needs at least five hits and enough attempts to meet your selected probability. It checks the route again as purchases, unlocks, speed and stat points change. This short lookahead can miss longer upgrade combinations.</p>
     </details>
     <details><summary>Imports and account bonuses</summary>
+      <p>Save game keeps the build in this browser. Export a backup before changing devices. The import reads screenshots here.</p>
       <p>My Game combines the stats export with local digit matching and card border colors. It tests eligible upgrades against the rounded stats. The solver discards impossible levels using stat bounds, then checks small combinations. When several combinations still fit, your answers narrow the remaining choices.</p>
       <p>Block Bonker uses the saved highest stage, up to S100. At S40 it adds 40% to damage and maximum stamina. Ascension I and II imply at least OB66. You can mark unclaimed rewards manually.</p>
       <p>Overlapping upgrade screenshots count identical ranks once. Conflicts need review. When you confirm the game hides maxed upgrades and the captures cover the visible list, the wizard checks suggested caps together against the stats before asking you to apply them.</p>

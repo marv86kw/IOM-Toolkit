@@ -274,6 +274,7 @@ export function planner(
       .map((k) => opt(k, label[k]))
       .join('') +
     '</select></label>' +
+    '<p class="sub" hidden id="planBalance"></p>' +
     '<label id="specific" hidden><span></span><select id="planTarget"></select></label>' +
     '<div class="planPair" id="spanPair"><label><span id="spanLabel"></span><select id="span"></select></label>' +
     '<label id="buildSource">Build<select id="source">' +
@@ -326,6 +327,8 @@ export function planner(
     showPin()
   }
   function targets(index) {
+    $('planBalance').hidden = path === 'rotation' || focus !== 'blend'
+    $('planBalance').textContent = (preferences.xpShare ?? 50)+'% XP · '+(100-(preferences.xpShare ?? 50))+'% fragments per 1k ticks. Adjust priorities in Archaeology → XP + fragments.'
     const isBlock = focus === 'block'
     $('specific').hidden = path === 'rotation' || (!isBlock && focus !== 'frag')
     $('specific').querySelector('span').textContent = isBlock ? 'Block' : 'Fragment'

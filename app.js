@@ -2,10 +2,11 @@ import { helpButton } from './intake.js'
 import { openComparison, comparisonLabel } from './compare.js'
 import { modelGuide } from './model-guide.js'
 import { saveBaseline, baselineOf } from './baselines.js'
-import { loadProfile } from './saved.js'
+import { loadProfile, saveProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
-import { getPreferences, advanced } from './settings.js'
+import { getPreferences, advanced, rememberSettings } from './settings.js'
 import { projections, recordComparison, stageReport } from './projections.js'
+import { dinoView } from './dino-view.js'
 import { planner } from './plan-view.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
@@ -15,7 +16,7 @@ import { keys, names, ores, blockIDs } from './tables.js'
 
 const $ = (id) => document.getElementById(id)
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
-const label = { push: 'Stage push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards' }
+const label = { push: 'Stage push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards', blend: 'XP + fragments' }
 const colors = ['#ff8a72', '#54d6ac', '#65baff', '#ba97ff', '#f6cd65', '#f598e6', '#a084d6']
 const tier = (i) => 1 + Math.floor(i / 7)
 function blockLabel(i) {
@@ -23,9 +24,10 @@ function blockLabel(i) {
   return ores[i % 7] + ' T' + tier(i) + ' · S' + first + (isFinite(last) ? '–' + last : '+')
 }
 let notice
-const { profile, saved: loaded, key: storage } = await loadProfile(notify)
-let p = profile,
-  saved = loaded,
+const loaded = await loadProfile(notify)
+let p = loaded.profile,
+  revision = loaded.revision,
+  saveWarning = loaded.message,
   worker = null,
   started = 0,
   timer,
@@ -53,16 +55,19 @@ function notify(text) {
   notice = setTimeout(() => ($('toast').hidden = true), 4600)
 }
 function persist(next) {
+  try {
+    revision = saveProfile(next, revision)
+  } catch (err) {
+    saveWarning = err.message
+    gameEditor?.warn(saveWarning)
+    notify(saveWarning)
+    return false
+  }
+  saveWarning = ''
   historyByGoal.clear()
   appliedBuild = null
   p = structuredClone(next)
-  try {
-    localStorage.setItem(storage, JSON.stringify(p))
-    saved = true
-  } catch {
-    saved = false
-    notify('Storage unavailable. Export JSON before closing.')
-  }
+  return true
 }
 function go(section) {
   if (location.hash === '#' + section) route()
@@ -71,6 +76,7 @@ function go(section) {
 function header(profile = p) {
   const badge = /^v?\d+\./.test(profile.source) ? 'Game ' + profile.source : profile.source
   comparisonLabel(p)
+  $('hero').classList.toggle('game-heading', location.hash === '#game')
   $('hero').innerHTML =
     '<div class="heroTitle"><h1>' +
     (location.hash === '#game'
@@ -90,6 +96,11 @@ function header(profile = p) {
     icon('edit') +
     '</a></div>'
   $('hero').querySelector('.badge').textContent = badge
+  if (location.hash === '#game') {
+    // Level, record and ascension are editable in the first panel.
+    $('hero').querySelector('.heroMeta').remove()
+    $('hero').querySelector('.badge').hidden = true
+  }
   if (profile.source === 'Example' && location.hash !== '#game') {
     const start = document.createElement('a')
     start.className = 'start-profile'
@@ -101,7 +112,7 @@ function header(profile = p) {
     const review = document.createElement('a')
     review.className = 'review-link'
     review.href = '#game'
-    review.textContent = profile.pending.length + ' upgrades to check'
+    review.textContent = profile.pending.length + (profile.pending.length === 1 ? ' upgrade' : ' upgrades') + ' to check'
     $('hero').append(review)
   }
 }
@@ -122,7 +133,6 @@ let gameEditor,
   openImport = false,
   saveTarget
 function leaveEditor(url = '#optimizer') {
-  gameEditor?.remember()
   gameEditor = null
   location.href = url
 }
@@ -130,10 +140,10 @@ function edit(initial) {
   header(initial)
   const save = (next) => {
     delete next.exampleBuild
-    persist(next)
-    if (!saved) return
+    if (!persist(next)) return false
     leaveEditor(saveTarget)
-    notify('Saved on this device')
+    notify('Saved in this browser')
+    return true
   }
   gameEditor = editor(
     $('game'),
@@ -144,7 +154,8 @@ function edit(initial) {
     notify,
     modal,
     header,
-    !openImport,
+    openImport,
+    saveWarning,
   )
   openImport = false
 }
@@ -191,7 +202,10 @@ document.addEventListener('click', (e) => {
     e.button
   )
     return
-  if (link.href === location.href) return
+  if (link.href === location.href) {
+    if (link.id === 'navGame') gameEditor.home()
+    return
+  }
   e.preventDefault()
   askToLeave(link.href)
 })
@@ -200,7 +214,6 @@ window.addEventListener('beforeunload', (e) => {
   e.preventDefault()
   e.returnValue = true
 })
-window.addEventListener('pagehide', () => gameEditor?.remember())
 let exitPlanner, temporaryBasis
 function route() {
   if (gameEditor) {
@@ -215,15 +228,15 @@ function route() {
       askToLeave(next)
       return
     }
-    gameEditor.remember()
     gameEditor = null
   }
   exitPlanner?.()
   exitPlanner = null
+  const dino = location.hash === '#dino'
   const planning = location.hash === '#planner'
   const game = location.hash === '#game'
   if (worker) stop()
-  if ((planning || game) && temporaryBasis) {
+  if ((planning || dino || game) && temporaryBasis) {
     preferences = { ...preferences, basis: temporaryBasis }
     temporaryBasis = null
   }
@@ -232,9 +245,12 @@ function route() {
   $('navOpt').classList.toggle('active', !game && !planning)
   $('navPlan').classList.toggle('active', planning)
   $('planner').hidden = !planning
-  $('optimizer').hidden = game || planning
+  $('optimizer').hidden = game || planning || dino
+  $('dino').hidden = !dino
+  $('hero').hidden = dino
   $('game').hidden = !game
   if (game) edit(p)
+  else if (dino) exitPlanner = dinoView($('dino'), p)
   else if (planning) {
     exitPlanner = planner($('planner'), p, {
       kind,
@@ -285,8 +301,7 @@ $('import').onclick = () => {
     openImport = true
     go('game')
   } else {
-    $('importTitleMain').scrollIntoView({ block: 'start' })
-    $('importTitleMain').focus({ preventScroll: true })
+    gameEditor?.startImport()
   }
 }
 function controls() {
@@ -338,8 +353,38 @@ function controls() {
       '<p class="sub">Target blocks ' +
       (preferences.basis === 'ticks' ? 'per 1,000 ticks' : 'per Arch minute') +
       '</p>'
+  if (kind === 'blend') {
+    const xp = preferences.xpShare
+    const names = ores.slice(1, p.asc ? 7 : 6)
+    html = `<div class="blend">
+      <div class="head"><label for="xpShare">XP priority</label><button class="quiet" id="blendWeights">Edit frag weights</button></div>
+      <div class="mixLabels"><b id="mixFrag"></b><b id="mixXp"></b></div>
+      <input id="xpShare" type="range" min="0" max="100" step="1" value="${xp}">
+      <div class="rarities">${names.map((s,i)=>'<span>'+s+' <b>×'+preferences.weights[i]+'</b></span>').join('')}</div>
+      <details><summary>How the balance works</summary>
+        <p class="sub">At 50/50, a 1% improvement in XP counts as much as a 1% improvement in weighted fragments. Move to either end to focus on one reward. Rates use ${preferences.basis==='ticks'?'1,000 ticks':'one Archaeology minute'}.</p>
+        <p class="sub">Each fragment count is multiplied by its rarity weight. We combine the two rates using a weighted geometric mean. Set a weight to zero to ignore a rarity.</p></details>
+    </div>`
+  }
   $('target').hidden = !html
   $('target').innerHTML = html
+  if (kind === 'blend') {
+    const slide=$('xpShare')
+    const explain=()=>{
+      const xp=+slide.value
+      $('mixXp').textContent=xp+'% XP'
+      $('mixFrag').textContent=(100-xp)+'% fragments'
+      slide.setAttribute('aria-valuetext', xp+'% XP, '+(100-xp)+'% fragments')
+    }
+    slide.oninput=()=>{
+      preferences={...preferences,xpShare:+slide.value}
+      explain()
+      showCurrent()
+    }
+    slide.onchange=()=>rememberSettings(temporaryBasis ? {...preferences,basis:temporaryBasis} : preferences, notify)
+    $('blendWeights').onclick=()=>$('advanced').click()
+    explain()
+  }
   if ($('choice'))
     $('choice').onchange = (e) => {
       goal[kind] = Number(e.target.value)
@@ -538,6 +583,20 @@ function progress(r) {
     (el, i) => (el.className = i === r.stage ? 'here' : i < r.stage ? 'done' : ''),
   )
 }
+function blendDetails(r) {
+  const {goal:g,current:a,pick:b}=r
+  const rate=(row,kind)=> (kind==='xp'?row.xpPerRun:
+      row.loot.slice(1).reduce((acc,n,i)=>acc+n*g.weights[i],0)) / row.exposure
+  const piece = (kind,label) => {
+    const x=rate(a,kind),y=rate(b,kind)
+    const delta=x?100*(y/x-1):0
+    const change=x?(delta>0?'+':'')+number(delta,1)+'%':y?'New yield':'—'
+    return `<div><small>${label}</small><b class="${delta<0?'bad':'good'}">${change}</b><span>${value(x)} → ${value(y)}</span></div>`
+  }
+  return `<div class="mixComparison">
+    <p>${g.xpShare}% XP · ${100-g.xpShare}% fragments <small>per ${g.basis==='ticks'?'1,000 ticks':'Arch minute'}</small></p>
+    ${piece('xp','Arch XP')}${piece('frag','Weighted fragments')}</div>`
+}
 function results(r) {
   const a = r.current,
     b = r.pick,
@@ -545,7 +604,7 @@ function results(r) {
   const change = (v) =>
     kind === 'push'
       ? number(v, 2) + ' stages'
-      : value(v) + (r.goal.basis === 'ticks' ? ' / 1k ticks' : ' / min')
+      : kind === 'blend' ? value(v) + ' blend points' : value(v) + (r.goal.basis === 'ticks' ? ' / 1k ticks' : ' / min')
   const duration = r.duration
   const none = Math.max(a.score, b.score) === 0
   const title = none ? 'No yield observed' : r.better ? 'Recommended build' : 'Keep current build'
@@ -571,13 +630,14 @@ function results(r) {
     '</small><strong>' +
     value(b.score) +
     '</strong></div><div><small>' +
-    unit() +
+    (kind === 'push' ? 'Stage change' : kind === 'blend' ? 'Blend change' : unit()) +
     '</small><b class="' +
     (r.better ? 'good' : '') +
     '">' +
     (r.delta > 0 && delta ? '+' : '') +
     (delta || '–') +
     '</b></div></div>' +
+    (kind === 'blend' ? blendDetails(r) : '') +
     (kind === 'push' ? '<section id="stageOdds"></section>' : recordComparison(p.record, b)) +
     (msg ? '<p class="sub">' + msg + '</p>' : '') +
     '<div class="head barTitle"><h3 id="allocationTitle"></h3><span class="sub">' +
@@ -659,6 +719,7 @@ function results(r) {
       unit() +
       ' · ' +
       value(displayed.score) +
+      (kind==='blend' ? ' · '+r.goal.xpShare+'% XP · weights '+r.goal.weights.slice(0,p.asc?6:5).join('/')+' · '+(r.goal.basis==='ticks'?'per 1k ticks':'per minute') : '') +
       '\n' +
       keys.map((k, i) => k + ' ' + displayed.stats[i]).join(' / ') +
       (odds
@@ -682,7 +743,7 @@ function results(r) {
   if ($('use'))
     $('use').onclick = () => {
       const old = p
-      persist({ ...p, ...(p.source === 'Example' ? {source: 'Manual', exampleBuild: true} : {}), stats: b.stats })
+      if (!persist({ ...p, ...(p.source === 'Example' ? {source: 'Manual', exampleBuild: true} : {}), stats: b.stats })) return
       appliedBuild = b
       header()
       controls()
@@ -692,7 +753,7 @@ function results(r) {
         '<button id="undo" class="quiet">' + icon('undo') + 'Undo</button>',
       )
       $('undo').onclick = () => {
-        persist(old)
+        if (!persist(old)) return
         header()
         controls()
         idle()

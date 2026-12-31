@@ -11,7 +11,7 @@ import {
 import { correctionItems, correctionPanel } from './review-ui.js'
 import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
-import { available, infer, readings } from './infer.js'
+import { available, infer, readings, displayStat, displayTolerance } from './infer.js'
 import { names, upgrades, requiredStage } from './tables.js'
 import { blank, validate, diggyKeys } from './profile.js'
 import {
@@ -23,7 +23,36 @@ import {
   guidedField,
   helpButton,
 } from './intake.js'
-import { caps, upCap } from './player.js'
+import { caps, player, upCap } from './player.js'
+
+// Only claim a match after comparing the actual draft, including any
+// corrections, to the displayed measurements with the screenshot buff.
+export function checkDraft(p, observed, rage, skipped = new Set()) {
+  const model = player(p)
+  const compared = [], differences = []
+  for (const [key, [, unit]] of Object.entries(readings)) {
+    if (skipped.has(key) || !Number.isFinite(observed[key])) continue
+    if (p.asc < 2 && key.startsWith('gleam')) continue
+    const expected = displayStat(model, key, rage)
+    compared.push(key)
+    if (Math.abs(observed[key] - expected) > displayTolerance(unit))
+      differences.push({ key, observed: observed[key], expected: +expected.toFixed(2) })
+  }
+  return { compared, differences }
+}
+
+// A batch may contain levels for several linked upgrades. Recheck them together
+// with the solver before using any of them in a draft.
+export function levelAnswers(order, domains, read) {
+  const result = {}
+  for (const k of order) {
+    const value = read(k)
+    if (value == null || value === '') continue
+    if (!domains[k].includes(+value)) throw Error('Check ' + upgrades[k][0] + '.')
+    result[k] = +value
+  }
+  return result
+}
 
 const field = (name, label, v, max = 1e9, step = 1, min = 0) =>
   '<label><span>' +
@@ -223,28 +252,36 @@ export function setup(
   // The checkbox is authoritative even when the player leaves it unchecked.
   manual.add('founder')
   if (!info.defer && (initial.totalInfChecked || initial.ext.totalInf > 0)) manual.add('totalInf')
+  // Never edit the caller's captured rows until the player accepts this draft.
+  info.rows = { ...info.rows }
   const prior = info.prior
   const base = initial.source === 'Example' ? blank() : structuredClone(initial)
   modal(
     'Review stats',
     `<form id="setup">
-    <ol class="wizard-steps" aria-label="Game import"><li>Stats</li><li>Upgrades</li><li>Review</li></ol>
+    <ol class="wizard-steps" aria-label="Review progress"><li>Points</li><li>Upgrades</li><li>Save</li></ol>
     <section id="statStep">
       <label class="drop" ${scan ? 'hidden' : ''}>Read stats screenshot<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
       <p id="scanStatus" class="sub" role="status"></p>
-      <div class="inputs setup-main">
+      <details id="setupBasics"><summary></summary><div class="inputs setup-main">
         ${field('level', 'Arch level', base.level, 999, 1, 1)}
         ${field('record', 'Highest stage', base.record, 999, 1, 1)}
         <label>Ascension<select name="asc"><option value="0">None</option><option value="1">I</option><option value="2">II</option></select></label>
         ${speedField('setupSpeed', base.speed)}
+      </div></details>
+      <section id="unread" hidden>
+        <h3>Missing readings</h3>
+        <p class="sub">Fill these from Miner Stats if available. Blank fields stay out of the calculation.</p>
+        <div class="inputs"></div>
+      </section>
+      <div id="pointsHome">
+        <div id="allocationReview">
+          <div class="head"><h3>Stat points</h3><span class="sub" id="pointTally"></span></div>
+          <p class="sub" id="pointHint">Copy the points from Archaeology → Upgrades. Leave unspent stats at zero.</p>
+          <div class="inputs points">${names.map((name, i) => field('pt' + i, i === 3 ? 'Intellect' : name, base.stats[i])).join('')}</div>
+          <div id="pointUpgrade" class="sub" role="status"></div>
+        </div>
       </div>
-      <div class="head"><h3>Stat points <small class="fill-label">Manual fill</small></h3><span class="sub" id="allocation"></span></div>
-      <div class="inputs points">${names.map((name, i) => field('pt' + i, name, base.stats[i])).join('')}</div>
-      <div id="pointUpgrade" class="sub" role="status"></div>
-      <div id="jointNote" class="sub"></div>
-      ${check('autoSolve', 'Find missing bonuses & Enrage', !!scan)}
-      ${check('rage', 'Enrage active in screenshot')}
-      ${!prior && Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
       <details id="observed"><summary>Miner stats</summary><div class="inputs">
         ${Object.entries(readings)
           .map(([k, [title, unit]]) =>
@@ -252,11 +289,23 @@ export function setup(
           )
           .join('')}
       </div></details>
+      <details id="reviewSettings"><summary>Calculation settings</summary>
+        ${prior ? check('useSaved', 'Keep account bonuses from My Game', true) : ''}
+        ${check('autoSolve', 'Find missing bonuses and detect Enrage', !!scan)}
+        ${check('rage', 'Enrage active in screenshot')}
+        ${!prior && Object.values(base.up).some(Boolean) ? check('keep', 'Keep existing nonzero upgrades') : ''}
+        <div id="jointNote" class="sub"></div>
+      </details>
       <div id="bonusHome">${fragmentFields(base.ext)}</div>
     </section>
     <section id="bonusStep" hidden></section>
     <section id="mismatch" hidden>
-      <div id="difference"></div><div id="bonusCheck"></div>
+      <div id="difference"></div>
+      <div id="resolveReadings" class="inputs"></div>
+      <div id="resolveTips" class="sub"></div>
+      <div id="resolveRanks" class="inputs"></div>
+      <div id="resolvePoints"></div>
+      <div id="bonusCheck"></div>
       <button id="skipStats" class="quiet" type="button">Use other stats</button>
     </section>
     <section id="matches" hidden></section>
@@ -290,7 +339,19 @@ export function setup(
     busy = false
   const history = []
   const remember = () => history.push(structuredClone({ answers, bonusAnswers, choices }))
-  dialog.addEventListener('close', () => worker?.terminate(), { once: true })
+  // Keep locally entered points when the player returns to edit the cards or
+  // account. A new stat image or changed allocation invalidates that draft.
+  const sourcePoints = JSON.stringify([base.level, base.record, base.asc, base.stats])
+  const draft = context.reviewDraft
+  let accepted = false
+  dialog.addEventListener('close', () => {
+    worker?.terminate()
+    if (accepted || !scan) return
+    context.reviewDraft = {
+      scan, sourcePoints, points: names.map((_, i) => el('pt' + i).value),
+      readings: observed(),
+    }
+  }, { once: true })
   function solve(args) {
     if (typeof Worker === 'undefined') return Promise.resolve(solveImport(...args))
     return new Promise((resolve, reject) => {
@@ -308,7 +369,25 @@ export function setup(
       worker.postMessage(args)
     })
   }
-  let step, report, current, conflicts, retryFrom
+  let step, report, current, conflicts
+  const readingLabels = Object.fromEntries(
+    Object.keys(readings).map((key) => [key, el(key).closest('label')]),
+  )
+  const scanGaps = new Set()
+  function restoreReadings() {
+    $('pointsHome').append($('allocationReview'))
+    $('bonusHome').append($('bonusFields'))
+    const missing = $('unread').querySelector('.inputs')
+    const panel = $('observed').querySelector('.inputs')
+    for (const [key, label] of Object.entries(readingLabels)) {
+      label.querySelector('.expected-range')?.remove()
+      const inactive = key.startsWith('gleam') && el('asc').value !== '2'
+      label.hidden = inactive
+      const target = scanGaps.has(key) && !inactive ? missing : panel
+      target.append(label)
+    }
+    $('unread').hidden = !missing.childElementCount
+  }
   const observed = () =>
     Object.fromEntries(
       Object.keys(readings)
@@ -326,12 +405,13 @@ export function setup(
       if (i === index) li.setAttribute('aria-current', 'step')
       else li.removeAttribute('aria-current')
     })
-    $('previous').hidden = id === 'statStep'
-    $('previous').textContent = 'Back'
+    $('previous').hidden = false
+    $('previous').textContent = id === 'statStep' ? 'Back to setup' : 'Back'
     $('calculate').hidden = id === 'finish'
     $('applyLevels').hidden = id !== 'finish'
     $('calculate').textContent = action
     $('calculate').dataset.action = action
+    $('calculate').removeAttribute('aria-disabled')
     $('wizardError').hidden = true
     dialog.scrollTop = 0
     title.focus({ preventScroll: true })
@@ -342,8 +422,9 @@ export function setup(
     $('wizardError').scrollIntoView({ block: 'center' })
   }
   function statsPage() {
-    $('bonusHome').append($('bonusFields'))
+    restoreReadings()
     $('matches').replaceChildren()
+    $('resolveRanks').replaceChildren()
     $('bonusStep').replaceChildren()
     answers = {}
     choices = {}
@@ -351,7 +432,7 @@ export function setup(
     history.length = 0
     report = null
     skipped.clear()
-    page('statStep', 'Review stats', 'Calculate upgrades', 0)
+    page('statStep', 'Check your points', 'Check upgrades', 0)
   }
   function countPoints() {
     el('hestia').closest('label').hidden = el('asc').value === '0'
@@ -372,7 +453,11 @@ export function setup(
         if (input.valueAsNumber > baseCaps[i]) aboveBase = true
       }
     })
-    $('allocation').textContent = used + ' assigned'
+    $('setupBasics').querySelector('summary').textContent =
+      'Level ' + (el('level').value || '—') + ' · Stage ' + (el('record').value || '—') +
+      ' · Ascension ' + ['0', 'I', 'II'][asc]
+    $('pointTally').textContent = used + ' assigned'
+    $('pointTally').classList.toggle('empty-points', !used && el('level').valueAsNumber > 1)
     $('pointUpgrade').textContent = !aboveBase
       ? ''
       : unlocked
@@ -392,29 +477,29 @@ export function setup(
     for (const k of ['level', 'record'])
       if (data[k]) el(k).value = data[k]
       else if (!prior && base[k] === 1) el(k).value = ''
-    $('scanStatus').textContent =
-      Object.values(data).filter(Number.isFinite).length + ' of 27 values read'
-    $('scanStatus').className = 'sub good'
-    const missing = Object.keys(readings).filter(
-      (k) => data[k] == null && (el('asc').value === '2' || !k.startsWith('gleam')),
+    const relevant = ['level', 'record', ...Object.keys(readings)].filter(
+      (k) => el('asc').value === '2' || !k.startsWith('gleam'),
     )
+    const missing = relevant.filter((k) => data[k] == null)
     for (const badge of form.querySelectorAll('.inputs .fill-label')) badge.remove()
-    for (const k of missing) markManual(k)
-    const absent = ['level', 'record'].filter((k) => data[k] == null)
-    if (absent.length)
-      $('scanStatus').textContent +=
-        ' · Check ' +
-        absent.map((k) => (k === 'level' ? 'Arch level' : 'Highest stage')).join(' and ')
-    if (missing.length || !data.level || !data.record) $('scanStatus').className = 'sub'
-    $('observed').open = missing.length > 0
-    $('observed').querySelector('summary').textContent =
-      'Miner stats' + (missing.length ? ' · ' + missing.length + ' unread' : '')
+    scanGaps.clear()
+    for (const k of missing) {
+      markManual(k)
+      if (k in readings) scanGaps.add(k)
+    }
+    $('setupBasics').open = missing.includes('level') || missing.includes('record')
+    const rows = Object.keys(info.rows).length
+    $('scanStatus').textContent = (relevant.length - missing.length) + ' of ' + relevant.length +
+      ' readings captured' + (rows ? ' · ' + rows + (rows === 1 ? ' upgrade' : ' upgrades') : '')
+    $('scanStatus').className = missing.length ? 'sub' : 'sub good'
+    $('observed').open = false
+    restoreReadings()
   }
   function jointNote() {
     const smart = el('autoSolve').checked
     el('rage').closest('label').hidden = smart
     $('jointNote').textContent = smart
-      ? 'Check Founder and Diggy under Fragment bonuses. Manual entries take priority.'
+      ? 'We’ll keep your entries and check both normal and boosted damage.'
       : ''
   }
   jointNote()
@@ -434,7 +519,15 @@ export function setup(
   else {
     $('scanStatus').textContent = 'Manual entry or screenshot'
     $('observed').open = true
+    $('setupBasics').open = true
+    $('reviewSettings').open = true
   }
+  if (scan && draft?.scan === scan && draft.sourcePoints === sourcePoints) {
+    draft.points.forEach((value, i) => (el('pt' + i).value = value))
+    for (const key of Object.keys(readings)) el(key).value = draft.readings[key] ?? ''
+  }
+  if (base.stats.some(Boolean))
+    $('pointHint').textContent = 'Check your current allocation against Archaeology → Upgrades.'
   countPoints()
   statsPage()
   el('photo').onchange = (e) => readPhoto(e.target.files[0])
@@ -482,16 +575,51 @@ export function setup(
     if (!skipped.size) return ''
     return `<div class="held-stat">Excluded from calculation · ${[...skipped].map(statText).join(', ')}</div>`
   }
-  function showMismatch(keys, from) {
+  function showMismatch({ conflicts: keys, conflictHints = {} }) {
     conflicts = keys
-    retryFrom = from
-    const frag = keys.includes('frag')
-    $('difference').innerHTML = `<div class="held-stat"><b>${keys.map(statText).join(' · ')}</b>
-      <div>${frag ? 'No match with these bonuses and points.' : 'No match with the current build.'}</div></div>`
-    if (frag) {
-      $('bonusCheck').append($('bonusFields'))
-      $('bonusFields').open = true
-    } else $('bonusHome').append($('bonusFields'))
+    restoreReadings()
+    $('difference').textContent =
+      'Check the numbers against Miner Stats. If they’re correct, update your build below.'
+    for (const key of keys) {
+      const label = readingLabels[key]
+      $('resolveReadings').append(label)
+      const hint = conflictHints[key]
+      if (hint && Number.isFinite(hint.min) && Number.isFinite(hint.max)) {
+        const detail = document.createElement('small')
+        detail.className = 'expected-range'
+        const unit = readings[key][1]
+        detail.textContent = 'Build range · ' + hint.min + (hint.min === hint.max ? '' : '–' + hint.max) + unit
+        label.append(detail)
+      }
+    }
+    const affected = [...new Set(keys.flatMap((k) => readings[k][2]))].filter((id) => id in info.rows)
+    $('resolveRanks').innerHTML = affected.map((id) =>
+      field('rankFix' + id, upgrades[id][0] + ' · scanned level', info.rows[id], upCap(base, id)),
+    ).join('')
+    for (const id of affected) {
+      const rank = el('rankFix' + id)
+      rank.required = true
+      rank.oninput = () => {
+        if (rank.validity.valid) info.rows[id] = rank.valueAsNumber
+      }
+    }
+    const tips = []
+    $('bonusCheck').append($('bonusFields'))
+    $('bonusFields').open = keys.includes('frag')
+    if (keys.includes('frag'))
+      tips.push('For Fragment gain, check Perception, Hestia, Mythic chests, Founder and Diggy.')
+    if (keys.includes('superCrit'))
+      tips.push(el('asc').value === '0'
+        ? 'Check Super Crit Chance upgrades and the percentage shown in Miner Stats.'
+        : 'For Super crit chance, check Divinity points and your Epic II and Common IV card grades.')
+    if (keys.includes('auto') && !keys.includes('superCrit'))
+      tips.push('Check the Ascension bundle, Divinity and the Crosshair Auto-Tap upgrade.')
+    if (keys.includes('gleamMult'))
+      tips.push('Check the Gleaming Floor Multi rank in Upgrades and your Dirt IV card.')
+    if (keys.includes('damage') || keys.includes('critMult'))
+      tips.push('Damage and Crit damage can change while Enrage is active.')
+    $('resolveTips').textContent = tips.join(' ')
+    $('resolvePoints').append($('allocationReview'))
     $('skipStats').hidden = !Object.keys(observed()).some(
       (k) =>
         !skipped.has(k) && !keys.includes(k) && (el('asc').value === '2' || !k.startsWith('gleam')),
@@ -500,13 +628,7 @@ export function setup(
       keys.length === 1
         ? 'Continue without ' + readings[keys[0]][0].toLowerCase()
         : 'Continue without these ' + keys.length + ' readings'
-    page(
-      'mismatch',
-      'Check ' + (keys.length === 1 ? readings[keys[0]][0].toLowerCase() : 'stats'),
-      frag ? 'Recalculate' : from === 'matches' ? 'Review levels' : 'Review stats',
-      1,
-    )
-    if (!frag) $('previous').hidden = true
+    page('mismatch', 'Check ' + (keys.length === 1 ? readings[keys[0]][0].toLowerCase() : 'readings'), 'Recheck', 1)
   }
   function counts(found, entered, pending) {
     return `<div class="wizard-counts" aria-live="polite">
@@ -566,7 +688,7 @@ export function setup(
     const desc = cap
       ? 'Enter your actual count. The bonus caps at ' + cap + '.'
       : values
-        ? values.length + ' possible values'
+        ? 'Several setups match your stats. Choose the value shown in the game.'
         : 'Enter the total across all sets.'
     $('bonusStep').innerHTML =
       '<h3>' +
@@ -602,7 +724,7 @@ export function setup(
       (previous !== undefined
         ? '<p class="sub">Saved · ' + displayAnswer(k, previous) + '</p>'
         : '')
-    page('bonusStep', 'Account bonus', 'Input value', 1)
+    page('bonusStep', 'Check a bonus', 'Use value', 1)
     if (small) $('calculate').hidden = true
     else {
       const field = el('bonusAnswer')
@@ -652,20 +774,23 @@ export function setup(
   function showQuestions() {
     const { inferred, confirmed, pending, domains, draft, order } = report
     const first = order[0]
+    const single = pending.length === 1 && domains[first].length <= 4
     const reuse = savedAnswers(draft, prior, domains, answers)
-    const n = Object.keys(reuse).length
     const maxable = order.filter((k) => domains[k].includes(upCap(draft, k)))
     const canMax = !info.coverage && maxable.length === pending.length
     const hidden = skipped.size ? null : hiddenMaxProposal(report, info, observed())
+    const sameAsHidden = hidden && Object.keys(hidden).length === Object.keys(reuse).length &&
+      Object.keys(hidden).every((k) => hidden[k] === reuse[k])
+    const n = sameAsHidden ? 0 : Object.keys(reuse).length
     const detected = confirmed.filter((k) => k in info.rows)
-    const left = order.slice(1)
+    const left = order.slice(8)
     $('matches').innerHTML =
       counts(inferred.length, confirmed.length, pending.length) +
       note() +
       (hidden
         ? '<div class="suggest-max">' +
           levels('Possible hidden upgrades', Object.keys(hidden), { ...draft, up: hidden }) +
-          '<button type="button" id="hiddenConfirm" class="outlined full">Confirm ' +
+          '<button type="button" id="hiddenConfirm" class="primary full">Confirm ' +
           Object.keys(hidden).length +
           ' hidden at max</button></div>'
         : '') +
@@ -674,31 +799,15 @@ export function setup(
           n +
           ' matching saved levels</button>'
         : '') +
-      '<h3>Next upgrade</h3>' +
-      question(first, domains[first], undefined) +
-      (domains[first].length <= 4
+      '<p class="sub">Several levels fit these stats. Enter the levels you know from Upgrades.</p>' +
+      order.slice(0, 8).map((k) => question(k, domains[k], undefined)).join('') +
+      (single
         ? '<div class="answer-pills">' +
-          domains[first]
-            .map(
-              (v) =>
-                '<button type="button" class="outlined" data-level="' +
-                v +
-                '">' +
-                v +
-                ' / ' +
-                upCap(draft, first) +
-                '</button>',
-            )
-            .join('') +
-          '</div>'
-        : '<div class="value-grid">' +
-          domains[first]
-            .map(
-              (v) =>
-                '<button type="button" class="outlined" data-level="' + v + '">' + v + '</button>',
-            )
-            .join('') +
-          '</div>') +
+          domains[first].map((v) =>
+            '<button type="button" class="outlined" data-level="' + v + '">' +
+            v + ' / ' + upCap(draft, first) + '</button>',
+          ).join('') + '</div>'
+        : '') +
       (canMax
         ? '<button type="button" id="allMax" class="quiet full">Confirm remaining ' +
           pending.length +
@@ -711,6 +820,8 @@ export function setup(
           left.map((k) => question(k, domains[k], undefined)).join('') +
           '</details>'
         : '') +
+      '<button id="deferRanks" type="button" class="quiet full">Review with ' + pending.length +
+        ' unchecked</button>' +
       bonusSummary(report) +
       changes(report) +
       levels('Inferred upgrades', inferred, draft) +
@@ -720,7 +831,16 @@ export function setup(
         confirmed.filter((k) => !detected.includes(k)),
         draft,
       )
-    page('matches', 'Your upgrades', 'Review build', 1)
+    page('matches', 'Check upgrades', 'Check levels', 1)
+    $('deferRanks').onclick = () => {
+      try {
+        finish(report)
+      } catch (err) {
+        error(err.message)
+      }
+    }
+    $('calculate').hidden = single
+    $('calculate').setAttribute('aria-disabled', 'true')
     if (n) $('reuse').onclick = () => useAnswers(reuse)
     if (hidden) $('hiddenConfirm').onclick = () => useAnswers(hidden)
     if (canMax)
@@ -735,22 +855,29 @@ export function setup(
         input.setCustomValidity(
           !v || domains[k].includes(+v) ? '' : 'Choose one of the listed levels.',
         )
-        $('calculate').textContent = v ? 'Input value' : 'Review build'
+        const entered = order.some((id) => el('lock' + id).value !== '')
+        $('calculate').setAttribute('aria-disabled', String(!entered))
+        for (const action of $('matches').querySelectorAll('#reuse, #hiddenConfirm, #allMax, #deferRanks'))
+          action.hidden = entered
       }
-      if (input.tagName === 'SELECT') {
-        input.onchange = () => {
-          if (input.value !== '' && input.validity.valid) useAnswers({ [k]: +input.value }, true)
-        }
-      } else {
-        input.enterKeyHint = 'next'
-        input.onkeydown = (e) => {
-          if (e.key === 'Enter' && input.value !== '') {
-            e.preventDefault()
-            if (input.reportValidity()) useAnswers({ [k]: +input.value }, true)
-          }
-        }
-      }
+      input.enterKeyHint = 'next'
     }
+  }
+  function readingSummary(draft, rage) {
+    const { compared, differences } = checkDraft(draft, observed(), rage, skipped)
+    const buff = compared.some((k) => k === 'damage' || k === 'critMult')
+    const title = (compared.length - differences.length) + ' of ' + compared.length + ' miner stats match'
+    const rows = differences.map(({ key, observed, expected }) => {
+      const [label, unit] = readings[key]
+      return '<tr><td>' + label + '</td><td>' + observed + unit + '</td><td>' + expected + unit + '</td></tr>'
+    })
+    return '<div class="reading-result' + (rows.length ? ' needs-review' : '') + '">' +
+      '<b>' + title + '</b>' +
+      (buff ? '<div>Enrage ' + (rage ? 'active' : 'off') + ' for the stat check</div>' : '') +
+      (rows.length
+        ? '<table><thead><tr><th>Stat</th><th>Entered</th><th>Build</th></tr></thead><tbody>' +
+          rows.join('') + '</tbody></table><p>Check these differences before saving.</p>'
+        : '') + '</div>'
   }
   function finish(result, edits = {}) {
     const corrected = Object.keys(edits).map(Number)
@@ -773,6 +900,7 @@ export function setup(
         ? '<p class="sub">Pending upgrades keep the previous level or default to 0.</p>' +
           levels('Still to check', pending, current)
         : '') +
+      readingSummary(current, result.rage) +
       bonusSummary(result) +
       changes(revised) +
       levels(
@@ -879,12 +1007,16 @@ export function setup(
     page('finish', pending.length ? 'Review build' : 'Ready to save', '', 2)
   }
   function accept(direct) {
+    accepted = true
+    delete context.reviewDraft
+    if (!direct && context.rows) Object.assign(context.rows, info.rows)
     dialog.close()
     if (direct && save) save(current)
     else apply(current)
   }
   function back() {
     if (busy) return
+    if (step === 'statStep') return dialog.close()
     $('finish').replaceChildren()
     if (step === 'finish' && report?.pending?.length) return showQuestions()
     if (history.length) {
@@ -917,8 +1049,17 @@ export function setup(
         throw Error('Check Ascension against the card tiers and gleaming stats.')
       const smart = el('autoSolve').checked
       let rage = el('rage').checked
+      // A previously saved value is an input. Don't turn it back into a
+      // question because the latest game export omitted the field.
       const unknown = smart
-        ? bonusKeys.filter((k) => !manual.has(k) && (k === 'rage' || !p.from.includes(k)))
+        ? bonusKeys.filter((k) => {
+            if (manual.has(k)) return false
+            if (k === 'rage') return true
+            if (p.from.includes(k)) return false
+            if (!el('useSaved')?.checked) return true
+            if (k === 'totalInf') return info.defer || (!p.totalInfChecked && !p.ext.totalInf)
+            return k.endsWith('Claim') && !p.ext[k]
+          })
         : []
       if (!smart && info.defer) unknown.push('totalInf')
       const known = { ...answers }
@@ -954,15 +1095,13 @@ export function setup(
           const last = history.pop()
           answers = last.answers
           choices = last.choices
-          showQuestions()
           return error(
             'Those levels conflict with ' +
               res.conflicts.map((k) => readings[k][0]).join(', ') +
               '. Check them individually.',
           )
         }
-        showMismatch(res.conflicts, from)
-        $('previous').hidden = false
+        showMismatch(res)
         return
       }
       report = res
@@ -997,7 +1136,8 @@ export function setup(
   form.oninput = (e) => {
     $('wizardError').hidden = true
     const name = e.target.name || ''
-    if (name === 'asc' || name === 'record' || name.startsWith('pt')) countPoints()
+    if (name === 'asc') restoreReadings()
+    if (name === 'asc' || name === 'record' || name === 'level' || name.startsWith('pt')) countPoints()
     if (name === 'autoSolve') jointNote()
     if (accountKeys.includes(name)) {
       manual.add(name)
@@ -1015,15 +1155,13 @@ export function setup(
   )
   form.onsubmit = (e) => {
     e.preventDefault()
-    if (busy || $('calculate').disabled) return
+    if (busy || $('calculate').disabled || $('calculate').getAttribute('aria-disabled') === 'true') return
     if (step === 'finish') accept(true)
     else if (step === 'bonusStep') {
       if (el('bonusAnswer')) answerBonus(el('bonusAnswer').valueAsNumber)
     } else if (step === 'matches') {
-      const entered = report.order.find((k) => el('lock' + k).value !== '')
-      if (entered) useAnswers({ [entered]: Number(el('lock' + entered).value) }, true)
-      else finish(report)
-    } else if (step === 'mismatch' && !conflicts.includes('frag')) back()
-    else calculate(step)
+      const batch = levelAnswers(report.order, report.domains, (k) => el('lock' + k).value)
+      if (Object.keys(batch).length) useAnswers(batch, true)
+    } else calculate(step)
   }
 }

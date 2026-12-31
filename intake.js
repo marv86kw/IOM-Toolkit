@@ -233,6 +233,40 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
   const controls = [paste, ...picks]
   container.querySelector('.json-status').textContent = status.json || ''
   if (status.json) paste.placeholder = 'Paste new JSON to replace'
+  // Keep the test-data reader independent from the My Game walkthrough.
+  if (container.id === 'myUploads') {
+    const next = ['json', 'stats', 'cards'].find((key) => !status[key])
+    if (next) {
+      const tile = container.querySelector('[data-pick="' + next + '"]').closest('.intake-card')
+      tile.classList.add('next-source')
+      tile.setAttribute('aria-current', 'step')
+    }
+    if (status.json) {
+      const card = paste.closest('.json-card')
+      const toggle = document.createElement('button')
+      toggle.type = 'button'
+      toggle.className = 'quiet change-json'
+      const fold = (collapsed) => {
+        paste.hidden = use.parentElement.hidden = collapsed
+        toggle.textContent = collapsed ? 'Replace' : 'Cancel'
+        toggle.setAttribute('aria-expanded', String(!collapsed))
+      }
+      toggle.onclick = () => {
+        if (!paste.hidden) {
+          paste.value = ''
+          paste.dispatchEvent(new Event('input'))
+        }
+        fold(!paste.hidden)
+        if (!paste.hidden) paste.focus()
+      }
+      card.querySelector('.json-title').insertBefore(toggle, card.querySelector('.shot-help'))
+      paste.addEventListener('input', () => {
+        if (paste.value && paste.hidden) fold(false)
+      })
+      controls.push(toggle)
+      fold(true)
+    }
+  }
   let reading = false
   function needsConfirmation() {
     if (!paste.value.trim()) return false

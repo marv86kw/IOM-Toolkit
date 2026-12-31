@@ -757,3 +757,165 @@ dialog.frame-editor {
 #verifyGrid select {
   scroll-margin-block: 16px 130px;
 }
+
+/* The next source is a suggestion. Players can add images in any order. */
+#myUploads .next-source {
+  border-color: var(--gold);
+  background: #201e20;
+}
+#myUploads .change-json {
+  min-height: 36px;
+  padding: 0 6px;
+  margin-left: auto;
+  color: var(--mint);
+  font-size: 13px;
+}
+#setup #scanStatus {
+  margin: 0 0 12px;
+}
+#setup #setupBasics {
+  margin-top: 0;
+  font-size: .9rem;
+}
+#setup #pointHint,
+#setup #resolveTips,
+#setup #unread p,
+#setup #difference {
+  color: var(--soft);
+  font-size: .88rem;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+#setup #allocationReview .head {
+  margin-top: 18px;
+  align-items: baseline;
+}
+#setup #allocationReview h3 {
+  margin-top: 0;
+}
+#setup #pointTally {
+  font-size: .87rem;
+  color: var(--mint);
+}
+#setup #resolveReadings label,
+#setup #resolveRanks label,
+#setup #unread .inputs label {
+  color: var(--gold);
+}
+#setup #resolveReadings input,
+#setup #resolveRanks input,
+#setup #unread .inputs input:placeholder-shown {
+  border-color: #aa7c40;
+}
+#setup .expected-range {
+  display: block;
+  font-size: .8rem;
+  margin-top: 5px;
+  color: var(--soft);
+}
+#setup #resolveRanks:empty,
+#setup #resolveTips:empty {
+  display: none;
+}
+#setup .reading-result {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #152b2c;
+  color: var(--mint);
+  font-size: .92rem;
+}
+#setup .reading-result.needs-review {
+  color: var(--gold);
+  background: #302922;
+}
+#setup .reading-result div,
+#setup .reading-result table,
+#setup .reading-result p {
+  color: var(--soft);
+  font-size: .85rem;
+  margin: 5px 0 0;
+}
+#setup .reading-result :is(th,td) {
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+#setup .setup-actions {
+  gap: 8px;
+  z-index: 2;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+#setup .setup-actions button {
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.25;
+}
+#setup #previous {
+  padding: 6px 4px;
+  font-size: .88rem;
+}
+@media (max-width: 400px) {
+  #setup .points {
+    column-gap: 7px;
+  }
+  #setup .points label {
+    font-size: .8rem;
+  }
+  #setup #setupBasics summary {
+    font-size: .83rem;
+  }
+}
+#setup #pointTally.empty-points {
+  color: var(--gold);
+}
+#setup #resolveRanks label {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 12px;
+}
+#setup #resolveRanks input {
+  margin-top: 0;
+}
+#setup #deferRanks {
+  color: var(--soft);
+  font-size: .88rem;
+  min-height: 44px;
+  margin-top: 8px;
+}
+#setup #allocationReview .points {
+  margin-top: 12px;
+}
+#setup #pointUpgrade:not(:empty) {
+  margin-top: 8px;
+  font-size: .83rem;
+}
+#setup #calculate[aria-disabled=true] {
+  color: #bec0d0;
+  background: #303345;
+  cursor: default;
+}
+@media (max-width: 520px) {
+  #setup #resolveReadings {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  #setup #resolveReadings label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-rows: auto auto;
+    gap: 1px 10px;
+    align-items: center;
+  }
+  #setup #resolveReadings input {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  #setup .expected-range {
+    font-size: .78rem;
+    margin: 0;
+  }
+}

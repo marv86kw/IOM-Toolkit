@@ -111,7 +111,7 @@ function evaluate(p, items, goal, seed, pin) {
 
 function check(p, goal, mode, count, wallet, xp, pin) {
   validate(p)
-  if (!['push', 'xp', 'frag', 'block'].includes(goal?.kind)) throw Error('Choose a goal.')
+  if (!['push', 'xp', 'frag', 'block', 'blend'].includes(goal?.kind)) throw Error('Choose a goal.')
   if (
     goal.kind === 'frag' &&
     (!Number.isInteger(goal.index) || goal.index < 0 || goal.index > (p.asc ? 6 : 5))

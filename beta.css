@@ -8,7 +8,6 @@ a.start-profile {font-size:14px;font-weight:630;color:var(--gold);width:fit-cont
 .intake-lead {color:#bbbed1;font-size:14px;line-height:1.55;margin:10px 0 15px}
 .draft-actions {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}
 .draft-actions button {font-size:14px}
-#gameFields {scroll-margin-top:20px;border-top:1px solid var(--line);margin-top:18px;padding-top:8px}
 #draftTip {font-size:13px}
 dialog:has(#verifyGrid){width:min(700px,96%)}
 #cardHint {margin:10px 0}
@@ -33,9 +32,8 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
  #game .draft-actions button {width:100%;min-height:41px}
 }
 
-#game {max-width:920px;margin:auto}
+#game {max-width:920px;margin:auto;scroll-margin-top:240px}
 #game .edit {padding-bottom:20px}
-#gameFields {padding-top:22px}
 #game .bottom {margin:16px auto 0;padding:12px 16px;border-radius:12px;z-index:1}
 #importTitleMain {scroll-margin-top:28px;outline:none}
 #game .manual-entry {border-top:1px solid var(--line);padding:18px 0 9px;margin-top:18px}
@@ -160,4 +158,136 @@ dialog:has(#verifyGrid){width:min(700px,96%)}
   #game .scan-extras { gap:8px; padding:11px }
   #game .scan-extras > div:first-child { flex-basis:100% }
   #game .scan-extras button { flex:1 1 0; font-size:.82rem }
+}
+
+#game .rank-steps button {
+  background: #262a39; border: 1px solid #393f53; border-radius: 9px; min-height: 44px;
+  font-size: .9rem; color: var(--soft)
+}
+#upgradeHead { scroll-margin-top: 12px; margin-bottom: 12px }
+#game #upgradeCount { color: var(--mint); font-size: .84rem; text-align:right }
+#groups .inputs { grid-template-columns: 1fr; margin-top: 8px; gap: 0 }
+#groups .upgrade-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 12px; border-top: 1px solid #303342; padding: 11px 0
+}
+#groups .upgrade-row label { flex: 1 0 9rem; min-width: 0; overflow-wrap: anywhere }
+#groups .upgrade-row label span { display: block; font-weight: 550 }
+#groups small { font-size: .78rem; color: var(--gray) }
+#groups small b { font-weight: 500 }
+#groups em { color: var(--mint); font-style: normal }
+#groups .pending em { color: var(--gold) }
+#groups .rank-steps {
+  display: grid; grid-template-columns: 44px minmax(48px, 1fr) 44px 54px; gap: 5px;
+  flex: 0 1 215px; align-items: center
+}
+#groups .rank-steps input {
+  font-size: 1rem; font-weight: 600; text-align: center; padding: 4px; border-radius: 9px;
+  width: 100%; height: 44px; margin: 0; appearance: textfield
+}
+#groups .rank-steps input::-webkit-outer-spin-button,
+#groups .rank-steps input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0 }
+#groups .rank-changed input { border-color: #4cae92; background: #152c2a }
+#groups .rank-steps button:nth-child(-n+3) { font-size: 1.2rem }
+#groups .rank-steps button:not(:disabled):hover { border-color: var(--gold); color: var(--gold) }
+#groups .rank-steps button:disabled { opacity: .45 }
+#groups .rank-steps [data-rank=confirm] { color: var(--gold); border-color: #96784d }
+#groups .upgrade-row:has(input:invalid) input { border-color: #ff9283 }
+#groups summary { padding: 7px 0 }
+@media (max-width: 500px) {
+  #groups .upgrade-row label { flex-basis: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 6px }
+  #groups .upgrade-row label small { flex-shrink: 0; max-width: 43%; text-align: right }
+  #groups .rank-steps { flex: 1 1 100%; grid-template-columns: 1fr 1.3fr 1fr 1fr; gap: 6px }
+  #game .filterbar { grid-template-columns: 1fr; gap: 8px }
+  #game .filterbar input, #game .filterbar select { max-width: none; font-size: 1rem }
+  #game .filterbar select { padding-right: 25px }
+}
+/* My Game uses the same draft in import, review and regular editing. */
+#hero.game-heading { max-width:920px; height:auto; min-height:78px; padding:16px 23px; margin:18px auto 14px; gap:4px }
+#hero.game-heading h1 { font-size:1.62rem }
+#game .panel + .panel, #game > #cardFields { margin-top:14px }
+#game #allocation, #game #upgradePanel { padding-bottom:14px }
+#game #buildBasics .basics { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+#buildBasics label, #game #used { font-size:.87rem }
+#allocation #buildBasics .basics { margin-top:0 }
+#allocation .head { margin-top:18px; padding-block:14px 6px; border-top:1px solid var(--line) }
+#game #used.sub { color:var(--mint) }
+#game #used { text-align:right }
+#profileHeading { outline:none }
+#pointRows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 30px }
+.point-row {
+  --accent:#ff8a72;
+  display:grid; grid-template-columns:minmax(0,1fr) 44px 76px 44px;
+  gap:6px; align-items:center; min-height:48px;
+}
+.point-row:nth-child(2) { --accent:#54d6ac }
+.point-row:nth-child(3) { --accent:#65baff }
+.point-row:nth-child(4) { --accent:#ba97ff }
+.point-row:nth-child(5) { --accent:#f6cd65 }
+.point-row:nth-child(6) { --accent:#f598e6 }
+.point-row:nth-child(7) { --accent:#a084d6 }
+.point-row label { font-size:.94rem; cursor:text; margin-right:10px; font-weight:550 }
+.point-row label span { display:block; height:5px; background:#343849; border-radius:4px; margin-top:5px }
+.point-row label i { display:block; height:100%; background:var(--accent); border-radius:inherit }
+.point-row button { background:#252939; border:1px solid #3b4054; border-radius:9px; min-height:42px; font-size:1.17rem; color:var(--soft) }
+.point-row button:disabled { opacity:.45 }
+.point-row button:not(:disabled):hover { color:var(--gold); border-color:currentColor }
+.point-row div { display:flex; align-items:center; position:relative }
+.point-row input { appearance:textfield; text-align:center; font-weight:650; min-height:42px; padding:5px 32px 5px 3px }
+.point-row input::-webkit-outer-spin-button, .point-row input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0 }
+.point-row input:invalid { border-color:#ff9283 }
+.point-row small { position:absolute; right:7px; color:var(--gray); font-size:.79rem; pointer-events:none }
+#minerReadout { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; padding:11px 0; background:var(--inset); border-radius:10px; margin-top:10px; text-align:center; color:var(--soft); font-size:.8rem }
+#minerReadout div + div { border-left:1px solid var(--line) }
+#minerReadout b { display:block; color:var(--mint); font-size:1.05rem; margin-top:2px; overflow-wrap:anywhere }
+#game .access-toggle { min-height:38px; font-size:.88rem; margin-top:8px; gap:9px; color:var(--soft) }
+#game .access-toggle input { margin:0; flex:none }
+#game #capNote { color:var(--gray); font-size:.78rem; margin:0 }
+#game .filterbar { margin-bottom:12px }
+#groups.flat details, #groups.flat .inputs { border:none; margin:0; padding:0 }
+#groups.flat details summary { display:none }
+#noUpgrades { font-size:.92rem; color:var(--mint) }
+#game #max { color:var(--gray); font-size:.84rem }
+#game #max:hover { color:var(--gold) }
+#cardFields > summary, #accountFields > summary { font-weight:620; font-size:1rem; color:var(--text) }
+#profileActions h3 { margin:0 }
+#profileActions div:last-child { display:flex; gap:22px; margin-top:10px }
+#profileActions .sub,#wizardPanel .sub { font-size:.88rem; margin-top:5px }
+#game #gameActions { box-shadow:0 -8px 25px #1011187a; border:1px solid var(--line); bottom:0; flex-wrap:nowrap; gap:14px; padding:9px 12px; padding-bottom:max(9px,env(safe-area-inset-bottom)) }
+#game #gameActions button { min-height:44px; font-size:.94rem; white-space:nowrap }
+#game #gameActions button.primary { padding:0 16px; width:auto; flex:0 0 auto }
+#game #gameActions > :first-child, #game #gameActions #openFields,#game #gameActions #backFiles { margin-right:auto }
+#statusNote { font-size:.83rem; color:var(--mint) }
+#statusNote.changed { color:var(--gold) }
+#game #gameActions #readStats { order:0 }
+#game #accountFields .manual-entry:first-of-type { padding-top:0; border:none }
+#game[data-view=bonuses] #accountFields .manual-entry:first-of-type { margin-top:0 }
+#game .import-path { display:flex; list-style:none; padding:0; margin:0 0 17px; gap:6px; font-size:.88rem; color:var(--gray); font-weight:550 }
+#game .import-path li { padding-bottom:8px; border-bottom:3px solid var(--line); flex:1 }
+#game .import-path li[aria-current] { border-color:var(--gold); color:var(--gold) }
+#game[data-view=bonuses] #wizardSources { border-color:var(--mint); color:var(--mint) }
+#game :is(input,button,select) { scroll-margin-block:20px 110px }
+@media(max-width:779px) {
+  #hero.game-heading { min-height:58px; padding:10px 16px; margin:11px 0 }
+  #hero.game-heading h1 { font-size:1.34rem }
+  #pointRows { grid-template-columns:1fr; gap:1px }
+  #game #buildBasics .basics label { font-size:.8rem }
+  #game #gameActions { gap:8px }
+  #game #gameActions button { font-size:.89rem }
+  #game #gameActions button.primary { padding:0 12px }
+  #game #accountFields .manual-entry .head { display:flex }
+  #game #upgradeCount { font-size:.8rem }
+}
+@media(max-width:380px) {
+  #game #buildBasics .basics label { font-size:.73rem }
+  #game #buildBasics .basics { gap:6px }
+  #game #gameActions { gap:5px; padding-inline:8px }
+  #game #gameActions button { font-size:.83rem }
+  #statusNote { font-size:.75rem }
+  .point-row { grid-template-columns:minmax(0,1fr) 40px 68px 40px; gap:4px }
+  .point-row label { font-size:.82rem; margin-right:4px }
+  .point-row small { right:5px }
+  #minerReadout { font-size:.71rem }
+  #minerReadout b { font-size:.92rem }
+  #game .import-path { font-size:.75rem }
 }

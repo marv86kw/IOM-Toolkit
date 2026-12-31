@@ -44,7 +44,7 @@ export function oddsTable(info, record) {
                 .map((t) => '<td title="' + number(t) + ' ticks">' + formatTicks(t) + '</td>')
                 .join('')
             : '<td class="rare-stage" colspan="3">' +
-              (hits ? 'Only ' + hits + (hits === 1 ? ' hit' : ' hits') : 'Not reached') +
+              (hits ? 'Only ' + hits + (hits === 1 ? ' hit' : ' hits') : 'Not reached in sample') +
               '</td>'
         }
       </tr>`,
@@ -54,7 +54,7 @@ export function oddsTable(info, record) {
     ${sparse ? '<small class="odds-note">Tick estimates need at least 5 hits.</small>' : ''}
     <details><summary>How to read the odds</summary>
       <p>Most likely is the stage where the most digs ended.${info.modes.length > 1 ? ' Tied finishes at ' + info.modes.map((s) => 'S' + s).join(', ') + '.' : ''} Top 10% is the highest stage reached or passed in at least one in ten digs. The peak is the highest result in ${number(info.n)} digs.</p>
-      <p>Per dig shows the chance of reaching that stage or higher. The other columns estimate ticks for at least one hit, starting fresh and restarting automatically. A 90% chance still leaves a 10% chance of missing.</p>
+      <p>Per dig shows the chance of reaching that stage or higher. The other columns estimate ticks for at least one hit, starting fresh. A dig restarts only when stamina runs out. A 90% chance still leaves a 10% chance of missing.</p>
       <p>Each failed dig costs all its ticks. A success counts only up to stage entry. Estimates assume the same build and starting Speed Mod Pool each dig. Long waits are rounded up. Rare results are less certain.</p>
     </details>
   </div>`
@@ -63,24 +63,26 @@ export function oddsTable(info, record) {
 export function stageReport(record, build) {
   const info = build.stageOdds
   const mode = info.modes[0]
+  const peakNote = record > info.peak
+    ? `Your record is ${record-info.peak} ${record-info.peak===1?'stage':'stages'} above this sample. S${info.peak} was the highest of ${number(info.n)} digs. Rare runs can go farther. We need more hits to estimate your odds.`
+    : `The peak is the best of ${number(info.n)} simulated digs. A longer run may reach higher stages.`
   return (
     `<div class="stage-compare push-compare">
     ${tile('Most likely', 'S' + mode + (info.modes.length > 1 ? ' (tie)' : ''), pct(info.modeCount, info.n) + ' finish')}
     ${tile('Top 10%', 'S' + info.top, pct(info.topHits, info.n) + ' reached')}
     ${tile('Sample peak', 'S' + info.peak, number(info.peakHits) + ' of ' + number(info.n))}
     <div class="personal-record"><span>Your record <b>S${record}</b></span><span>${build.wins ? '<b>' + pct(build.wins, info.n) + '</b> to beat it per dig' : 'No breaks in this sample'}</span></div>
-  </div><p class="sub">You can beat the sample peak. It shows the best of ${number(info.n)} simulated digs with this build.</p>` + oddsTable(info, record)
+  </div><p class="sub">${peakNote}</p>` + oddsTable(info, record)
   )
 }
 
 export function recordComparison(record, build) {
   const gap = build.peak - record
-  const beats = number((100 * build.wins) / build.n, 2)
   return (
     '<div class="stage-compare">' +
     tile('Highest stage', number(record), 'Your record') +
     tile('Sample peak', number(build.peak), gap ? signed(gap) + ' vs record' : 'Tied record') +
-    tile('Beat record', beats + '%', number(build.wins) + ' of ' + number(build.n) + ' digs') +
+    tile('Beat record', build.wins ? pct(build.wins, build.n) : 'No hits', number(build.wins) + ' of ' + number(build.n) + ' digs') +
     '</div>'
   )
 }
@@ -92,7 +94,7 @@ export function projections(root, p, r, settings, displayed = r.pick) {
   const efficiency = (row) => row.loot.slice(1).reduce((v, x, i) => v + x * settings.weights[i], 0)
   const goal = r.goal
   const fixed = [
-    ['XP', (row) => row.xpPerRun, symbol('xp'), goal.kind === 'xp'],
+    ['XP', (row) => row.xpPerRun, symbol('xp'), goal.kind === 'xp' || goal.kind === 'blend'],
     ...ores
       .slice(1)
       .map((name, i) => [
@@ -102,7 +104,7 @@ export function projections(root, p, r, settings, displayed = r.pick) {
         goal.kind === 'frag' && goal.index === i + 1,
       ]),
     ['All fragments', (row) => row.loot.reduce((x, y) => x + y, 0), '', false],
-    ['Efficiency', efficiency, '', goal.kind === 'frag' && !goal.index],
+    ['Efficiency', efficiency, '', (goal.kind === 'frag' && !goal.index) || goal.kind === 'blend'],
   ]
   if (goal.kind === 'block')
     fixed.unshift([
