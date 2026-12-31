@@ -1,5 +1,5 @@
 import { unpack } from './dev.js'
-import { matched, methods, types, score, inspect, mean, error } from './lab-core.js'
+import { combinedGains, matched, methods, types, score, inspect, mean, error } from './lab-core.js'
 import { labels } from './pilot-data.js'
 import { externalPins } from './external.js'
 
@@ -208,13 +208,84 @@ function density(row, key) {
   return svg('Simulated ' + axis[key] + ' per window. Observed ' + fmt(a), 326, 343, s)
 }
 
+function explainXP(row) {
+  const trace = row.xpBridge
+  if (!trace)
+    return '<p>This archive predates block tracking. Replay a saved build to see the breakdown.</p>'
+  const blocks = trace.blocks
+    .filter((b) => b.liveCount || b.loboCount)
+    .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+  const sum = (key) => blocks.reduce((s, b) => s + b[key], 0)
+  const signed = (x) => (x >= 0.05 ? '+' : '') + fmt(Math.abs(x) < 0.05 ? 0 : x)
+  const max = Math.max(1, ...blocks.map((b) => Math.abs(b.net)))
+  const line = (b) => {
+    const w = (50 * Math.abs(b.net)) / max
+    return `<div class="lab-effect"><span>${safe(b.label)}</span><div><i style="left:${b.net < 0 ? 50 - w : 50}%;width:${w}%;background:${b.net < 0 ? ink.live : ink.lobo}"></i></div><b>${signed(b.net)}</b></div>`
+  }
+  return `<section class="lab-bridge"><h2>Where the XP gap comes from</h2>
+    <p>Per 1,000 banked seconds, IOM Tools expects <b>${fmt(sum('current'))}</b> XP and both Lobo models expect <b>${fmt(sum('upstream'))}</b>. Each bar shows Lobo minus IOM Tools. Bars on the left mean higher IOM Tools forecasts. Bars on the right mean higher Lobo forecasts.</p>
+    ${blocks.slice(0, 6).map(line).join('')}
+    <p>Switching to the older combat rules changes XP by ${signed(sum('combat'))}. Applying Lobo’s ${fmt(trace.multiplier, 3)}× Gleaming reward at ${pct(100 * trace.chance)} adds ${fmt(sum('gleam'))}. Reward rolls account for the remaining ${signed(sum('rolls'))}.</p>
+    <details><summary>All simulated blocks</summary>
+    ${grid(
+      [
+        'Block',
+        'IOM breaks',
+        'Lobo breaks',
+        'IOM XP',
+        'Lobo XP',
+        'Combat',
+        'Gleaming',
+        'Rolls',
+        'Gap',
+      ],
+      blocks.map((b) => [
+        safe(b.label),
+        fmt(b.liveCount, 2),
+        fmt(b.loboCount, 2),
+        fmt(b.current),
+        fmt(b.upstream),
+        signed(b.combat),
+        signed(b.gleam),
+        signed(b.rolls),
+        signed(b.net),
+      ]),
+    )}
+    <p>Combat includes cooldowns, targeting and crits. The counters show total XP. They cannot identify which blocks paid differently in the actual dig.</p>
+    </details></section>`
+}
+
+function totalsPanel(rows, exact) {
+  const data = combinedGains(rows, exact)
+  if (!data) return ''
+  const { actual, predictions, seconds, count, approx } = data
+  return `<details class="card lab-section" open><summary>XP and fragments over ${fmt(seconds)} banked seconds</summary>
+    <p>${rows.length === 1 ? 'This run includes XP and all fragment types.' : count + ' of ' + rows.length + ' windows have both XP and a full fragment breakdown.'} ${approx ? 'Some counters are rounded.' : ''}</p>
+    ${grid(
+      ['Model', 'XP', 'Fragments', 'XP / frag'],
+      [
+        ['Observed', short(actual.xp), short(actual.fragments), fmt(actual.ratio, 2)],
+        ...methods.map((m) => [
+          model(m),
+          ...['xp', 'fragments', 'ratio'].map((k) => {
+            const n = predictions[m][k]
+            return n == null ? '—' : (k === 'ratio' ? fmt(n, 2) : short(n)) +
+              '<br><small>' + pct(error(n, actual[k]), true) + '</small>'
+          }),
+        ]),
+      ],
+    )}
+    <p>Percentages compare totals with observed gains. If XP and fragments are both high or low while XP per fragment is close, check how many blocks the model clears per second. Opposite errors can cancel across windows.</p>
+  </details>`
+}
+
 function view(root, data, { archived, exact }) {
   const { rows, skips, digs, trials } = data
   if (!rows.length) {
     root.innerHTML = '<p>No eligible runs. ' + skips.map((s) => safe(s.reason)).join(' · ') + '</p>'
     return
   }
-  const options = [['all', 'All ' + rows.length + ' runs']]
+  const options = [['all', rows.length === 1 ? '1 run' : 'All ' + rows.length + ' runs']]
   if (archived) options.push(['long', '60k+ seconds'], ['recent', 'Latest two runs'])
   const builds = new Set(rows.map((r) => r.build))
   if (builds.size > 1)
@@ -252,6 +323,7 @@ function view(root, data, { archived, exact }) {
     </details>`
   const q = (s) => root.querySelector(s)
   const metric = q('#labMetric')
+  if (matched(rows, ['xp'], exact).length) metric.value = 'xp'
   function paint() {
     const group = q('#labGroup').value,
       precise = q('#labExact').checked
@@ -310,7 +382,8 @@ function view(root, data, { archived, exact }) {
           pct(score(xp, m).mape),
         ]),
       )}
-      <p>Bias averages signed errors. Overestimates and underestimates can cancel.</p></section></div>
+      <p>Bias averages signed errors. Choose XP under Expected vs observed to compare individual blocks.</p></section></div>
+    ${totalsPanel(selected, precise)}
     <section class="card lab-section"><h2>Which fragments drift?</h2><p><span class="lab-low">Blue is low</span> · <span class="lab-high">Amber is high</span> · Mean signed error by fragment. L + S is Lobo + SimenB.</p>${heat(selected, precise)}</section>`
     for (const opt of metric.options) opt.disabled = !matched(selected, [opt.value], precise).length
     if (!metric.selectedOptions.length || metric.selectedOptions[0].disabled)
@@ -336,10 +409,11 @@ function view(root, data, { archived, exact }) {
       selector.value = eligible.some((r) => r.id === prior) ? prior : eligible.at(-1).id
       plots.innerHTML =
         scatter(c) +
-        '<p>SD measures the spread of signed percentage errors across runs. All five panels use the same axes.</p><div class="lab-focus"></div>'
+        '<p>SD measures the spread of signed percentage errors across runs. All five panels use the same axes.</p><div class="lab-focus"></div><div class="lab-why"></div>'
       function focus() {
         const row = eligible.find((r) => r.id === selector.value),
           f = row.fields[key]
+        q('.lab-why').innerHTML = key === 'xp' ? explainXP(row) : ''
         q('.lab-focus').innerHTML =
           `<div><h2>What a run can yield</h2><p>White marks the observed gain. Rows show the middle 80% and the share below that gain. Bar heights use the same probability scale.</p>${density(row, key)}</div>
         <div><h2>${axis[key]} · ${safe(row.id)}</h2><p>Observed over ${fmt(row.seconds)} seconds</p><strong class="lab-actual">${f.approx || row.rounded ? '≈' : ''}${fmt(f.actual)}</strong>${grid(

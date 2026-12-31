@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { packet, sample } from './pilot-data.js'
+import { packet, sample, imported } from './pilot-data.js'
+import { demo } from './profile.js'
+import { combinedGains, eligible, methods } from './lab-core.js'
+import { evaluate } from './accuracy.js'
+import { runExperiment } from './experiment.js'
 
 const shots = [
   ['30000', '100m', '100', '2000'],
@@ -33,4 +37,36 @@ test('Different balances and different play conditions do not get merged by bank
   const p = packet({}, [all, other, { ...all, mode: 'slow' }])
   assert.equal(p.pooledByCondition.length, 2)
   assert.equal(p.pooledByCondition[0].displayed.div.samples, 2)
+})
+test('All replay views ignore nested captures without changing the accepted records', () => {
+  const p = demo()
+  const base = imported(JSON.stringify({ format: 'iom-tools/1', profile: p }))
+  const records = [...parts, all].map((w, i) => ({
+    seq: i + 1, date: '2026-01-01', status: 'accepted',
+    submission: { profile: { base }, windows: [w] },
+  }))
+  const copy = structuredClone(records)
+  assert.deepEqual(eligible(records).cases.map((c) => c.seconds), [29000])
+  assert.deepEqual(runExperiment(records, { n: 1 }).windows.map((w) => w.bank), [29000])
+  assert.deepEqual(evaluate(records, 'xp', false).windows.map((w) => w.bank), [29000])
+  assert.deepEqual(records, copy)
+  records.at(-1).submission.profile = { base: { kind: 'game' } }
+  assert.deepEqual(eligible(records).cases.map((c) => c.seconds), [10000, 9000, 10000])
+})
+test('The pooled comparison uses paired totals, with the same precision filter for both metrics', () => {
+  const field = (actual, approx = false) => ({
+    actual, approx, sim: Object.fromEntries(methods.map((m) => [m, actual * 1.25])),
+  })
+  const rows = [
+    { seconds: 5000, fields: { xp: field(100), total: field(10) } },
+    { seconds: 1000, fields: { xp: field(80, true), total: field(5) } },
+    { seconds: 1000, fields: { xp: field(90) } },
+  ]
+  const report = combinedGains(rows)
+  assert.equal(report.count, 2)
+  assert.equal(report.seconds, 6000)
+  assert.equal(report.actual.ratio, 12)
+  assert.equal(report.predictions.live.ratio, 12)
+  assert.equal(combinedGains(rows, true).actual.ratio, 10)
+  assert.equal(combinedGains(rows.slice(1), true), null)
 })

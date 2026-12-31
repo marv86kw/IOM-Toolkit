@@ -190,7 +190,7 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
   )
     return secureResponse({}, 403)
   const action = url.pathname.slice('/api/admin/'.length)
-  const publishing = action === 'dev-put-staging' || action === 'dev-put-benchmark'
+  const publishing = ['dev-put-staging', 'dev-put-benchmark', 'dev-put-study'].includes(action)
   const len = publishing ? 0 : Number(request.headers.get('content-length'))
   const size = action === 'passkey-enroll' ? 16384 : 4096
   if (len > size || !request.body) return secureResponse({}, 413)

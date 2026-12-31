@@ -1,5 +1,5 @@
 // Read-only paired backtests. No submission or stored forecast is ever modified.
-import { buildFor, differences } from './accuracy.js'
+import { buildFor, differences, replayOverlaps } from './accuracy.js'
 import { measures, labels } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { player } from './player.js'
@@ -138,6 +138,7 @@ export function runExperiment(
     cache = new Map(),
     seen = new Set(),
     builds = new Map()
+  const overlaps = replayOverlaps(records, { version, exact })
   let considered = 0
   for (const e of records) {
     if (e.status !== 'accepted') continue
@@ -147,6 +148,7 @@ export function runExperiment(
     for (const [index, w] of entries.entries()) {
       considered++
       try {
+        if (overlaps.has(w)) throw Error('Overlapping capture')
         const bank = w.rows.bank.delta
         if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
         if (!measures.some((k) => w.rows[k]?.delta != null && (k !== 'xp' || w.levelUnchanged)))

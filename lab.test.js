@@ -73,3 +73,23 @@ test('Controlled runs use the same build, simulate partial windows and omit inco
   }
   assert.deepEqual(result.draws.lobo.xp, result.draws.simen.xp)
 })
+
+test('XP attribution adds back to actual Lab forecasts, including rolled rewards', () => {
+  const [c] = eligible([example()]).cases
+  const r = compare(c, { digs: 24, trials: 1, seed: 100001 })
+  const { blocks, bonus } = r.xpBridge
+  assert.equal(blocks.length, 28)
+  const sum = (k) => blocks.reduce((s, b) => s + b[k], 0)
+  const close = (m, n) => assert.ok(Math.abs(m - n) < 1e-5, m + ' != ' + n)
+  const sim = r.fields.xp.sim
+  close(sum('current'), (sim.live * 1000) / r.seconds)
+  close(sum('upstream'), (sim.lobo * 1000) / r.seconds)
+  close(sum('gleam'), (bonus * sim.shared * 1000) / r.seconds)
+  close(sum('combat'), ((sim.shared - sim.live) * 1000) / r.seconds)
+  close(sim.lobo, sim.simen)
+  for (const b of blocks) {
+    close(b.net, b.combat + b.gleam + b.rolls)
+    if (!b.liveCount) assert.equal(b.current, 0)
+    if (!b.loboCount) assert.equal(b.upstream, 0)
+  }
+})

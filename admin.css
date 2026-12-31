@@ -211,6 +211,22 @@ article .message {
 details {
   margin-top: 12px;
 }
+#studyPanel {
+  padding: 0;
+  overflow: hidden;
+}
+#studyPanel summary,
+#study:not(:has(iframe)) {
+  padding: 14px 16px;
+}
+#study iframe {
+  display: block;
+  width: 100%;
+  height: 85vh;
+  height: 85dvh;
+  min-height: 390px;
+  border: 0;
+}
 summary {
   font-weight: 630;
 }

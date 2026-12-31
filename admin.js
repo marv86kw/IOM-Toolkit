@@ -1,7 +1,13 @@
-import { stage } from './dev.js'
+import { stage, study } from './dev.js'
 import { reportView, reviewFlags } from './lab-ui.js'
-let closeReport, closeStage
+let closeReport, closeStage, closeStudy
+function clearStudy() {
+  closeStudy?.()
+  closeStudy = null
+  $('studyPanel').open = false
+}
 function clearPrivateViews() {
+  clearStudy()
   closeReport?.()
   closeStage?.()
   closeReport = closeStage = null
@@ -546,6 +552,10 @@ function select(page, preserve = false) {
   show()
 }
 for (const id in pages) $(id).onclick = () => select(id)
+$('studyPanel').ontoggle = () => {
+  if (!$('studyPanel').open || !token || tab !== 'models') return clearStudy()
+  closeStudy ??= study($('study'), api)
+}
 $('filter').onchange = () => {
   limit = 24
   show()
@@ -776,6 +786,7 @@ function readReport(data, stored) {
   }
 }
 function useReport(report) {
+  clearStudy()
   localReport = report
   practice = false
   $('exact').checked = false
@@ -812,6 +823,7 @@ $('reportFile').onchange = async () => {
 for (const k of ['xp', ...measures.slice(0, -1)]) $('reward').add(new Option(labels[k], k))
 for (const id of ['reward', 'version', 'exact', 'source']) $(id).onchange = analyze
 $('demo').onclick = () => {
+  clearStudy()
   practice = !practice && !localReport
   localReport = null
   resetSource()

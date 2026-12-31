@@ -382,3 +382,94 @@ test('Dev report and staging use the same revocable session, with no arbitrary u
   assert.doesNotMatch(shell.headers.get('Content-Security-Policy'),/allow-same-origin/)
   assert.doesNotMatch(await shell.text(),/owner_dev_artifacts|Dino|benchmark/)
 })
+
+test('The owner can save and reopen only the pinned study until the session is locked', async (t) => {
+  const { login, send } = await setup()
+  const { devPins } = await import('./dev-pins.js')
+  const { unpack } = await import('./dev.js')
+  const { gzipSync } = await import('node:zlib')
+  const { createHash } = await import('node:crypto')
+  const html = '<p>' + Array.from({ length: 3000 }, (_, i) => i).join(' ') + '</p>'
+  const payload = gzipSync(html).toString('base64')
+  assert.ok(payload.length > 4096)
+  const original = devPins.study
+  assert.match(original, /^[A-Za-z0-9+/]{43}=$/)
+  t.after(() => { devPins.study = original })
+  devPins.study = createHash('sha256').update(payload).digest('base64')
+
+  async function checkLocked() {
+    assert.equal((await send('dev-study')).status, 401)
+    assert.equal((await send('dev-put-study', { payload })).status, 401)
+  }
+  await checkLocked()
+  await login()
+  assert.equal((await send('dev-study')).status, 404)
+  assert.equal((await send('dev-put-study', { payload }, 'https://other.invalid')).status, 403)
+  assert.equal((await send('dev-put-study', { payload: 'x'.repeat(950000) })).status, 413)
+  assert.equal((await send('dev-put-study', { payload: 'YWJj' })).status, 422)
+  const write = await send('dev-put-study', { payload })
+  assert.equal(write.status, 200)
+  assert.deepEqual(await write.json(), { saved: true })
+  const read = await send('dev-study')
+  assert.equal(read.status, 200)
+  assert.match(read.headers.get('Cache-Control'), /private, no-store/)
+  assert.deepEqual(await read.json(), { payload })
+  assert.equal(await unpack(async (route, data) => (await send(route, data)).json(), 'study'), html)
+  for (const name of ['staging', 'benchmark']) assert.equal((await send('dev-' + name)).status, 404)
+  devPins.study = original
+  assert.equal((await send('dev-study')).status, 404)
+  await send('lock')
+  await checkLocked()
+})
+
+test('The study frame is isolated and closing it discards late loads and failures', async (t) => {
+  const { study } = await import('./dev.js')
+  const { gzipSync } = await import('node:zlib')
+  const html = '<p>Test study</p>'
+  const payload = gzipSync(html).toString('base64')
+  const mounted = Promise.withResolvers()
+  const messages = []
+  let current
+  const root = {
+    replaceChildren(frame) {
+      current = frame
+      if (frame) mounted.resolve(frame)
+      else this.textContent = ''
+    },
+  }
+  const prior = globalThis.document
+  t.after(() => {
+    if (prior === undefined) delete globalThis.document
+    else globalThis.document = prior
+  })
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'iframe')
+      return {
+        setAttribute(key, value) { this[key] = value },
+        addEventListener(type, handler) { this[type] = handler },
+        contentWindow: { postMessage(value) { messages.push(value) } },
+      }
+    },
+  }
+  const close = study(root, async (name) => {
+    assert.equal(name, 'dev-study')
+    return { payload }
+  })
+  const frame = await mounted.promise
+  assert.equal(frame.src, '/api/dev-frame')
+  assert.equal(frame.sandbox, 'allow-scripts allow-forms allow-downloads')
+  frame.load()
+  close()
+  assert.equal(current, undefined)
+  frame.load()
+  assert.deepEqual(messages, [{ preview: html }])
+
+  const pending = Promise.withResolvers()
+  const cancel = study(root, () => pending.promise)
+  cancel()
+  pending.reject(new Error('Session expired'))
+  await new Promise((done) => setImmediate(done))
+  assert.equal(root.textContent, '')
+  assert.equal(current, undefined)
+})

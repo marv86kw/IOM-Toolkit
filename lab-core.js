@@ -3,11 +3,12 @@ import { prepareLobo, prepareSimen } from './external.js'
 import { prepare as old } from './engine-051.js'
 import { prepare as shared } from './engine-061.js'
 import { prepare as live } from './engine.js'
-import { buildFor, simulateRate, differences } from './accuracy.js'
+import { buildFor, simulateRate, differences, replayOverlaps } from './accuracy.js'
 import { measures } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { Rolls } from './random.js'
 import { player } from './player.js'
+import { blockIDs, ores } from './tables.js'
 import { validate } from './profile.js'
 
 export const engines = {
@@ -66,6 +67,7 @@ export function paths(p, engine, seconds, trials, seed) {
 }
 
 export function eligible(records) {
+  const overlaps = replayOverlaps(records)
   const seen = new Set(),
     builds = new Map(),
     skips = [],
@@ -76,6 +78,7 @@ export function eligible(records) {
     for (const [index, w] of windows.entries()) {
       const id = String(seq) + (windows.length > 1 ? '.' + (index + 1) : '')
       try {
+        if (overlaps.has(w)) throw Error('Overlapping capture')
         const p = buildFor({ submission: { profile, windows: [w] } })
         const seconds = w.rows.bank.delta
         if (!(seconds > 0 && Number.isFinite(seconds))) throw Error('Missing bank spend')
@@ -93,6 +96,45 @@ export function eligible(records) {
   return { cases, skips }
 }
 
+// Accumulate only simulated breaks. No observed per-block history is inferred.
+function captureXP() {
+  const xp = blockIDs.map(() => 0)
+  return {
+    seconds: 0,
+    counts: blockIDs.map(() => 0),
+    xp,
+    collect: (_time, id, reward) => {
+      xp[id] += reward
+    },
+  }
+}
+
+export function xpBridge(p, { live, shared, lobo }) {
+  // The frozen kernel uses the same combat as Lobo with mean XP and no Gleaming.
+  // Apply the adapter's rank conversion only to the Gleaming coefficient.
+  const a = player({ ...p, up: { ...p.up, 46: (p.up[46] || 0) / 3 } })
+  const bonus = Math.min(1, Math.max(0, a.gleam)) * (a.gleamMult - 1)
+  const per = (trace, k, field = 'xp') => (trace[field][k] * 1000) / trace.seconds
+  const blocks = blockIDs.map((key, k) => {
+    const current = per(live, k),
+      reference = per(shared, k),
+      upstream = per(lobo, k)
+    return {
+      key,
+      label: ores[k % 7] + ' T' + (1 + Math.floor(k / 7)),
+      liveCount: per(live, k, 'counts'),
+      loboCount: per(lobo, k, 'counts'),
+      current,
+      upstream,
+      combat: reference - current,
+      gleam: reference * bonus,
+      rolls: upstream - reference * (1 + bonus),
+      net: upstream - current,
+    }
+  })
+  return { blocks, bonus, multiplier: a.gleamMult, chance: a.gleam }
+}
+
 export function compare({ p, w, id, build, seconds }, config, progress = () => {}) {
   const { digs, trials, seed } = config
   if (!Number.isSafeInteger(digs) || digs < 1 || digs > 8192) throw Error('Invalid dig count')
@@ -106,9 +148,10 @@ export function compare({ p, w, id, build, seconds }, config, progress = () => {
     fields: {},
     draws: {},
   }
+  const traces = { live: captureXP(), shared: captureXP(), lobo: captureXP() }
   for (const [model, [engine, average]] of Object.entries(engines)) {
     progress(model)
-    const rates = simulateRate(p, digs, average, undefined, engine)
+    const rates = simulateRate(p, digs, average, undefined, engine, traces[model])
     const gains = differences(w, rates)
     const kinds = types.slice(0, p.asc ? 6 : 5)
     const families = kinds.map((k) => gains.find((g) => g.key === k))
@@ -127,6 +170,7 @@ export function compare({ p, w, id, build, seconds }, config, progress = () => {
     }
     row.draws[model] = paths(p, engine, seconds, trials, seed)
   }
+  if (row.fields.xp) row.xpBridge = xpBridge(p, traces)
   return row
 }
 
@@ -205,4 +249,25 @@ export function inspect(entry) {
       rounded: w.rows.xp?.rateApproximate,
     }
   })
+}
+
+// Compare the same set of complete windows. Totals weight long samples by
+// their actual gains. The XP / fragment ratio cancels the common clock.
+export function combinedGains(rows, exact = false) {
+  const paired = rows.filter((row) => matched([row], ['xp', 'total'], exact).length === 2)
+  if (!paired.length) return null
+  const sum = (fn) => paired.reduce((total, row) => total + fn(row), 0)
+  const totals = (model) => {
+    const value = (field) => model ? field.sim[model] : field.actual
+    const xp = sum((r) => value(r.fields.xp))
+    const fragments = sum((r) => value(r.fields.total))
+    return { xp, fragments, ratio: fragments > 0 ? xp / fragments : null }
+  }
+  return {
+    count: paired.length,
+    seconds: sum((row) => row.seconds),
+    approx: paired.some((r) => r.rounded || r.fields.xp.approx || r.fields.total.approx),
+    actual: totals(),
+    predictions: Object.fromEntries(methods.map((model) => [model, totals(model)])),
+  }
 }

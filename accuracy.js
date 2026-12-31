@@ -2,7 +2,8 @@ import { prepare } from './engine.js'
 import { blockChecks, clockCheck, displayBounds } from './diagnostics.js'
 import { validate } from './profile.js'
 import { player } from './player.js'
-import { number, measures } from './pilot-data.js'
+import { windowKey } from './submission.js'
+import { number, measures, coveredWindows } from './pilot-data.js'
 export const digs = 128
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
 function median(a) {
@@ -44,7 +45,7 @@ export function buildFor(entry) {
 }
 // The simulation clock and the field clock are distinct. Only compare rates.
 // Carry banked speed through dig resets, never infer a hit count from the bank.
-export function simulateRate(p, n = digs, averageRewards = true, options, engine = prepare) {
+export function simulateRate(p, n = digs, averageRewards = true, options, engine = prepare, trace) {
   let speed = p.speed,
     seconds = 0
   const sums = Object.fromEntries(measures.map((k) => [k, 0]))
@@ -52,7 +53,11 @@ export function simulateRate(p, n = digs, averageRewards = true, options, engine
     run = engine(state, state.stats, averageRewards, options)
   for (let i = 0; i < n; i++) {
     state.speed = speed
-    const result = run(170000 + i)
+    const result = run(170000 + i, undefined, trace?.collect)
+    if (trace) {
+      result.counts.forEach((n, k) => (trace.counts[k] += n))
+      trace.seconds += result.seconds
+    }
     speed = result.speed
     seconds += result.seconds
     sums.xp += result.xp
@@ -182,6 +187,47 @@ export function predictionSource(w) {
   const f = w.forecast
   return f ? f.source + ' ' + f.version : ''
 }
+// Ignore invalid builds here so a reader-only submission cannot displace a
+// valid replay. The caller still reports each validation error as usual.
+export function replayOverlaps(records, { version, exact, source } = {}) {
+  const groups = new Map()
+  for (const { status, submission } of records) {
+    if (status !== 'accepted') continue
+    const { profile, windows } = submission
+    const v = profile.version || 'Unknown'
+    if (version && v !== version) continue
+    for (const w of windows) {
+      if (source && predictionSource(w) !== source) continue
+      if (!w?.rows?.bank?.before || !w.rows.bank.after || w.rows.bank.abbreviated) continue
+      if (!measures.some((k) =>
+        w.rows[k]?.delta != null &&
+        (k !== 'xp' || w.levelUnchanged) &&
+        (!exact || !w.rows[k].rateApproximate)
+      )) continue
+      let p
+      try {
+        p = buildFor({ submission: { profile, windows: [w] } })
+      } catch {
+        continue
+      }
+      const key = JSON.stringify([v, { ...p, speed: 0 }])
+      if (!groups.has(key)) groups.set(key, new Map())
+      // The normal duplicate check handles exact retries separately.
+      const group = groups.get(key)
+      const capture = windowKey(w)
+      if (!group.has(capture)) group.set(capture, [])
+      group.get(capture).push(w)
+    }
+  }
+  const skipped = new Set()
+  for (const group of groups.values()) {
+    const distinct = Array.from(group.values(), (copies) => copies[0])
+    for (const w of coveredWindows(distinct))
+      for (const copy of group.get(windowKey(w))) skipped.add(copy)
+  }
+  return skipped
+}
+
 export function evaluate(
   records,
   target,
@@ -192,6 +238,7 @@ export function evaluate(
   cache = new Map(),
 ) {
   const savedSource = source && source !== 'raw' && source !== 'stacked'
+  const overlaps = replayOverlaps(records, { version, exact, source: savedSource ? source : '' })
   const skip = {},
     rows = [],
     windows = [],
@@ -206,6 +253,7 @@ export function evaluate(
     if (version && version !== v) continue
     if (savedSource && predictionSource(w) !== source) continue
     try {
+      if (overlaps.has(w)) throw Error('Overlapping capture')
       const bank = w.rows.bank.delta
       if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
       const available = measures.filter(

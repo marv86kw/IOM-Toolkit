@@ -13,7 +13,7 @@ for (const file of files.split(' ')) {
   // Refresh the whole module graph together when the beta version changes.
   if (/\.(html|js)$/.test(file)) {
     const tagged = content.replace(/(['"])(\.?\/[a-z0-9-]+\.(?:js|css))\1/gi,
-      (_, quote, asset) => quote + asset + '?v=' + toolkitVersion + (/^(admin|dev|lab-|external|engine-051)/.test(file) ? '-dev1' : '') + quote)
+      (_, quote, asset) => quote + asset + '?v=' + toolkitVersion + (/^(admin|dev|lab-|external|engine-051)/.test(file) ? '-dev2' : '') + quote)
     writeFileSync(out+'/'+file,tagged)
   } else copyFileSync(path,out+'/'+file)
 }

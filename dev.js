@@ -5,15 +5,22 @@ export async function unpack(api, name) {
   return new Response(decoded).text()
 }
 export function stage(root, api) {
+  return mountFrame(root, api, 'staging')
+}
+export function study(root, api) {
+  return mountFrame(root, api, 'study')
+}
+function mountFrame(root, api, name) {
+  const report = name === 'study'
   let active = true
   async function open() {
-    root.textContent = 'Opening the private preview…'
+    root.textContent = report ? 'Opening the study…' : 'Opening the private preview…'
     try {
-      const preview = await unpack(api, 'staging')
+      const preview = await unpack(api, name)
       if (!active) return
       const frame = document.createElement('iframe')
       frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads')
-      frame.title = 'Private simulator preview'
+      frame.title = report ? 'Model Lab simulation study' : 'Private simulator preview'
       frame.addEventListener(
         'load',
         () => {
@@ -24,7 +31,10 @@ export function stage(root, api) {
       frame.src = '/api/dev-frame'
       root.replaceChildren(frame)
     } catch {
-      if (active) root.textContent = 'Preview unavailable. Refresh to retry.'
+      if (active)
+        root.textContent = report
+          ? 'Study unavailable. Close and reopen this panel to retry.'
+          : 'Preview unavailable. Refresh to retry.'
     }
   }
   open()
