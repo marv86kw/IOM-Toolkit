@@ -144,3 +144,14 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Rank builds by a weighted mix of Archaeology XP and fragments. Show both changes and include the current record in the stage breakdown even when it exceeds the sample peak.
 - Start new profiles in the import wizard. Open saved profiles on stat points and unfinished upgrades. Keep draft readings through review and improve recognition of partial inputs.
 - Check maximum stamina before attaching a saved build to a Digsite pair. Flag overlapping captures and avoid counting shared time twice in the local Test data report.
+
+## v0.7.1
+
+**Dino Quest in the optimizer** · 31 Dec 2026
+
+- Add Dino Quest as the sixth optimizer goal. Reuse My Game, the search controls, stat bars, copy and undo. Move optional rank and idol fields below the results.
+- Group identical stat splits in both build and finish estimates. Show quest XP per 1,000 ticks, stages cleared per dig and ticks per dig together.
+- Replace planning instructions with field labels, an XP balance and a shortcut to the first missing idol level. Read existing saved plans and mark inferred idol slots for review.
+- Tag new feedback from the Dino goal as Dino. Keep existing submissions, privacy settings, search and combat rules unchanged.
+- Preserve entered progress when the imported Dino rank stays the same. Let players cancel a search even with an incomplete form.
+- Shorten My Game and feedback prompts. Rename the two-screenshot comparison to Compare with a run.

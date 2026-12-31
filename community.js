@@ -3,7 +3,8 @@ import { cleanFeedback, discordName, feedbackLimit, toolkitVersion } from './com
 function pageName() {
   if (document.getElementById('captures')) return 'Test data'
   if (document.getElementById('creditsList')) return 'Thank you'
-  return { '#game': 'My Game', '#planner': 'Planner' }[location.hash] || 'Archaeology'
+  if (!document.getElementById('optimizer')?.hidden && document.querySelector('[data-kind="dino"][aria-pressed="true"]')) return 'Dino'
+  return { '#dino': 'Dino', '#game': 'My Game', '#planner': 'Planner' }[location.hash] || 'Archaeology'
 }
 
 const feedback = document.getElementById('feedback')
@@ -89,7 +90,7 @@ function openFeedback() {
       <label for="noteUser">Discord username <small>Optional</small></label>
       <input id="noteUser" class="discord-field" type="text" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="33">
       <label class="credit-toggle" hidden><input type="checkbox" id="noteCredit">List my username on the Thank you page after review.</label>
-      <p class="note-caption">Sent privately with the page name (${area}). Leave out personal details and game exports.</p>
+      <p class="note-caption">Private · ${area}. Omit personal details and saves.</p>
       <div class="note-error" role="alert"></div>
       <button class="primary" type="submit">Send feedback</button>
     </form>`
@@ -113,8 +114,8 @@ function openFeedback() {
     form.querySelector('#noteCount').textContent = message.value.length + ' / ' + feedbackLimit
     message.placeholder = {
       bug: 'What did you try? What happened instead?',
-      feedback: 'What worked well or felt confusing?',
-      idea: 'What would make this tool more useful?',
+      feedback: 'What would you change?',
+      idea: 'What would you add?',
     }[kind]
     send.textContent = { bug: 'Send bug report', feedback: 'Send feedback', idea: 'Send idea' }[
       kind
@@ -164,9 +165,9 @@ function openFeedback() {
       if (res.status === 429) throw Error('busy')
       if (res.status !== 202 || !(await res.json()).received) throw Error('receipt')
       form.innerHTML =
-        '<h3>Thanks for helping.</h3><p class="note-caption">Your message is in the private review queue.' +
-        (payload.publish ? ' Your credit request is included.' : '') +
-        '</p><button type="button" class="primary">Done</button>'
+        '<h3>Feedback sent</h3>' +
+        (payload.publish ? '<p class="note-caption">Credit requested</p>' : '') +
+        '<button type="button" class="primary">Done</button>'
       form.querySelector('button').onclick = close.onclick
       form.querySelector('button').focus()
     } catch (err) {

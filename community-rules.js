@@ -1,7 +1,7 @@
 // Shared by the feedback form and Worker. Public credit is a separate choice.
 export const feedbackLimit = 800
 export const feedbackKinds = ['bug', 'feedback', 'idea']
-export const feedbackAreas = ['Archaeology', 'Planner', 'My Game', 'Test data', 'Thank you']
+export const feedbackAreas = ['Archaeology', 'Dino', 'Planner', 'My Game', 'Test data', 'Thank you']
 
 export function discordName(value) {
   if (typeof value !== 'string') throw Error('Enter your Discord username.')
@@ -46,7 +46,7 @@ export function cleanFeedback(data) {
 }
 
 // Ratings use a new random ID for each wizard, never a player or device ID.
-export const toolkitVersion = 'v0.7.0'
+export const toolkitVersion = 'v0.7.1'
 export const ratingReasons = {
   stats: 'Stat readings',
   cards: 'Block cards',

@@ -243,11 +243,10 @@ export function editor(
     if (!editing || was !== 'edit') $('accountFields').open = !editing
     $('cardFields').hidden = !editing
     $('profileActions').hidden = !editing
-    $('bonusIntro').hidden = view !== 'bonuses'
     const step = $(importing ? 'wizardSources' : 'wizardBonuses')
     $(importing ? 'wizardBonuses' : 'wizardSources').removeAttribute('aria-current')
     step.setAttribute('aria-current', 'step')
-    $('importTitleMain').textContent = importing ? 'Import game data' : 'Check your bonuses'
+    $('importTitleMain').textContent = importing ? 'Import game data' : 'Account bonuses'
     $('cancel').hidden = !editing
     $('openFields').hidden = !importing
     $('backFiles').hidden = view !== 'bonuses'
@@ -602,9 +601,7 @@ export function editor(
       '<section class="panel edit import-panel" id="wizardPanel">' +
       '<ol class="import-path" aria-label="Game setup"><li id="wizardSources">1. Import</li><li id="wizardBonuses">2. Bonuses</li><li>3. Review</li></ol>' +
       '<h2 id="importTitleMain" tabindex="-1"></h2>' +
-      '<p id="bonusIntro" class="sub">Check what the export left out. You’ll review stat points and upgrades next.</p>' +
       '<div id="sources">' +
-      '<p class="sub">' + (existing ? 'Update only what changed. Your saved build stays in place until you save.' : 'Start with a game export or a screenshot. You can fill in missing details by hand.') + '</p>' +
       '<div class="intake-tiles" id="myUploads"></div>' +
       '<div class="card-corrections"><button type="button" class="outlined" id="editCards">Edit card grades</button>' +
       '<p class="intake-lead" id="draftTip" role="status"></p></div>' +

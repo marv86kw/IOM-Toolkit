@@ -46,7 +46,7 @@ For a deployment, bind a dedicated private Workers KV namespace as `DEBUG_CROPS`
 
 ## Compare a dig
 
-After a search, select **How close was your sim?** and choose the split you actually used. Add a Digsite screenshot before and after spending about 20K banked seconds in rabbit mode. Stay at the same Arch level and avoid manual taps, upgrades and purchases. You can start mid-dig.
+After a search, select **Compare with a run** and choose the split you actually used. Add a Digsite screenshot before and after spending about 20K banked seconds in rabbit mode. Stay at the same Arch level and avoid manual taps, upgrades and purchases. You can start mid-dig.
 
 The comparison scales your search's final XP and fragment rates to the net banked seconds spent. Without a search it replays your saved build for 128 digs with expected XP and fragment rewards. Gleaming increases fragments only. Positive error means the model predicted too much. A pair of screenshots cannot establish the highest stage reached between them.
 

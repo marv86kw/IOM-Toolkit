@@ -55,7 +55,7 @@ export function comparisonLabel(profile) {
       : draft.readings.before
         ? 'Add your after screenshot'
         : 'Add your before screenshot'
-    : 'Add before and after shots to check XP and fragments'
+    : 'Before and after screenshots'
   for (const label of document.querySelectorAll('#compareDig small, #checkBuild small'))
     label.textContent = message
 }
@@ -122,7 +122,7 @@ function report(view, rates, prediction, bands) {
 }
 
 export function openComparison({ profile, result, displayed, applied, modal }) {
-  const title = 'How close was your sim?'
+  const title = 'Compare with a run'
   const dialog = document.getElementById('dialog')
   if (!own(profile) || profile.pending?.length) {
     modal(

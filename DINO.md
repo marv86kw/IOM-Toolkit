@@ -2,15 +2,11 @@
 
 Players asked how long a stat split would take to finish Dino and all idols, and whether shorter digs could earn more quest XP. Digs reset when stamina runs out. The two searches compare natural dig lengths across stat splits.
 
-## Try it
+## Optimizer
 
-1. Open the optimizer and choose **Dino XP & idol times**.
-2. Enter a legal stat split. **Simulate my split only** measures it directly. **Find best Dino build** also searches for quest XP per 1,000 attack ticks and for mean stages cleared per dig.
-3. Enter the Dino quest rank, current XP within that rank and hourly income. Select the unit shown on your income sheet. Check **D10 T2** for rank 11. Enter an exact next rank XP total if available. An active Polychrome Buns bonus cuts the base rank 11 target of 330,270 XP to an estimated 317,059. The rounded display of 317k is consistent with that estimate. Select the rank whose idol caps you want to reach.
-4. Paste a game export under **Import idol counts** or fill the owned levels by rarity. Check counts and spendable balances. Blank levels leave the relevant budget pending. A zero means none owned.
-5. Select each result to compare the XP rate, fragment mix, wait for each rank and the resource that sets your finish time. Changing the income, rank or inventory updates the times without rerunning combat. Changing stats or sample size requires a new run.
+Select **Dino Quest** in Archaeology. **Find Dino build** compares the current allocation with the quest and stage candidates. **Test current build** measures only the saved allocation. The six goals share the same My Game profile. The old Dino link selects this goal.
 
-The planner keeps the miner's combat bonuses fixed. Editing the inventory changes the budget. For new bonuses, update the build in My Game first. With a personal build, **Save Dino inputs** restores a separate scenario in the same browser. It keeps your split, income, quest, idol and balance inputs while your imported progress matches. It skips the pasted JSON. Example changes stay in memory. The standard game import and backup retain an optional array of idol counts locally. Community samples keep their original fields.
+**Quest progress** under the result holds the current rank, XP, next rank cost, target and hourly income. **Idol budget** uses imported levels and fragment balances. Blank idol levels leave costs pending. Editing a plan updates the estimates locally without changing combat stats. **Save plan** stores the fields separately in the browser. Existing plans load when the underlying profile still matches. The pasted export is never saved in the plan.
 
 ## How to read the results
 

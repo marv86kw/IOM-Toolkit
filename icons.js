@@ -28,6 +28,7 @@ const art = {
   block:
     '<path fill="#3b957f" d="m1 8 21-6 8 27-21 7Z"/><rect x="10" y="5" width="25" height="32" rx="4" fill="#6ce0b8" stroke="#143639" stroke-width="2"/><rect x="14" y="9" width="17" height="24" rx="2" fill="#236c64"/><path fill="#b1ffe5" d="m22 12 6 7-6 7-5-7Z"/><path fill="#5bc29b" d="m22 12 6 7-6 7Z"/><path d="M18 29h9" stroke="#a4f7cc" stroke-width="2"/>',
 }
+art.dino = '<g shape-rendering="crispEdges"><path fill="#60cea0" d="M19 4h15v3h4v10H23v4h7v3h-7v4h-4v7h-6v-6H8v-4H5v-5H2V10h3v5h4v3h6v-5h4z"/><path fill="#b4ed9b" d="M19 4h15v3H22v6h-3zm-4 14v5H9v-3H5v-5h4v3z"/><path fill="#328675" d="M34 11h4v4H24v2h-4v4h3v7h-4v-5h-4v-3h5v-6h14zM8 25h6v4h-3v5H6v-3h2z"/><path fill="#f6de86" d="M15 9h4v4h-4zm-4 4h4v4h-4zm5 10h4v5h-6v-2h2z"/><path fill="#101119" d="M25 8h4v4h-4zm3 7h10v2H28z"/><path fill="#fff6c9" d="M29 17h3v2h-3zm5 0h3v2h-3zM17 32h5v3h-5z"/></g>'
 art.blend = '<g transform="translate(0 3) scale(.72)">' + art.xp + '</g><g transform="translate(15 10) scale(.73)">' + art.frag + '</g>'
 export const symbol = (key) =>
   '<svg class="gem" aria-hidden="true" viewBox="0 0 40 40">' + art[key] + '</svg>'

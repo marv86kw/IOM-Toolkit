@@ -6,7 +6,7 @@ import { loadProfile, saveProfile } from './saved.js'
 import { unit as objectiveName, target, iterations, maxSimulations } from './scoring.js'
 import { getPreferences, advanced, rememberSettings } from './settings.js'
 import { projections, recordComparison, stageReport } from './projections.js'
-import { dinoView } from './dino-view.js'
+import { dinoView, dinoWorker } from './dino-view.js'
 import { planner } from './plan-view.js'
 import { player, budget, caps } from './player.js'
 import { blockRange } from './engine.js'
@@ -17,6 +17,7 @@ import { keys, names, ores, blockIDs } from './tables.js'
 const $ = (id) => document.getElementById(id)
 const number = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
 const label = { push: 'Stage push', xp: 'XP', frag: 'Fragments', block: 'Cards & shards', blend: 'XP + fragments' }
+const choices = { frag: 'Fragments', xp: 'XP', blend: 'Blend', push: 'Stage', block: 'Blocks', dino: 'Dino Quest' }
 const colors = ['#ff8a72', '#54d6ac', '#65baff', '#ba97ff', '#f6cd65', '#f598e6', '#a084d6']
 const tier = (i) => 1 + Math.floor(i / 7)
 function blockLabel(i) {
@@ -36,16 +37,18 @@ let p = loaded.profile,
   preferences = getPreferences()
 const goal = { frag: 0, block: 12 }
 const historyByGoal = new Map()
-const activeGoal = () => target(kind, goal[kind], preferences)
+const activeGoal = () => kind === 'dino' ? { kind } : target(kind, goal[kind], preferences)
 const resultKey = () => JSON.stringify(activeGoal())
 let displayedBuild, appliedBuild
 $('compareDig').onclick = () => openComparison({
-  profile: p, result: historyByGoal.get(resultKey()), displayed: displayedBuild,
+  profile: p, result: kind === 'dino' ? null : historyByGoal.get(resultKey()), displayed: displayedBuild,
   applied: appliedBuild, modal,
 })
 function showCurrent() {
   const answer = historyByGoal.get(resultKey())
-  if (answer) results(answer)
+  if (kind === 'dino' && answer) {
+    dinoView($('out'), p, answer, {bars, icon, apply: useBuild, copy: copyDino})
+  } else if (answer) results(answer)
   else idle()
 }
 function notify(text) {
@@ -234,11 +237,15 @@ function route() {
   }
   exitPlanner?.()
   exitPlanner = null
-  const dino = location.hash === '#dino'
+  // Old quest links open the same optimizer, including after a My Game edit.
+  if (location.hash === '#dino') {
+    kind = 'dino'
+    history.replaceState(history.state, '', '#optimizer')
+  }
   const planning = location.hash === '#planner'
   const game = location.hash === '#game'
   if (worker) stop()
-  if ((planning || dino || game) && temporaryBasis) {
+  if ((planning || game) && temporaryBasis) {
     preferences = { ...preferences, basis: temporaryBasis }
     temporaryBasis = null
   }
@@ -247,15 +254,12 @@ function route() {
   $('navOpt').classList.toggle('active', !game && !planning)
   $('navPlan').classList.toggle('active', planning)
   $('planner').hidden = !planning
-  $('optimizer').hidden = game || planning || dino
-  $('dino').hidden = !dino
-  $('hero').hidden = dino
+  $('optimizer').hidden = game || planning
   $('game').hidden = !game
   if (game) edit(p)
-  else if (dino) exitPlanner = dinoView($('dino'), p)
   else if (planning) {
     exitPlanner = planner($('planner'), p, {
-      kind,
+      kind: kind === 'dino' ? 'push' : kind,
       goal,
       label,
       notify,
@@ -311,8 +315,29 @@ $('import').onclick = () => {
     gameEditor?.startImport()
   }
 }
+const dinoDigs = {quick:250, normal:600, deep:2000}
+const sampleSettings = {normal: {mode: 'normal', n: 1000}, dino: {mode: 'normal', n: 600}}
+let activeSamples = 'normal'
 function controls() {
-  $('modes').innerHTML = Object.keys(label)
+  const quest = kind === 'dino'
+  const group = quest ? 'dino' : 'normal'
+  if (group !== activeSamples) {
+    sampleSettings[activeSamples] = {mode, n: $('iterations').value}
+    activeSamples = group
+    const limit = quest ? 10000 : 20000
+    $('iterations').max = $('precision').max = limit
+    $('maxSamples').textContent = number(limit)
+    $('depthTitle').textContent = quest ? 'Verification' : 'Search depth'
+    document.querySelector('label[for=iterations]').textContent = quest ? 'Digs per build' : 'Iterations per final build'
+    mode = sampleSettings[group].mode
+    for (const b of $('depth').children) b.setAttribute('aria-pressed', b.dataset.mode === mode)
+    setSamples(sampleSettings[group].n === '' ? '' : +sampleSettings[group].n)
+  }
+  $('advanced').hidden = quest
+  $('dn-quick').hidden = !quest
+  $('run').innerHTML = icon('play') + (quest ? 'Find Dino build' : 'Find best build')
+
+  $('modes').innerHTML = Object.keys(choices)
     .map(
       (k) =>
         '<button data-kind="' +
@@ -321,7 +346,7 @@ function controls() {
         (k === kind) +
         '">' +
         symbol(k) +
-        label[k] +
+        choices[k] +
         '</button>',
     )
     .join('')
@@ -401,9 +426,10 @@ function controls() {
 }
 $('modes').onclick = (e) => {
   const btn = e.target.closest('button')
-  if (btn) {
+  if (btn && !worker && btn.dataset.kind !== kind) {
     kind = btn.dataset.kind
     controls()
+    $('modes').querySelector('[aria-pressed=true]').focus({preventScroll:true})
     showCurrent()
   }
 }
@@ -411,22 +437,22 @@ $('depth').onclick = (e) => {
   const btn = e.target.closest('button')
   if (!btn) return
   mode = btn.dataset.mode
-  setSamples(iterations[mode])
+  setSamples((kind === 'dino' ? dinoDigs : iterations)[mode])
   for (const b of $('depth').children) b.setAttribute('aria-pressed', b === btn)
 }
 const unit = () => objectiveName(activeGoal())
 function setSamples(value, typing = false) {
   if (!typing) $('iterations').value = value
-  if (!(value >= 100 && value <= 20000 && Number.isInteger(value))) {
-    $('samplePlan').textContent = 'Use 100–20,000'
+  if (!(value >= 100 && value <= +$('iterations').max && Number.isInteger(value))) {
+    $('samplePlan').textContent = '100 to ' + $('maxSamples').textContent
     return
   }
   $('precision').value = value
-  $('samplePlan').textContent = 'Up to ' + number(maxSimulations(mode, value)) + ' simulations'
+  $('samplePlan').textContent = kind === 'dino' ? '' : 'Up to ' + number(maxSimulations(mode, value)) + ' simulations'
 }
 $('iterations').oninput = (e) => setSamples(+e.target.value, true)
 $('precision').oninput = (e) => setSamples(+e.target.value)
-setSamples(iterations[mode])
+setSamples((kind === 'dino' ? dinoDigs : iterations)[mode])
 $('advanced').onclick = () =>
   advanced(preferences, p.asc, modal, notify, (next) => {
     temporaryBasis = null
@@ -510,7 +536,7 @@ function lock(running) {
     '#controls button:not(#run),#controls input,#controls select,#import',
   ))
     el.disabled = running
-  $('run').innerHTML = running ? 'Stop search' : icon('play') + 'Find best build'
+  $('run').innerHTML = running ? 'Stop search' : icon('play') + (kind === 'dino' ? 'Find Dino build' : 'Find best build')
   $('run').classList.toggle('stop', running)
 }
 function stop() {
@@ -656,7 +682,7 @@ function results(r) {
       : '') +
     '<section id="projected"></section>' +
     '<button id="checkBuild" aria-haspopup="dialog" type="button">' + icon('upload') +
-    '<span><b>How close was your sim?</b><small></small></span><span aria-hidden="true">›</span></button>' +
+    '<span><b>Compare with a run</b><small></small></span><span aria-hidden="true">›</span></button>' +
     '<details><summary>Search details</summary><p class="sub">Approx. 95% range for the change &nbsp; ' +
     change(r.delta - r.margin) +
     ' to ' +
@@ -747,38 +773,43 @@ function results(r) {
       modal('Copy build', '<textarea readonly>' + line + '</textarea>')
     }
   }
-  if ($('use'))
-    $('use').onclick = () => {
-      const old = p
-      if (!persist({ ...p, ...(p.source === 'Example' ? {source: 'Manual', exampleBuild: true} : {}), stats: b.stats })) return
-      appliedBuild = b
-      header()
-      controls()
-      idle()
-      $('out').insertAdjacentHTML(
-        'beforeend',
-        '<button id="undo" class="quiet">' + icon('undo') + 'Undo</button>',
-      )
-      $('undo').onclick = () => {
-        if (!persist(old)) return
-        header()
-        controls()
-        idle()
-      }
-    }
+  if ($('use')) $('use').onclick = () => useBuild(b.stats, b)
 }
+function useBuild(stats, prediction = null) {
+  const old = p
+  if (!persist({ ...p, ...(p.source === 'Example' ? {source: 'Manual', exampleBuild: true} : {}), stats })) return
+  appliedBuild = prediction
+  header()
+  controls()
+  idle()
+  $('out').insertAdjacentHTML('beforeend','<button id="undo" class="quiet">' + icon('undo') + 'Undo</button>')
+  $('undo').onclick = () => {
+    if (!persist(old)) return
+    header()
+    controls()
+    idle()
+  }
+}
+async function copyDino(row) {
+  const line = 'Dino Quest · ' + row.stats.filter((v,i)=>caps(p)[i]).join('/') + ' · ' + number(row.rate,3) + ' XP / 1k ticks'
+  try { await navigator.clipboard.writeText(line); notify('Build copied') }
+  catch { modal('Copy build', '<textarea readonly></textarea>'); $('sheet').querySelector('textarea').value=line }
+}
+$('dn-quick').onclick = () => runSearch(21670, true)
 $('run').onclick = () => runSearch(27013)
-function runSearch(seed) {
+function runSearch(seed, only = false) {
   if (worker) {
     stop()
     return
   }
   if (!$('iterations').reportValidity()) return
   try {
-    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+    const quest = kind === 'dino'
+    worker = quest ? dinoWorker() : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
     const current = worker
     worker.onmessage = ({ data }) => {
       if (current !== worker) return
+      if (data.status) { $('dn-phase').textContent = data.status; return }
       if (data.progress) return progress(data.progress)
       if (data.error) {
         stop()
@@ -790,9 +821,10 @@ function runSearch(seed) {
       clearInterval(timer)
       lock(false)
       data.result.duration = ((performance.now() - started) / 1000).toFixed(1)
-      saveBaseline(p, baselineOf(data.result, p))
+      if (!quest) saveBaseline(p, baselineOf(data.result, p))
       historyByGoal.set(resultKey(), data.result)
-      results(data.result)
+      showCurrent()
+      if (quest && window.innerWidth < 780) $('out').scrollIntoView({block:'start'})
     }
     worker.onerror = () => {
       if (current === worker) {
@@ -801,9 +833,14 @@ function runSearch(seed) {
       }
     }
     lock(true)
-    searchView()
+    if (quest) {
+      $('out').innerHTML = '<div class="head"><h2>Dino Quest</h2><span id="time" class="sub"></span></div><progress class="dn-progress"></progress><div role="status" id="dn-phase">Simulating digs</div>'
+      started = performance.now()
+      clock()
+      timer = setInterval(clock, 100)
+    } else searchView()
     if (window.innerWidth < 780) $('run').scrollIntoView({ block: 'start', behavior: 'smooth' })
-    worker.postMessage({
+    worker.postMessage(quest ? { profile:p, only, n:Number($('iterations').value), seed:21670 } : {
       profile: p,
       goal: activeGoal(),
       iterations: Number($('iterations').value),

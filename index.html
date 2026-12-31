@@ -50,9 +50,8 @@
           </div>
           <div class="modes" id="modes"></div>
           <div id="target"></div>
-          <a class="dn-link" href="#dino">Dino XP &amp; idol times <span aria-hidden="true">→</span></a>
           <fieldset class="depth">
-            <legend>Search depth</legend>
+            <legend id="depthTitle">Search depth</legend>
             <div class="tabs" id="depth">
               <button data-mode="quick">Quick</button
               ><button data-mode="normal" aria-pressed="true">Balanced</button
@@ -83,19 +82,19 @@
               value="1000"
             />
             <div class="head">
-              <small>100</small><small id="samplePlan"></small><small>20,000</small>
+              <small>100</small><small id="samplePlan"></small><small id="maxSamples">20,000</small>
             </div>
           </div>
           <button class="primary full" id="run"><i data-icon="play"></i>Find best build</button>
+          <button id="dn-quick" type="button" class="quiet full" hidden>Test current build</button>
           <button id="compareDig" aria-haspopup="dialog" type="button">
             <i data-icon="upload"></i>
-            <span><b>How close was your sim?</b><small>Compare two Digsite screenshots</small></span>
+            <span><b>Compare with a run</b><small>Before and after screenshots</small></span>
             <span aria-hidden="true">›</span>
           </button>
         </section>
         <section id="out" class="panel"></section>
       </div>
-      <div id="dino" hidden></div>
       <div id="planner" hidden></div>
       <form id="game" hidden></form>
       <footer class="community-footer"><button id="feedback" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 13h7"/></svg>Feedback</button><a href="./thanks">Thank you</a><div class="foot-info"><span>Independent fan tool · Beta</span><button id="about">Model &amp; credits</button></div></footer>
