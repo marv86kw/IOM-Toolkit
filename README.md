@@ -38,6 +38,12 @@ The mixed score uses the weighted geometric mean of the two total rewards divide
 
 Full screenshots and game exports stay in your browser. Sharing reviewed test data, feedback or corrections is optional.
 
+## Optional import debugging
+
+Full screenshots and exports stay local. My Game can offer a single crop when a player fixes a recognized row or slot. A player sees the actual crop, field and change before choosing whether to share it. Sharing requires a separate checkbox and **Send this crop**. Accepting the value or leaving review drops the temporary pixels. Numeric feedback and training submissions have separate controls and never attach images.
+
+For a deployment, bind a dedicated private Workers KV namespace as `DEBUG_CROPS` alongside the existing D1 database. With the binding absent the endpoint refuses uploads. Each KV value contains one normalized RGB tile, its field and correction, tool version and expiry. It expires after 72 hours. D1 holds only an opaque ID, times and state. **Feedback → Temporary import crops → Reviewed · delete** revokes access before deleting the KV value. A failed delete stays inaccessible and can be retried. The owner queue needs an authenticated owner session. Never use a public namespace or log request bodies.
+
 ## Compare a dig
 
 After a search, select **How close was your sim?** and choose the split you actually used. Add a Digsite screenshot before and after spending about 20K banked seconds in rabbit mode. Stay at the same Arch level and avoid manual taps, upgrades and purchases. You can start mid-dig.

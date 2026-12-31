@@ -1,3 +1,4 @@
+import { reviewInbox } from './crop-ui.js'
 import { stage, study } from './dev.js'
 import { reportView, reviewFlags } from './lab-ui.js'
 let closeReport, closeStage, closeStudy
@@ -442,6 +443,7 @@ async function load() {
     inbox = { feedback, samples }
     showRatings(summary?.rows)
     showCorrections(corrections)
+    if (!practice) reviewInbox(ratings,api)
     const first = $('desk').hidden
     const viewingSaved = ownerReport && localReport === ownerReport
     let problem = !saved

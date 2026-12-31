@@ -14,7 +14,7 @@ export function gray(data) {
     out[i] = Math.round(0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2])
   return out
 }
-export const statsFrom = (data) => scanPanel(gray(data), !!data.cardHeading)
+export const statsFrom = (data, region) => scanPanel(gray(data), !!data.cardHeading, region)
 
 function hasCardHeading(data, y) {
   for (const x of [14, 31, 196, 216]) {
@@ -60,7 +60,7 @@ function grade(data, cx, cy) {
   return null
 }
 
-export function cardsFrom(data) {
+export function cardsFrom(data, region) {
   const heading = data.cardHeading ?? data
   const height = data.length / (4 * W)
   // English "Archaeology" has 11 separated bright letters on a short tab.
@@ -102,6 +102,7 @@ export function cardsFrom(data) {
     if (start + 319 + 46 >= height) throw Error('Show the whole grid, including the fourth row.')
     const values = {}
     slots.forEach((key, i) => {
+      region?.(key, Math.round(71 + 70.9 * (i % 9)) - 32, start + Math.round(106.3 * Math.floor(i / 9)) - 47, 64, 94)
       values[key] = grade(
         data,
         Math.round(71 + 70.9 * (i % 9)),
@@ -206,7 +207,7 @@ function ink(lum, top, x1, x2, threshold = 127, h = 16) {
 }
 // The Infernals page has a centered two-line header. Only the second line
 // is the account total. Section counts and multipliers appear farther down.
-export function infernalFrom(data) {
+export function infernalFrom(data, region) {
   const lum = gray(data)
   const h = lum.length / W
   const lines = []
@@ -252,6 +253,8 @@ export function infernalFrom(data) {
       small[19].l - small[18].r < 15
     )
       continue
+    // A located label is enough to offer a crop if the digits need manual entry.
+    region?.('totalInf',185,start-4,338,24)
     const digits = small.slice(19)
     let value = ''
     for (const g of digits) {
@@ -260,7 +263,9 @@ export function infernalFrom(data) {
       if (!/^[0-9]$/.test(ch)) break
       value += ch
     }
-    if (value.length === digits.length && +value <= 100000) return Number(value)
+    if (value.length === digits.length && +value <= 100000) {
+      return Number(value)
+    }
   }
   throw Error(
     'Show the full Infernal Card Bonuses heading and Total Infernal Cards, or enter the total by hand.',

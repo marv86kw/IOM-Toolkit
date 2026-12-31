@@ -14,6 +14,7 @@ import {
   guidedField,
   helpButton,
 } from './intake.js'
+import { offerCrops } from './crop-ui.js'
 import { setup } from './setup.js'
 import { available } from './infer.js'
 import { names, blockIDs, ores, upgrades, requiredStage } from './tables.js'
@@ -304,7 +305,7 @@ export function editor(
     invalid.reportValidity()
     return false
   }
-  function readFile(key, value) {
+  function readFile(key, value, crops={}) {
     if (key === 'json') {
       const next = parseSave(value, p)
       form.querySelector('#gamePaste').value = ''
@@ -344,19 +345,24 @@ export function editor(
     } else if (key === 'infernal') {
       modal(
         'Check Total Infernal Cards',
-        '<p>Compare this number with the line under Infernal Card Bonuses. It includes every card set. ' +
+        (value === null
+          ? '<p>We found the total but couldn’t read the digits. Enter the number under Infernal Card Bonuses. '
+          : '<p>Compare this number with the line under Infernal Card Bonuses. It includes every card set. ') +
           helpButton('infernal') +
           '</p>' +
           '<label>All sets<input type="number" required inputmode="numeric" min="' +
           archCount(p.cards) +
           '" max="100000" id="confirmTotal" value="' +
-          value +
+          (value ?? '') +
           '"></label>' +
           '<p class="sub">Archaeology Infernals in this build · ' +
           archCount(p.cards) +
           '</p>' +
           '<button class="primary full" id="applyTotal" type="button">Use total</button>',
       )
+      const totalInput = document.getElementById('confirmTotal')
+      const offer = offerCrops(document.getElementById('applyTotal'))
+      totalInput.oninput = () => offer(totalInput.validity.valid ? [{kind:'total',key:'totalInf',before:value,after:totalInput.valueAsNumber,pixels:crops.totalInf}] : [])
       document.getElementById('applyTotal').onclick = () => {
         const input = document.getElementById('confirmTotal')
         if (!input.reportValidity()) return
@@ -368,6 +374,7 @@ export function editor(
         form.querySelector('#editCards').scrollIntoView({ block: 'nearest' })
       }
     } else if (key === 'stats') {
+      info.statTiles = crops
       info.statScan = structuredClone(value)
       stats = value
       reviewedStats = false
@@ -381,7 +388,7 @@ export function editor(
       if (value.record) next.record = value.record
       updateDraft(next)
     } else {
-      reviewCards(value)
+      reviewCards(value,false,crops)
     }
   }
   function updateDraft(next) {
@@ -389,7 +396,7 @@ export function editor(
     filter = ''
     render()
   }
-  function reviewCards(scan, editing = false) {
+  function reviewCards(scan, editing = false, crops={}) {
     const originalCards = editing ? info.originalCards : structuredClone(scan)
     const next = p.source === 'Example' ? blank() : structuredClone(p)
     modal(
@@ -410,6 +417,7 @@ export function editor(
         '<div id="verifyGrid"></div><div class="card-apply"><p class="sub" id="cardHint" role="status"></p><button type="button" class="primary full" id="applyGrid">Apply cards</button></div>',
     )
     const box = document.getElementById('verifyGrid')
+    const offer = offerCrops(box.nextElementSibling)
     const asc = document.querySelector('[name="cardAsc"]')
     const total = document.getElementById('allCards')
     const hint = document.getElementById('cardHint')
@@ -433,6 +441,7 @@ export function editor(
       const record = stats?.record || (info.prior || next.record > 1 ? next.record : null)
       earlier.closest('label').hidden = !record
       limitCards(box, +asc.value, earlier.checked ? null : record, unlock.checked, owned)
+      if(!editing)offer(Object.entries(scan).map(([key,after])=>({kind:'card',key,before:originalCards[key],after,pixels:crops[key]})))
       const count = archCount(scan)
       const missing = Object.values(scan).filter((v) => v === null).length
       const required = minimum()
@@ -1224,6 +1233,7 @@ export function editor(
   return {
     dirty,
     warn,
+    releaseImages() { delete info.statTiles },
     home: () => setView(existing ? 'edit' : 'import'),
     startImport: () => setView('import'),
   }

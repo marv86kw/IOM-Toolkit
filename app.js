@@ -133,6 +133,7 @@ let gameEditor,
   openImport = false,
   saveTarget
 function leaveEditor(url = '#optimizer') {
+  gameEditor?.releaseImages()
   gameEditor = null
   location.href = url
 }
@@ -228,6 +229,7 @@ function route() {
       askToLeave(next)
       return
     }
+    gameEditor.releaseImages()
     gameEditor = null
   }
   exitPlanner?.()
@@ -282,6 +284,11 @@ function route() {
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', () => route())
+// Release temporary images and draft controls when a dialog is dismissed.
+// A previous close event may arrive after another dialog has already opened.
+$('dialog').addEventListener('close', () => {
+  if (!$('dialog').open) $('sheet').replaceChildren()
+})
 function modal(title, body) {
   $('sheet').innerHTML =
     '<div class="head"><h2>' +

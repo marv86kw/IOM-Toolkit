@@ -51,7 +51,7 @@ export function modelGuide(mode, input) {
       <p>For a new record, the planner uses the lower end of a Wilson interval for the per-dig chance. It needs at least five hits and enough attempts to meet your selected probability. It checks the route again as purchases, unlocks, speed and stat points change. This short lookahead can miss longer upgrade combinations.</p>
     </details>
     <details><summary>Imports and account bonuses</summary>
-      <p>Save game keeps the build in this browser. Export a backup before changing devices. The import reads screenshots here.</p>
+      <p>Save game keeps the build in this browser. Export a backup before changing devices. The import reads screenshots here. If you correct a value, you can preview and send one small crop for debugging. That choice is separate from sharing numbers. The maintainer deletes it on review, and unreviewed crops expire after 72 hours.</p>
       <p>My Game combines the stats export with local digit matching and card border colors. It tests eligible upgrades against the rounded stats. The solver discards impossible levels using stat bounds, then checks small combinations. When several combinations still fit, your answers narrow the remaining choices.</p>
       <p>Block Bonker uses the saved highest stage, up to S100. At S40 it adds 40% to damage and maximum stamina. Ascension I and II imply at least OB66. You can mark unclaimed rewards manually.</p>
       <p>Overlapping upgrade screenshots count identical ranks once. Conflicts need review. When you confirm the game hides maxed upgrades and the captures cover the visible list, the wizard checks suggested caps together against the stats before asking you to apply them.</p>

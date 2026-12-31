@@ -1,3 +1,4 @@
+import { extractTile } from './crop-ui.js'
 import { imageTarget } from './paste.js'
 // Shared input controls. Files stay in the tab and examples load only on request.
 import { slots, grades, pixels, statsFrom, cardsFrom, infernalFrom } from './pilot-read.js'
@@ -303,15 +304,23 @@ export function inputTiles(container, status, onFile, busy = () => {}) {
       feedback.textContent = 'Reading on this device…'
       feedback.classList.remove('problem')
       try {
-        const result =
-          key === 'json'
-            ? await readJSON(file)
-            : (key === 'stats' ? statsFrom : key === 'infernal' ? infernalFrom : cardsFrom)(
-                await pixels(file),
-              )
+        const crops = {}
+        let result
+        if (key === 'json') result=await readJSON(file)
+        else {
+          const pixels709 = await pixels(file)
+          const scan = key === 'stats' ? statsFrom : key === 'infernal' ? infernalFrom : cardsFrom
+          const capture = (field,...box) => {crops[field] = extractTile(pixels709,...box)}
+          try {
+            result = scan(pixels709, 'infernal' in status ? capture : undefined)
+          } catch (error) {
+            if (key !== 'infernal' || !crops.totalInf) throw error
+            result = null
+          }
+        }
         if (!el.isConnected) return
         feedback.textContent = ''
-        await onFile(key, result)
+        await onFile(key, result, crops)
         if (key === 'json') paste.value = ''
       } catch (err) {
         if (typeof file === 'string') paste.setAttribute('aria-invalid', 'true')

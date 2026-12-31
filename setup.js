@@ -8,6 +8,7 @@ import {
   titleOf,
   minimumAscension,
 } from './joint.js'
+import { offerCrops,extractTile } from './crop-ui.js'
 import { correctionItems, correctionPanel } from './review-ui.js'
 import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
@@ -248,6 +249,10 @@ export function setup(
   context = {},
 ) {
   const info = { manual: new Set(), rows: {}, ...context }
+  // Transfer the in-memory crops to this dialog only.
+  let tiles=info.statTiles??{}
+  delete info.statTiles
+  delete context.statTiles
   const manual = new Set(info.manual)
   // The checkbox is authoritative even when the player leaves it unchecked.
   manual.add('founder')
@@ -328,6 +333,8 @@ export function setup(
   const title = dialog.querySelector('h2')
   title.id = 'importTitle'
   title.tabIndex = -1
+  const offer = offerCrops($('bonusHome'))
+  const corrections=new Set()
   const rating = ratingPanel()
   const skipped = new Set()
   const share = correctionPanel()
@@ -345,6 +352,7 @@ export function setup(
   const draft = context.reviewDraft
   let accepted = false
   dialog.addEventListener('close', () => {
+    tiles={}
     worker?.terminate()
     if (accepted || !scan) return
     context.reviewDraft = {
@@ -530,15 +538,23 @@ export function setup(
     $('pointHint').textContent = 'Check your current allocation against Archaeology → Upgrades.'
   countPoints()
   statsPage()
-  el('photo').onchange = (e) => readPhoto(e.target.files[0])
+  el('photo').onchange = (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    readPhoto(file)
+  }
   imageTarget(el('photo').closest('label'), 'Miner stats', (files) => {
     if (!el('photo').disabled) readPhoto(files[0])
   })
   async function readPhoto(file) {
     if (!file) return
     $('calculate').disabled = el('photo').disabled = true
+    const nextTiles={}
     try {
-      originalScan = await readPanel(file)
+      originalScan = await readPanel(file,(pixels,k,...box)=>{ nextTiles[k]=extractTile(pixels,...box) })
+      tiles=nextTiles
+      corrections.clear()
+      offer([])
       showScan(originalScan)
       countPoints()
       el('autoSolve').checked = true
@@ -546,6 +562,12 @@ export function setup(
       scanned = true
       for (const id of Object.keys(answers)) delete answers[id]
     } catch (err) {
+      // A located panel can still have too few confident OCR values.
+      // A new failed scan must not pair old readings with new image pixels.
+      tiles=nextTiles
+      corrections.clear()
+      offer([])
+      originalScan={}
       error(err.message)
     } finally {
       $('calculate').disabled = el('photo').disabled = false
@@ -1136,6 +1158,10 @@ export function setup(
   form.oninput = (e) => {
     $('wizardError').hidden = true
     const name = e.target.name || ''
+    if(Object.hasOwn(tiles,name)){
+      corrections.add(name)
+      offer([...corrections].filter(k=>el(k).validity.valid).map(k=>({kind:'stat',key:k,before:originalScan?.[k],after:el(k).valueAsNumber,pixels:tiles[k]})))
+    }
     if (name === 'asc') restoreReadings()
     if (name === 'asc' || name === 'record' || name === 'level' || name.startsWith('pt')) countPoints()
     if (name === 'autoSolve') jointNote()

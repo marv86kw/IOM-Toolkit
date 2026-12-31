@@ -1,3 +1,4 @@
+import { offerCrops,rowTile } from './crop-ui.js'
 import { imageTarget } from './paste.js'
 import { pixels } from './pilot-read.js'
 import { rowChoices, upgradeRows, combineRows, mergeScans, scanScope } from './upgrade-reader.js'
@@ -122,6 +123,7 @@ export function extraScans(form, p, info, modal, done) {
       complete = document.getElementById('completeRows'),
       hint = document.getElementById('maxHint')
     const msg = document.getElementById('rowStatus')
+    const offer=offerCrops(button)
     hidden.checked = !!last.hidden
     hidden.onchange = complete.onchange = check
     function check() {
@@ -144,6 +146,9 @@ export function extraScans(form, p, info, modal, done) {
         row.line.classList.toggle('row-conflict', conflict)
         row.line.classList.toggle('row-max', !!row.id && row.level === upCap(p, row.id))
       }
+      offer(rows.filter(row=>row.id && row.preview && (row.id!==row.originalId || row.level!==row.original) && Number.isInteger(row.level) && row.level>=0 && row.level<=upCap(p,row.id)).map(row=>({
+        kind:'upgrade',key:String(row.id),before:row.id===row.originalId?row.original:null,after:row.level,pixels:rowTile(row.preview)
+      })))
       msg.classList.remove('problem')
       try {
         const known = combineRows(p, rows)

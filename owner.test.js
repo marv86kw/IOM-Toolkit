@@ -29,6 +29,8 @@ async function setup() {
       }),
       env.DB,
       pub,
+      origin,
+      env.DEBUG_CROPS,
     )
   async function proof(time = Date.now()) {
     const nonce = crypto.randomUUID()
@@ -381,6 +383,50 @@ test('Dev report and staging use the same revocable session, with no arbitrary u
   assert.match(shell.headers.get('Content-Security-Policy'),/sandbox allow-scripts allow-forms allow-downloads;/)
   assert.doesNotMatch(shell.headers.get('Content-Security-Policy'),/allow-same-origin/)
   assert.doesNotMatch(await shell.text(),/owner_dev_artifacts|Dino|benchmark/)
+})
+
+test('Debug crop requires its own consent, stays private and disappears on review or expiry',async()=>{
+ const {env,send,login,names}=await setup()
+ const rgb='A'.repeat(338*24*4)
+ const payload={format:'iom-crop/1',kind:'total',key:'totalInf',before:313,after:314,consent:true,rgb}
+ const post=(delta={},from=origin)=>onRequest({env,request:new Request(origin+'/api/debug-crop',{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify({...payload,...delta})})})
+ assert.equal((await post()).status,503)
+ const available=async()=> (await onRequest({env,request:new Request(origin+'/api/debug-crop')})).json()
+ assert.deepEqual(await available(),{available:false})
+ const files=new Map()
+ env.DEBUG_CROPS={
+  async put(k,v,opts){files.set(k,[JSON.parse(v),opts.expiration])},
+  async get(k){return files.get(k)?.[0]},
+  async delete(k){files.delete(k)}
+ }
+ assert.deepEqual(await available(),{available:true})
+ for(const bad of [{consent:false},{consent:undefined},{after:313},{rgb:'A'},{key:'image'},{after:1.3},{rgb:rgb.slice(1)+'!'}])assert.equal((await post(bad)).status,400)
+ assert.equal((await post({},'https://other.invalid')).status,403)
+ assert.equal(files.size,0)
+ assert.equal((await post({name:'omit',source:'omit'})).status,202)
+ assert.equal(files.size,1)
+ const [crop,until]=[...files.values()][0]
+ assert.ok(Math.abs(until-Date.now()/1000-72*3600)<5)
+ assert.deepEqual(Object.keys(crop).sort(),['after','before','expires','key','kind','rgb','version'])
+ assert.equal((await send('crop-list')).status,401)
+ assert.deepEqual(await names(),[])
+ await login()
+ const api=async(route,id)=>(await send('crop-'+route,{id})).json()
+ const id=(await api('list')).rows[0].id
+ assert.deepEqual((await api('read',id)).tile,crop)
+ const del=env.DEBUG_CROPS.delete
+ env.DEBUG_CROPS.delete=async()=>{throw Error('offline')}
+ assert.ok(!(await api('reviewed',id)).deleted)
+ assert.ok(!(await api('read',id)).tile)
+ env.DEBUG_CROPS.delete=del
+ assert.equal((await api('reviewed',id)).deleted,true)
+ assert.equal(files.size,0)
+ assert.ok(!(await api('read',id)).tile)
+ await post({before:null})
+ const second=(await api('list')).rows[0].id
+ env.sql.exec('UPDATE crop_queue SET expires=1')
+ assert.ok(!(await api('read',second)).tile)
+ assert.equal((await api('list')).rows.length,0)
 })
 
 test('The owner can save and reopen only the pinned study until the session is locked', async (t) => {

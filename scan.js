@@ -247,7 +247,7 @@ function compactDigit(gray, cx, top) {
   return a[0]
 }
 
-export function scanPanel(gray, compact = false) {
+export function scanPanel(gray, compact = false, region) {
   const found = locate(gray, compact)
   const start = found === null ? null : found + Number(compact)
 
@@ -265,6 +265,7 @@ export function scanPanel(gray, compact = false) {
   for (const [key, x, row, suffix] of rows) {
     if (short && key === 'auto') continue
     const top = rowTop(start, short && (key === 'gold' || key === 'goldMult') ? row - 1 : row)
+    region?.(key, x < 354 ? 15 : 353, top-4, 338, 24)
     let value = '',
       end = false
     for (let j = 0; j < 9; j++) {
@@ -286,12 +287,12 @@ export function scanPanel(gray, compact = false) {
   return data
 }
 
-export async function readPanel(file) {
+export async function readPanel(file, capture) {
   const pixels = await readPixels(file)
   const gray = new Uint8Array(pixels.length / 4)
   for (let i = 0; i < gray.length; i++)
     gray[i] = Math.round(
       0.299 * pixels[4 * i] + 0.587 * pixels[4 * i + 1] + 0.114 * pixels[4 * i + 2],
     )
-  return scanPanel(gray, !!pixels.cardHeading)
+  return scanPanel(gray, !!pixels.cardHeading, (...args) => capture?.(pixels,...args))
 }

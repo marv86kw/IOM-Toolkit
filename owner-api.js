@@ -1,3 +1,4 @@
+import { privateTiles } from './crop-store.js'
 import { artifact } from './dev-store.js'
 import { contribution } from './submission.js'
 import { withCommunity, ratingSummary, privateCorrections } from './community-db.js'
@@ -179,7 +180,7 @@ async function moderateOwner(db, kind, data) {
   }
   return updated.results.length ? secureResponse({ saved: true }) : secureResponse({}, 409)
 }
-export async function ownerRoute(request, db, key = ownerPublic, origin = siteOrigin) {
+export async function ownerRoute(request, db, key = ownerPublic, origin = siteOrigin, crops) {
   const url = new URL(request.url)
   if (
     url.origin !== origin ||
@@ -275,6 +276,8 @@ export async function ownerRoute(request, db, key = ownerPublic, origin = siteOr
         return secureResponse({ removed: true })
       }
     }
+    if (['crop-list', 'crop-read', 'crop-reviewed'].includes(action))
+      return secureResponse(await privateTiles(db, crops, action, data.id))
     if (action === 'corrections') {
       if (!Number.isSafeInteger(data.cursor) || data.cursor < 0) return secureResponse({}, 400)
       return secureResponse(await withCommunity(db, () => privateCorrections(db, data.cursor)))
