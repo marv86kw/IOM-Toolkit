@@ -15,7 +15,9 @@ export function shareSample(area, payload, { quick = false, onBusy = () => {}, o
     <details><summary>Exactly what will be sent</summary><pre></pre></details>
     <label class="check"><input id="dataConsent" type="checkbox">${
       quick
-        ? 'Same build and level, rabbit mode, all abilities on Auto, no manual taps or purchases. I agree to share my readings, build and prediction for private review.'
+        ? payload.windows[0].levelUp === 'changed'
+          ? 'Rabbit mode, all abilities on Auto, no manual taps. I agree to share these readings and my starting build for private review.'
+          : 'Same build, rabbit mode, all abilities on Auto, no manual taps or purchases. I agree to share my readings, build and prediction for private review.'
         : 'I agree to share this data for storage and review.'
     }</label>
     <button class="primary" disabled>${quick ? 'Share results' : 'Submit for review'}</button><p role="status"></p>`

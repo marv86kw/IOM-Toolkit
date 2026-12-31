@@ -3,7 +3,7 @@ import { blockChecks, clockCheck, displayBounds } from './diagnostics.js'
 import { validate } from './profile.js'
 import { player } from './player.js'
 import { windowKey } from './submission.js'
-import { number, measures, coveredWindows } from './pilot-data.js'
+import { hasXP, number, measures, coveredWindows } from './pilot-data.js'
 export const digs = 128
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
 function median(a) {
@@ -17,6 +17,7 @@ export function buildFor(entry) {
     windows: [w],
   } = entry.submission
   const b = profile.base
+  if (w.levelUp === 'changed') throw Error('Build changed during burn')
   if (w.mode !== 'rabbit' || w.manualTaps !== 'none')
     throw Error('Needs rabbit mode without manual taps')
   if (b?.kind !== 'backup') throw Error('Needs My Game or a full backup')
@@ -162,7 +163,7 @@ export function differences(entry, rates, exact = false) {
   const rows = []
   for (const key of ['xp', ...measures.slice(0, -1)]) {
     const r = entry.rows[key]
-    if (r?.delta == null || (key === 'xp' && !entry.levelUnchanged)) continue
+    if (r?.delta == null || (key === 'xp' && !hasXP(entry))) continue
     if (exact && r.rateApproximate) continue
     const predicted = (rates[key] * entry.rows.bank.delta) / 1000
     if (!Number.isFinite(predicted) || predicted < 0)
@@ -201,7 +202,7 @@ export function replayOverlaps(records, { version, exact, source } = {}) {
       if (!w?.rows?.bank?.before || !w.rows.bank.after || w.rows.bank.abbreviated) continue
       if (!measures.some((k) =>
         w.rows[k]?.delta != null &&
-        (k !== 'xp' || w.levelUnchanged) &&
+        (k !== 'xp' || hasXP(w)) &&
         (!exact || !w.rows[k].rateApproximate)
       )) continue
       let p
@@ -257,7 +258,7 @@ export function evaluate(
       const bank = w.rows.bank.delta
       if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
       const available = measures.filter(
-        (k) => w.rows[k]?.delta != null && (k !== 'xp' || w.levelUnchanged),
+        (k) => w.rows[k]?.delta != null && (k !== 'xp' || hasXP(w)),
       )
       const reason = !available.includes(target) ? 'No measurable reward' : 'Rounded counters'
       if (!available.some((k) => !exact || !w.rows[k].rateApproximate)) throw Error(reason)

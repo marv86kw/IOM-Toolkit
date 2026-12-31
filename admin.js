@@ -612,6 +612,7 @@ function card(r) {
     const meta = [
       'Level ' + (profile.level ?? '—'),
       profile.version || 'Version unknown',
+      ...(w.levelUp ? ['→ ' + w.digsite.after.level, 'Build ' + w.levelUp] : []),
       w.mode,
       w.manualTaps + ' manual taps',
       num(w.rows.bank.delta) + ' s',

@@ -5,7 +5,7 @@ import { prepare as shared } from './engine-061.js'
 import { prepare as v062 } from './engine-062.js'
 import { prepare as live } from './engine.js'
 import { buildFor, simulateRate, differences, replayOverlaps } from './accuracy.js'
-import { measures } from './pilot-data.js'
+import { hasXP, measures } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { Rolls } from './random.js'
 import { player } from './player.js'
@@ -312,7 +312,7 @@ export function inspect(entry) {
       missed,
       level: profile.level,
       seconds: w.rows.bank?.delta,
-      xp: w.levelUnchanged ? w.rows.xp?.delta : null,
+      xp: hasXP(w) ? w.rows.xp?.delta : null,
       rounded: w.rows.xp?.rateApproximate,
     }
   })

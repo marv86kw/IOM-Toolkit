@@ -174,3 +174,10 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Support top-only captures through the first fragment row and a visible-only option for partial lists. Withhold suggestions for conflicting, skipped or unread rows and detected gaps.
 - Restore the previous ranks when the build changes or the hidden ranks contradict Miner Stats. Keep the scanned levels for review.
 - Add five importer regression tests. Simulation rules remain at v0.7.2.
+
+## v0.7.4
+
+**Level up during a burn** · 1 Jan 2027
+
+- Accept Digsite shots across one or more Arch levels. Estimate XP across completed bars and keep usable fragment readings when XP is missing.
+- Use the starting build. Keep burns with mid-run build changes out of sim comparisons. No engine changes.

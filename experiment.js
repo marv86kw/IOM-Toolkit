@@ -1,6 +1,6 @@
 // Read-only paired backtests. No submission or stored forecast is ever modified.
 import { buildFor, differences, replayOverlaps } from './accuracy.js'
-import { measures, labels } from './pilot-data.js'
+import { hasXP, measures, labels } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { player } from './player.js'
 import { prepare as prior } from './engine-051.js'
@@ -151,7 +151,7 @@ export function runExperiment(
         if (overlaps.has(w)) throw Error('Overlapping capture')
         const bank = w.rows.bank.delta
         if (!Number.isFinite(bank) || bank <= 0) throw Error('No measurable bank spend')
-        if (!measures.some((k) => w.rows[k]?.delta != null && (k !== 'xp' || w.levelUnchanged)))
+        if (!measures.some((k) => w.rows[k]?.delta != null && (k !== 'xp' || hasXP(w))))
           throw Error('Missing gains')
         if (
           exact &&
@@ -160,7 +160,7 @@ export function runExperiment(
               (k) =>
                 w.rows[k]?.delta != null &&
                 !w.rows[k].rateApproximate &&
-                (k !== 'xp' || w.levelUnchanged),
+                (k !== 'xp' || hasXP(w)),
             ))
         )
           throw Error('Rounded counters')

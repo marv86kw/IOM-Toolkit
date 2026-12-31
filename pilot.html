@@ -51,7 +51,10 @@ IOM <span>Tools</span></a>
 <div id="matrix">
 <div class="row headings"><span>Reading</span><span>Before</span><span>After</span><span>Gain</span></div>
 </div>
-<div class="actions"><label class="check"><input type="checkbox" id="xpToggle">Include XP · same level throughout</label></div>
+<div id="levelQuestion" hidden><label>Spent points or changed your build during the burn?
+        <select id="burnBuild"><option value="">Choose…</option><option value="unchanged">No, same build</option><option value="changed">Yes, build changed</option></select>
+      </label></div>
+<div id="sameBar" class="actions"><label class="check"><input type="checkbox" id="xpToggle">Include XP · same level throughout</label></div>
 <p class="muted" id="precision" role="status"></p>
 <details id="context"><summary>Digsite details <small id="contextNote">Optional</small></summary><div class="row headings"><span>Reading</span><span>Before</span><span>After</span><span></span></div><div id="contextRows"></div></details><details id="conditions">
 <summary>Test conditions <small id="conditionsText">Rabbit · no taps</small></summary>

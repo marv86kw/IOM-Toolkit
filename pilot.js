@@ -6,6 +6,7 @@ import {
   contextLabels,
   coveredWindows,
   sameLevel,
+  isLevelUp,
   duplicate,
   imported,
   labels,
@@ -252,6 +253,7 @@ function resetSide(s) {
   if (shots[s].url) URL.revokeObjectURL(shots[s].url)
   shots[s] = initial()
   for (const k of allKeys) field(s, k).value = ''
+  $('burnBuild').value = ''
   $('xpToggle').checked = false
 }
 function paintShot(s) {
@@ -305,6 +307,7 @@ async function loadShot(s, file) {
       shot.strip = strip
     }
     for (const k of allKeys) field(s, k).value = values[k] || context?.[k] || ''
+    $('burnBuild').value = ''
     $('xpToggle').checked = sameLevel(pair())
     shot.note = size + (values.bank ? Object.keys(values).length + ' values read' : 'Check Banked Seconds')
     if (!values.bank) manual = true
@@ -324,7 +327,10 @@ function init() {
       `<div class="row"><span class="item">${name}${k === 'speedPool' ? ' ' + helpButton('speed') : ''}</span>${stages.map((s) => `<input id="${s}-${k}" inputmode="text" maxlength="22" autocomplete="off" placeholder="—" aria-label="${heading(s)} ${name}">`).join('')}</div>`,
     )
   }
-  $('contextRows').oninput = refresh
+  $('contextRows').oninput = ({target}) => {
+    if (target.id.endsWith('-level')) $('burnBuild').value = ''
+    refresh()
+  }
   for (const k of dataKeys) {
     $('matrix').insertAdjacentHTML(
       'beforeend',
@@ -356,7 +362,12 @@ function readings(s) {
   return Object.fromEntries(allKeys.map((k) => [k, field(s, k).value.trim()]))
 }
 function pair() {
-  return { before: readings('before'), after: readings('after'), sameLevel: $('xpToggle').checked }
+  const p = { before: readings('before'), after: readings('after'), sameLevel: $('xpToggle').checked }
+  if (isLevelUp(p)) {
+    p.sameLevel = false
+    if ($('burnBuild').value) p.levelUp = $('burnBuild').value
+  }
+  return p
 }
 function rates(rows) {
   const items = measures.filter((k) => rows[k]?.per1000 != null)
@@ -372,7 +383,13 @@ function rates(rows) {
 }
 function refresh() {
   const p = pair(),
-    { rows, errors, warnings, ready } = compare(p)
+    { rows, errors, warnings, ready: valid } = compare(p)
+  const up = isLevelUp(p)
+  $('sameBar').hidden = up
+  $('levelQuestion').hidden = !up
+  if (!up) $('burnBuild').value = ''
+  if (up && !p.levelUp) errors.context = 'Confirm whether your build changed.'
+  const ready = valid && !errors.context
   const showReadings = manual || stages.every((s) => shots[s].url || p[s].bank)
   $('readings').hidden = !showReadings
   $('metrics').hidden = !rows.bank
@@ -386,8 +403,8 @@ function refresh() {
         ? 'Check XP level'
         : 'Optional'
   if (errors.context) warnings.push(errors.context)
-  if (p.before.level && p.after.level && p.before.level !== p.after.level && !p.sameLevel)
-    warnings.push('Level changed. XP excluded.')
+  if (up) $('contextNote').textContent = p.before.level + ' → ' + p.after.level
+  if (p.levelUp === 'changed') warnings.push('Build changed. Excluded from sim comparisons.')
   if (
     p.before.bank &&
     p.after.bank &&
@@ -397,7 +414,7 @@ function refresh() {
     (!p.before.level || !p.after.level)
   )
     warnings.push('Confirm the level stayed the same to include XP.')
-  $('r-xp').hidden = !p.sameLevel
+  $('r-xp').hidden = !p.sameLevel && !up
   for (const k of dataKeys) {
     const r = rows[k],
       out = $('out-' + k)
@@ -406,7 +423,7 @@ function refresh() {
     out.textContent =
       r?.delta == null
         ? '—'
-        : (r.abbreviated ? '≈ ' : '') +
+        : (r.abbreviated || r.rollover ? '≈ ' : '') +
           (k === 'bank' ? '−' : '+') +
           (r.delta >= 1e6 ? fmt(r.delta / 1e6) + 'm' : fmt(r.delta))
     $('e-' + k).textContent = msg || ''
@@ -460,6 +477,7 @@ function refresh() {
   $('batchText').textContent = 'In this tab only. Review & submit or download before closing.'
 }
 $('matrix').oninput = refresh
+$('burnBuild').onchange = refresh
 $('xpToggle').onchange = refresh
 $('conditions').onchange = refresh
 $('swap').onclick = () => {
@@ -486,6 +504,7 @@ function prepareNew() {
     paintShot(side)
   }
   $('seconds').value = ''
+  $('burnBuild').value = ''
   $('xpToggle').checked = false
   refresh()
 }
@@ -517,7 +536,7 @@ function review() {
   )
   if (
     profile.level &&
-    Object.values(entry.digsite).some((x) => x.level && +x.level !== profile.level)
+    (entry.levelUp ? [entry.digsite.before] : Object.values(entry.digsite)).some((x) => x.level && +x.level !== profile.level)
   ) {
     show(
       'Check your level',
@@ -529,7 +548,7 @@ function review() {
     show('Already recorded', '<p>These bank readings match a saved sample. Check the captures.</p>')
     return
   }
-  const check = backupCheck(profile.base, entry.digsite)
+  const check = backupCheck(profile.base, entry.levelUp === 'changed' ? { before: entry.digsite.before } : entry.digsite)
   if (check?.mismatch) {
     const [before, after] = check.observed.map((n) => n == null ? '—' : fmt(n))
     show(
@@ -868,7 +887,7 @@ $('help').onclick = () =>
 <li>Take a full-width screenshot with Banked Seconds and balances visible. You can start mid-dig.</li>
 <li>Use rabbit mode for about 20,000 banked seconds if available. Avoid upgrades, purchases, build changes and manual taps.</li>
 <li>Stop fast-forward and capture the same screen straight away. Add both images here.</li>
-<li>Check each reading, keeping any k or M suffix. Leave both inputs empty for any hidden reward. Only include XP if the level stayed the same.</li>
+<li>Check each reading, keeping any k or M suffix. Leave both inputs empty for any hidden reward. Enter both Arch levels if you levelled up.</li>
 
 <li>Review and save. Use After as next Before to continue the same build with one more screenshot. Submit only when ready.</li></ol>
 <p>Rates use the net drop in Banked Seconds. Automatic gains or attacks in real time can change that number. The Speed Mod Pool is a separate counter.</p>`,

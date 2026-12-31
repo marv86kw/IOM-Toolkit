@@ -155,3 +155,46 @@ test('historical forecasts stay separate by method and release, WAPE is rate-wei
   for (const row of replay.rows) assert.equal(row.sim, single)
   assert.ok(Math.abs(replay.summary.predicted - single) <= Number.EPSILON * single)
 })
+
+const start41 = { ...p, level: 41, stats: [10, 10, 10, 10, 1, 0, 0] }
+const burn41 = {
+  before: { level: '41', bank: '13634', xp: '16881', com: '410', rare: '3.55', epic: '57.95', leg: '3.26' },
+  after: { level: '42', bank: '3312', xp: '1061', com: '511', rare: '83.42', epic: '99.72', leg: '3.50' },
+  levelUp: 'unchanged',
+}
+test('41 to 42 credits the completed XP bar and server recomputes gains', () => {
+  const { entry, payload } = measured(start41, burn41, {})
+  assert.deepEqual(['bank','com','rare','epic','leg','xp'].map(k => entry.rows[k].delta),
+    [10322,101,79.87,41.77,0.24,5344.710579])
+  assert.equal(entry.levelUnchanged, null)
+  assert.equal(entry.rows.xp.rateApproximate, true)
+  const record = { submission: payload, status: 'accepted', date: '2027-01-01', seq: 1 }
+  assert.equal(buildFor(record).level, 41)
+  assert.ok(evaluate([record], 'xp', false).summary)
+  assert.equal(evaluate([record], 'xp', true).summary, null)
+  assert.deepEqual(contribution(payload.profile, payload.windows), payload)
+  payload.windows[0].rows.xp.delta = 99
+  assert.equal(contribution(payload.profile, payload.windows).windows[0].rows.xp.delta, entry.rows.xp.delta)
+  for (const levelUp of [null, 'invalid', undefined])
+    assert.throws(() => contribution(payload.profile, [{ ...entry, levelUp }]))
+  assert.throws(() => contribution(payload.profile, [{ ...entry, levelUnchanged: true }]))
+})
+test('multiple levels, missing XP, mismatched XP targets and reversed levels', () => {
+  const read = after => measured(start41, { ...burn41, after: { ...burn41.after, ...after } }, {})
+  assert.equal(read({level:'43'}).entry.rows.xp.delta, 30742.363273)
+  for (const after of [{xp:''}, {xpCap:'100'}, {xp:'100k'}]) {
+    const out = read(after)
+    assert.equal(out.payload.windows[0].rows.xp, undefined)
+    assert.equal(out.entry.rows.com.delta, 101)
+  }
+  assert.throws(() => read({level:'40'}))
+  assert.throws(() => read({level:'41'}))
+})
+test('changes to a build during a burn keep gains separate from replays', () => {
+  const { payload, replay } = measured(start41, { ...burn41, levelUp: 'changed',
+    after: { ...burn41.after, maxStamina: '566' } }, {})
+  assert.equal(replay, null)
+  assert.equal(payload.windows[0].levelUp, 'changed')
+  assert.throws(() => buildFor({submission: payload}), /changed/)
+  assert.deepEqual(contribution(payload.profile, payload.windows), payload)
+})

@@ -5,6 +5,7 @@ import {
   labels,
   measures,
   sameLevel,
+  isLevelUp,
   sample,
   stages,
   version,
@@ -33,19 +34,22 @@ export function measured(profile, readings, scans) {
   const pair = structuredClone(readings)
   const warnings = []
   const stamina = player(profile).stamina
+  const up = isLevelUp(pair)
+  if (pair.before.level && +pair.before.level !== base.level)
+    throw Error('My Game must match the starting Arch level. Check the Before shot.')
+  if (!up && pair.after.level && +pair.after.level !== base.level)
+    throw Error('Check the Before and After Arch levels and shot order.')
+  if (up && !pair.levelUp) throw Error('Did you change your build during the burn?')
   for (const side of stages) {
+    if (side === 'after' && up && pair.levelUp === 'changed') continue
     const r = pair[side]
-    if (r.level && +r.level !== base.level)
-      throw Error(
-        'Arch level must stay at ' + base.level + ' in both shots. Check the readings or My Game.',
-      )
     if (r.maxStamina && +r.maxStamina !== stamina)
       throw Error('This build has ' + stamina + ' max stamina. Check the build and readings.')
   }
-  if (pair.before.xpCap && pair.after.xpCap && pair.before.xpCap !== pair.after.xpCap)
+  if (!up && pair.before.xpCap && pair.after.xpCap && pair.before.xpCap !== pair.after.xpCap)
     throw Error('XP targets differ. Check both shots are from the same level.')
   pair.sameLevel = sameLevel(pair)
-  if (!pair.sameLevel) warnings.push('XP needs both level and XP readings.')
+  if (!up && !pair.sameLevel) warnings.push('XP needs both level and XP readings.')
   const incomplete = []
   for (const k of measures) {
     if (k !== 'xp' && !!pair.before[k] !== !!pair.after[k]) {
@@ -64,7 +68,7 @@ export function measured(profile, readings, scans) {
   // Apply exactly the same replay eligibility checks as Model Lab. Short windows
   // still get a private comparison but cannot be sent to the review queue.
   const submission = { profile: setup, windows: [entry] }
-  const replay = buildFor({ submission })
+  const replay = entry.levelUp === 'changed' ? null : buildFor({ submission })
   if (bank > 1e10) throw Error('Check the number of banked seconds spent.')
   const payload = bank >= 1000 ? contribution(setup, [entry]) : null
   return { entry, replay, payload, warnings: [...warnings, ...notes] }

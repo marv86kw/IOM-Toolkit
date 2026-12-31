@@ -79,11 +79,11 @@ function setup(p) {
 const rowKeys = Object.keys(labels)
 const ctxKeys = Object.keys(contextLabels)
 function cleanWindow(s, level) {
-  const pair = {sameLevel:s.levelUnchanged === true}
+  const pair = {sameLevel:s.levelUnchanged === true, levelUp:s.levelUp}
   const scan = {}
   for (const side of ['before','after']) {
     pair[side] = fields(s.digsite[side], ctxKeys, isCounter)
-    if (level && pair[side].level) check(+pair[side].level === level)
+    if (level && pair[side].level && (side === 'before' || !s.levelUp)) check(+pair[side].level === level)
     for (const k of rowKeys) {
       if (!s.rows[k]) continue
       check(isCounter(s.rows[k][side]))
@@ -97,6 +97,7 @@ function cleanWindow(s, level) {
   check(result.rows.bank.delta >= 1000 && result.rows.bank.delta <= 1e10)
   // Optional snapshot of what the player saw. Never use it to score a fresh replay.
   if (s.forecast != null) {
+    check(result.levelUp !== 'changed')
     const { source, version: release, n, rates } = s.forecast
     check(source === 'search' || source === 'replay')
     check(typeof release === 'string' && /^v[0-9]{1,3}\.[0-9]{1,4}\.[0-9]{1,4}$/.test(release))

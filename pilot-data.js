@@ -1,3 +1,4 @@
+import { levelXP } from './costs.js'
 import { parseSave } from './profile.js'
 import { families, slots } from './pilot-read.js'
 import { player } from './player.js'
@@ -99,11 +100,39 @@ export function sameLevel(pair) {
     (!a.xpCap || !b.xpCap || a.xpCap === b.xpCap)
   )
 }
+export function isLevelUp(pair) {
+  return !!pair.before?.level && +pair.after?.level > +pair.before.level
+}
+
+export function hasXP(w) {
+  return w.levelUnchanged === true || w.rows.xp?.rollover === true
+}
+
+// A new XP bar starts at zero. Use the planner curve for completed bars.
+// Both OCR targets, if present, must agree within their display precision.
+function completedXP(pair, start, end) {
+  let sum = 0
+  for (const [shot, value] of [[pair.before, start], [pair.after, end]]) {
+    const target = levelXP(+shot.level)
+    const cap = number(shot.xpCap, true)
+    if (target > Number.MAX_SAFE_INTEGER || value.value > target + value.step ||
+        (cap && Math.abs(cap.value - target) > Math.max(1, cap.step))) return null
+  }
+  for (let level = +pair.before.level; level < +pair.after.level; level++) sum += levelXP(level)
+  return sum <= Number.MAX_SAFE_INTEGER ? sum : null
+}
+
 export function compare(pair) {
   const rows = {},
     errors = {},
     warnings = []
   let count = 0
+  const up = isLevelUp(pair)
+  const rollover = up && ['unchanged', 'changed'].includes(pair.levelUp)
+  if (pair.levelUp != null && (!rollover || pair.sameLevel))
+    errors.context = 'Check the level change and build.'
+  if (pair.before.level && pair.after.level && +pair.after.level < +pair.before.level)
+    errors.context = 'Arch level fell. Check the order and level readings.'
   try {
     const { before: a, after: b } = digContext(pair)
     if (
@@ -111,13 +140,18 @@ export function compare(pair) {
       ((a.level && b.level && +a.level !== +b.level) || (a.xpCap && b.xpCap && a.xpCap !== b.xpCap))
     )
       errors.xp = 'Level changed. Exclude XP or check the Digsite details.'
-    if (a.maxStamina && b.maxStamina && a.maxStamina !== b.maxStamina)
+    if (pair.levelUp !== 'changed' && a.maxStamina && b.maxStamina && a.maxStamina !== b.maxStamina)
       errors.context = 'Maximum stamina changed. Check the Digsite details.'
   } catch (e) {
     errors.context = e.message
   }
   for (const key of ['bank', ...measures]) {
-    if (key === 'xp' && !pair.sameLevel) continue
+    const crossing = key === 'xp' && rollover
+    if (key === 'xp' && !pair.sameLevel && !crossing) continue
+    if (crossing && (!pair.before.xp || !pair.after.xp || errors.context)) {
+      warnings.push('XP excluded. Check both XP readings.')
+      continue
+    }
     let a, b
     try {
       a = number(pair.before[key], key === 'bank')
@@ -132,7 +166,13 @@ export function compare(pair) {
         key === 'bank' ? 'Enter both bank readings.' : 'Complete both fields or clear both.'
       continue
     }
-    const diff = key === 'bank' ? a.value - b.value : b.value - a.value
+    const completed = crossing ? completedXP(pair, a, b) : 0
+    if (crossing && (completed == null || completed + b.value <= a.value)) {
+      warnings.push('XP excluded. Check XP and XP needed for each level.')
+      continue
+    }
+    if (crossing) warnings.push('XP estimated across levels ' + (+pair.before.level) + ' → ' + (+pair.after.level) + '.')
+    const diff = key === 'bank' ? a.value - b.value : completed + b.value - a.value
     const approx = Boolean(a.step || b.step)
     if (diff < 0 || (key === 'bank' && !diff)) {
       errors[key] =
@@ -153,6 +193,7 @@ export function compare(pair) {
       after: b.text,
       delta: hidden ? null : +diff.toFixed(6),
       abbreviated: approx,
+      ...(crossing ? { rollover: true } : {}),
     }
     if (key !== 'bank' && !hidden) count++
   }
@@ -162,7 +203,7 @@ export function compare(pair) {
       if (!rows[k]) continue
       const r = rows[k]
       r.per1000 = r.delta === null ? null : +((1000 * r.delta) / bank.delta).toFixed(6)
-      r.rateApproximate = r.abbreviated || bank.abbreviated
+      r.rateApproximate = r.abbreviated || bank.abbreviated || !!r.rollover
     }
   if (bank?.abbreviated) warnings.push('Banked seconds are abbreviated. Rates are estimates.')
   if (bank && bank.delta < 1000)
@@ -236,7 +277,7 @@ export function pool(samples, includeEstimates = false) {
       estimated = false
     const eligible = samples.filter((s) => {
       const r = s.rows[key]
-      return r?.delta != null && (includeEstimates || !r.rateApproximate)
+      return s.levelUp !== 'changed' && r?.delta != null && (includeEstimates || !r.rateApproximate)
     })
     const overlaps = coveredWindows(eligible)
     for (const s of eligible) {
@@ -291,6 +332,7 @@ export function imported(text) {
 
 export function sample(pair, scan, meta) {
   const { rows, ready } = compare(pair)
+  if (isLevelUp(pair) && !pair.levelUp) throw Error('Confirm whether the build changed.')
   if (!ready) throw Error('Check the bank and at least one complete reward row.')
   if (
     !['none', 'some', 'unknown'].includes(meta.taps) ||
@@ -314,6 +356,7 @@ export function sample(pair, scan, meta) {
     manualTaps: meta.taps,
     elapsedSeconds: meta.seconds,
     levelUnchanged: pair.sameLevel ? true : null,
+    ...(pair.levelUp ? { levelUp: pair.levelUp } : {}),
   }
 }
 export function duplicate(samples, entry) {
@@ -326,6 +369,7 @@ export function packet(profile, samples) {
   // Keep distinct play conditions separate. A rate across mixed modes is hard to interpret.
   const groups = new Map()
   for (const s of samples) {
+    if (s.levelUp === 'changed') continue
     const key = s.mode + '-' + s.manualTaps
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(s)

@@ -1,5 +1,5 @@
 import { forecast, measured, differences } from './field-check.js'
-import { labels, contextLabels, stages, imported } from './pilot-data.js'
+import { labels, contextLabels, stages, imported, isLevelUp } from './pilot-data.js'
 import { captureFrom, pixels, families } from './pilot-read.js'
 import { compareGains } from './run-range.js'
 import { imageTarget } from './paste.js'
@@ -112,7 +112,7 @@ function report(view, rates, prediction, bands) {
   return `<div class="head"><h3>${bank.abbreviated ? '≈ ' : ''}${bank.delta.toLocaleString('en-US')} banked seconds</h3>
     <small>${prediction ? 'Search · ' + Number(prediction.n).toLocaleString('en-US') : 'Replay · ' + digs} digs</small></div>
     ${table(all ? top : rows, 'Predicted and actual gains')}
-    <small>${bands ? 'Ranges show the middle 85% of simulated gains. ' : ''}+ means the sim ran high, − means low. ${approx ? '≈ uses rounded counters.' : ''} ${rows.some((r) => r.error == null) ? 'No percentage for zero gain.' : ''}</small>
+    <small>${bands ? 'Ranges show the middle 85% of simulated gains. ' : ''}+ means the sim ran high, − means low. ${approx ? '≈ marks estimates.' : ''} ${rows.some((r) => r.error == null) ? 'No percentage for zero gain.' : ''}</small>
     ${all ? `<details><summary>Fragments by rarity</summary>${table(other, 'Fragment gains')}</details>` : other.length ? '<p>Total unavailable. Check the missing or rounded fragment balances.</p>' : ''}
     ${bands ? `<details class="explain-range"><summary>What’s the 85% range?</summary><p>We rolled the rewards on 256 digs, then sampled 400 stretches of play for your bank spend. The range shows the middle 85% of gains we’d expect for each row. ${prediction ? 'The sim column keeps your search estimate.' : 'The sim column uses a replay of your saved build.'}</p><p>Above or below describes your actual gain. Rounded bank readings widen the range. If rounding the bank or gain could change the answer, you’ll see “Unclear”. One unusual run can happen even with an accurate model.</p></details>` : '<p>Estimated range unavailable for this window. Try a 20K bank spend.</p>'}
     ${warnings
@@ -176,7 +176,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       <button id="changeShots" type="button" hidden><span></span>Change shots</button>
       <div class="check-intro">
         <ol class="check-steps"><li>Screenshot the Digsite with XP, fragments and banked seconds visible.</li>
-        <li>Spend about 20K banked seconds in rabbit mode with Auto on. Keep the same build and level. Avoid taps and purchases.</li>
+        <li>Spend about 20K banked seconds in rabbit mode with Auto on. Keep the same build. Avoid taps and purchases.</li>
         <li>Pause fast-forward and take the same shot again.</li></ol>
         <details class="sample-shots"><summary>See example screenshots</summary>
           ${stages.map((s) => `<button type="button" data-guide="${s}"><img loading="lazy" alt="Digsite ${s}" src="./guide-${s}.webp">${heading(s)} ↗</button>`).join('')}
@@ -185,6 +185,9 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       <div class="check-shots">${stages.map(tile).join('')}</div>
       <p id="nextShot" class="check-tip"></p>
       <button type="button" id="typeShots">Enter counters manually</button>
+      <div id="levelQuestion" hidden><label>Spent points or changed your build during the burn?
+        <select id="burnBuild"><option value="">Choose…</option><option value="unchanged">No, same build</option><option value="changed">Yes, build changed</option></select>
+      </label></div>
       <p id="checkProblem" role="alert"></p>
       <details id="readCheck"><summary>Check readings</summary>${readingTable()}</details>
     </fieldset>
@@ -261,12 +264,17 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
     compact(false)
     find('.choose-shot').focus()
   }
+  const burnBuild = find('#burnBuild')
+  burnBuild.onchange = () => refresh()
   function refresh(typing = false) {
     stop()
     area.replaceChildren()
     out.replaceChildren()
     find('#checkProblem').textContent = ''
     const full = stages.every((s) => draft.readings[s])
+    const up = full && isLevelUp(draft.readings)
+    find('#levelQuestion').hidden = !up
+    if (!up) burnBuild.value = ''
     const started = stages.some((s) => draft.readings[s])
     reset.hidden = !started
     reset.disabled = jobs.size > 0
@@ -292,8 +300,10 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       review.open = true
     }
     try {
-      const view = measured(build(), draft.readings, draft.scans)
-      if (selected().prediction && Boolean(view.replay.speed) !== Boolean(profile.speed))
+      if (up && !burnBuild.value) return compact(false)
+      const readings = up ? { ...draft.readings, levelUp: burnBuild.value } : draft.readings
+      const view = measured(build(), readings, draft.scans)
+      if (view.replay && selected().prediction && Boolean(view.replay.speed) !== Boolean(profile.speed))
         throw Error(
           'Speed Mod Pool differs from the search. Check the first reading or update My Game.',
         )
@@ -301,13 +311,20 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
       const prediction = selected().prediction
       const show = (rates, bands) => {
         out.className = ''
-        out.innerHTML = report(view, rates, prediction, bands)
+        if (view.replay) out.innerHTML = report(view, rates, prediction, bands)
+        else {
+          const gains = Object.entries(view.entry.rows)
+            .filter(([key, row]) => key !== 'bank' && row.delta != null)
+            .map(([key, row]) => labels[key] + ' +' + (row.rateApproximate ? '≈' : '') + amount(row.delta))
+          out.textContent = [view.entry.rows.bank.delta.toLocaleString('en-US') + ' s', ...gains,
+            'Build changed. Excluded from sim comparisons.', ...view.warnings].join(' · ')
+        }
         if (!review.open && !expanded) dialog.scrollTop = 0
         if (!view.payload) {
           area.textContent = 'For sharing, use at least 1,000 banked seconds.'
           return
         }
-        view.payload.windows[0].forecast = {
+        if (view.replay) view.payload.windows[0].forecast = {
           source: prediction ? 'search' : 'replay',
           version: toolkitVersion,
           n: prediction ? prediction.n : digs,
@@ -327,6 +344,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
         })
       }
       out.className = ''
+      if (!view.replay) return show()
       out.textContent = 'Checking your results against the sim…'
       const calculate = () => {
         if (!alive()) return
@@ -417,6 +435,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
           throw Error('Use a full Digsite screenshot.')
         expanded = false
         draft.scans[side] = values
+        burnBuild.value = ''
         draft.readings[side] = { ...values, ...context }
         fill(side)
         const missing = ['bank', 'xp', 'level', ...families.slice(0, profile.asc ? 6 : 5)].filter(
@@ -458,6 +477,7 @@ export function openComparison({ profile, result, displayed, applied, modal }) {
   }
   review.oninput = ({ target }) => {
     const { side, counter } = target.dataset
+    if (counter === 'level') burnBuild.value = ''
     draft.readings[side][counter] = target.value.trim()
     paint(side)
     refresh(true)
