@@ -12,7 +12,7 @@ import { offerCrops,extractTile } from './crop-ui.js'
 import { correctionItems, correctionPanel } from './review-ui.js'
 import { ratingReasons } from './community-rules.js'
 import { readPanel } from './scan.js'
-import { available, infer, readings, displayStat, displayTolerance } from './infer.js'
+import { available, infer, readings, displayStat, displayTolerance, gleamingActive } from './infer.js'
 import { names, upgrades, requiredStage } from './tables.js'
 import { blank, validate, diggyKeys } from './profile.js'
 import {
@@ -33,7 +33,7 @@ export function checkDraft(p, observed, rage, skipped = new Set()) {
   const compared = [], differences = []
   for (const [key, [, unit]] of Object.entries(readings)) {
     if (skipped.has(key) || !Number.isFinite(observed[key])) continue
-    if (p.asc < 2 && key.startsWith('gleam')) continue
+    if (key.startsWith('gleam') && !gleamingActive(p.asc, p.cards)) continue
     const expected = displayStat(model, key, rage)
     compared.push(key)
     if (Math.abs(observed[key] - expected) > displayTolerance(unit))
@@ -382,6 +382,7 @@ export function setup(
   const readingLabels = Object.fromEntries(
     Object.keys(readings).map((key) => [key, el(key).closest('label')]),
   )
+  const hasGleam = () => gleamingActive(Number(el('asc').value), base.cards)
   const scanGaps = new Set()
   function restoreReadings() {
     $('pointsHome').append($('allocationReview'))
@@ -390,7 +391,7 @@ export function setup(
     const panel = $('observed').querySelector('.inputs')
     for (const [key, label] of Object.entries(readingLabels)) {
       label.querySelector('.expected-range')?.remove()
-      const inactive = key.startsWith('gleam') && el('asc').value !== '2'
+      const inactive = key.startsWith('gleam') && !hasGleam()
       label.hidden = inactive
       const target = scanGaps.has(key) && !inactive ? missing : panel
       target.append(label)
@@ -487,7 +488,7 @@ export function setup(
       if (data[k]) el(k).value = data[k]
       else if (!prior && base[k] === 1) el(k).value = ''
     const relevant = ['level', 'record', ...Object.keys(readings)].filter(
-      (k) => el('asc').value === '2' || !k.startsWith('gleam'),
+      (k) => hasGleam() || !k.startsWith('gleam'),
     )
     const missing = relevant.filter((k) => data[k] == null)
     for (const badge of form.querySelectorAll('.inputs .fill-label')) badge.remove()
@@ -638,6 +639,8 @@ export function setup(
         : 'For Super crit chance, check Divinity points and your Epic II and Common IV card grades.')
     if (keys.includes('auto') && !keys.includes('superCrit'))
       tips.push('Check the Ascension bundle, Divinity and the Crosshair Auto-Tap upgrade.')
+    if (keys.includes('gleam'))
+      tips.push('Check the Infernal Mythic I and Divine II cards. Both can add Gleaming chance in Ascension I.')
     if (keys.includes('gleamMult'))
       tips.push('Check the Gleaming Floor Multi rank in Upgrades and your Dirt IV card.')
     if (keys.includes('damage') || keys.includes('critMult'))
@@ -646,7 +649,7 @@ export function setup(
     $('resolvePoints').append($('allocationReview'))
     $('skipStats').hidden = !Object.keys(observed()).some(
       (k) =>
-        !skipped.has(k) && !keys.includes(k) && (el('asc').value === '2' || !k.startsWith('gleam')),
+        !skipped.has(k) && !keys.includes(k) && (hasGleam() || !k.startsWith('gleam')),
     )
     $('skipStats').textContent =
       keys.length === 1

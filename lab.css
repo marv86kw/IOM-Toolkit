@@ -172,7 +172,7 @@
 }
 .lab-small {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
 }
 .lab-small > div {
@@ -290,9 +290,18 @@
     padding: 12px 3px;
     font-size: clamp(10px, 2.8vw, 13px);
   }
+  .lab-panels > .lab-section {
+    padding-inline: 9px;
+  }
   .lab-panels > .lab-section table {
     width: 100%;
-    table-layout: fixed;
+    table-layout: auto;
+  }
+  .lab-panels > .lab-section td small {
+    font-size: 1em;
+  }
+  .lab-grid .lab-section :is(td, th) {
+    padding-inline: 2px;
   }
   .lab-panels > .lab-section td,
   .lab-panels > .lab-section th {
@@ -459,6 +468,7 @@
   padding: 3px;
 }
 .lab-set button {
+  white-space: normal;
   padding: 8px 12px;
   min-height: 40px;
   background: transparent;
@@ -474,6 +484,7 @@
 }
 @media (max-width: 570px) {
   .lab-set button {
+    flex: 1;
     padding: 7px;
     font-size: 12px;
   }

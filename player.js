@@ -5,6 +5,16 @@ export function even(x) {
   const n = Math.floor(x)
   return x - n === 0.5 ? n + (n % 2) : Math.round(x)
 }
+// From OB26, exact halves round up. Allow for floating-point products
+// landing just short of a half when combining multiple bonuses.
+function halfUp(x) {
+  const half = Math.floor(x) + 0.5
+  return Math.abs(x - half) <= 2 * Number.EPSILON * Math.max(1, x)
+    ? Math.ceil(half)
+    : Math.round(x)
+}
+export const roundStatFor = (obelisk) => obelisk >= 26 ? halfUp : even
+
 // Match round(x, 2) at binary half-cent boundaries.
 export function cents(x) {
   const y = x * 100
@@ -38,18 +48,21 @@ export function upCap(p, id) {
 export function infernal(p) {
   const x = p.ext
   const own = blockIDs.filter((k) => p.cards[k] === 4).length
+  // The imported external total already includes all applicable sources.
   const extra =
     x.infernalMulti ||
     (1 + (p.asc ? x.hades : 0) * 0.000045) *
       (1 + x.lynx * 0.0025) *
       (1 + (x.kromak ? x.gilded : 0) * 0.01) *
       (x.quest22 ? 1.02 : 1) *
-      (x.dc17 ? 1.05 : 1)
+      (x.dc17 ? 1.05 : 1) *
+      (1 + (x.arcanaInfernal ?? 0) * 0.00555) *
+      (x.bh29 ? 1.05 : 1)
   return (1 + 0.04 * own + 0.002 * x.totalInf) * extra
 }
 
 // Diggy Diggy Hole is passive once unlocked. Keep full precision through
-// the other fragment multipliers and round only the final player stat.
+// all multipliers. Only the display and historical callers use rounded gains.
 export function diggyPassive(x) {
   if (!x.diggyUnlocked) return 0
   return 0.15 * (1 + x.diggyLevel * 0.05) * (1 + x.diggyPotency * 0.05)
@@ -68,10 +81,11 @@ export function obeliskRewards(p) {
   }
 }
 
-// The import solver uses exactly the same product and the same rounding.
+// The import solver uses the same underlying product.
 export function fragmentValue(p, Per, gem, gain, dirt, legendary, reward) {
   const x = p.ext
-  const fish = x.geoduck ? Math.min(p.asc === 2 ? 0.75 : 0.5, x.chests * 0.0025) : 0
+  const cap = p.asc === 2 ? 0.75 : p.asc ? 0.5 : Infinity
+  const fish = x.geoduck ? Math.min(cap, x.chests * 0.0025) : 0
   let frag = 1 + gem + gain + Per * 0.04
   frag *= (1 + (p.asc ? x.hestia * 0.0001 : 0)) * (1 + (1 + x.axolotl) * 0.03) * (1 + fish)
   frag *=
@@ -85,10 +99,10 @@ export function fragmentValue(p, Per, gem, gain, dirt, legendary, reward) {
   return frag
 }
 
-// The miner panel is rounded. The Digsite tooltip needs the product before
-// this rounding. Keep the existing credited reward convention separate.
+// The miner panel is rounded. Combat and credited payouts request the raw products.
 export function player(p, stats = p.stats, { preciseGains = false, preciseCombat = false } = {}) {
   const ob = obeliskRewards(p)
+  const roundStat = roundStatFor(ob.level)
   const [Str, Agi, Per, Int, Luck, Div, Corr] = stats
   const F = new Float64Array(56),
     H = new Float64Array(56)
@@ -107,8 +121,8 @@ export function player(p, stats = p.stats, { preciseGains = false, preciseCombat
         ? blocks[k][4] * multiplier
         : 0
   const bonker = 1 + x.bonker * 0.01 * Math.min(p.record, 100)
-  const stamina = even(
-    (100 + F[14] + F[23] + H[39] + F[3] + even(B.leg4) + Agi * (5 + F[26])) *
+  const stamina = roundStat(
+    (100 + F[14] + F[23] + H[39] + F[3] + roundStat(B.leg4) + Agi * (5 + F[26])) *
       ((1 + H[28] + F[54]) * (1 - 0.03 * Corr)) *
       bonker *
       (1 + B.epic3),
@@ -119,13 +133,14 @@ export function player(p, stats = p.stats, { preciseGains = false, preciseCombat
     F[20] +
     F[32] +
     F[49] +
-    even(B.rare2) +
+    roundStat(B.rare2) +
     Str * (1 + F[25]) +
     Div * (2 + F[34]) +
     10
-  const power = 1 + F[51] + F[36] + Str * (0.01 + F[47] + H[25]) + B.div1 + (0.06 + F[52]) * Corr
-  const armorPen = even(
-    (F[10] + F[17] + H[36] + Per * (2 + H[33]) + even(B.leg3)) *
+  const divine = 1 + B.div1
+  const power = 1 + F[51] + F[36] + Str * (0.01 + F[47] + H[25]) + (0.06 + F[52]) * Corr
+  const armorPen = roundStat(
+    (F[10] + F[17] + H[36] + Per * (2 + H[33]) + roundStat(B.leg3)) *
       (1 + 0.03 * Int + F[29]) *
       (1 + B.rare3),
   )
@@ -146,8 +161,8 @@ export function player(p, stats = p.stats, { preciseGains = false, preciseCombat
   return {
     stamina,
     armorPen,
-    damage: even(attack * power * bonker),
-    rageDamage: even(attack * (power + (0.2 + F[18])) * bonker),
+    damage: roundStat(attack * power * bonker * divine),
+    rageDamage: roundStat(attack * (power + (0.2 + F[18])) * bonker * divine),
     crit: F[13] + 0.02 * Luck + 0.01 * Agi + B.com4,
     critMult: multiplierValue(1.5 * critBase * (1 + B.com1) * (1 + B.epic4)),
     rageCrit: multiplierValue(1.5 * (critBase * (1 + B.com1) * (1 + B.epic4) + (1 + F[18]))),
@@ -156,7 +171,7 @@ export function player(p, stats = p.stats, { preciseGains = false, preciseCombat
     ultra: H[37] + H[49] + B.com4,
     ultraMult: multiplierValue(3 * ((1 + F[40]) * (1 + B.com3))),
     auto: 0.05 * x.ascBundle + H[48] + H[54] + divChance + B.rare1,
-    gold: 0.02 * x.ascBundle + F[48] + 0.005 * Luck + B.leg2,
+    gold: F[48] + 0.005 * Luck + B.leg2,
     goldMult: multiplierValue(3 * (1 + B.epic1)),
     xp: preciseGains ? xp : cents(xp),
     frag: preciseGains ? frag : cents(frag),
@@ -173,12 +188,12 @@ export function player(p, stats = p.stats, { preciseGains = false, preciseCombat
       0.002 * Luck +
       B.myth2 +
       B.div4,
-    lootMod: (2 + F[16] + F[27]) * mods * (1 + B.dirt1) * (1 + B.rare4),
+    lootMod: (2 + F[16] + F[27]) * mods * (1 + B.dirt1) * (1 + B.rare4) * (x.ascBundle ? 1.1 : 1),
     speedChance: F[24] + F[44] + (0.002 + H[26]) * Agi + 0.002 * Luck + B.div4,
     speedGain: Math.round((10 + 15 * x.bonker) * mods),
     refundChance: H[3] + H[14] + F[24] + F[44] + H[40] + H[50] + 0.002 * Luck + B.myth3 + B.div4,
-    refundGain: even((3 + F[43] + H[23] + even(B.div3)) * mods),
-    gleam: p.asc === 2 ? F[19] + B.myth1 + B.div2 : 0,
+    refundGain: roundStat((3 + F[43] + H[23] + roundStat(B.div3)) * mods),
+    gleam: p.asc ? F[19] + B.myth1 + B.div2 : 0,
     gleamMult: 3 * (1 + F[46]) * (1 + B.dirt4),
     instant: 0.03 * x.avada + F[39] + F[50] + B.myth4,
     duration: 5 + 5 * x.avada,

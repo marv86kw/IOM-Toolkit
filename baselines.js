@@ -71,7 +71,7 @@ export function baselineOf(result, p) {
 // Record, pool, ranks, cards, unlocked bonuses and level all invalidate rates.
 export function profileKey({ level, asc, record, speed, up, cards, ext }) {
   const sorted = (obj) => Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))
-  return JSON.stringify(['combat-062', level, asc, record, speed, sorted(up), sorted(cards), sorted(ext)])
+  return JSON.stringify(['combat-080', level, asc, record, speed, sorted(up), sorted(cards), sorted(ext)])
 }
 export function matches(p, role, entry, weights) {
   const r = entry?.rate

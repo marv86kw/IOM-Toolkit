@@ -54,24 +54,33 @@ test('standalone Pages worker handles submissions and falls back to static asset
   assert.equal(await (await worker.fetch(new Request(origin),env)).text(),'assets')
 })
 
-test('The 0.7 Lab bundles the frozen baseline, bounded metrics and portable study', t=>{
+test('The Lab ships frozen engines, bounded metrics and separate portable v0.7.2 and v0.8.0 reports', t=>{
   const dir=mkdtempSync(join(tmpdir(),'iom-study-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   execFileSync(process.execPath,['release.mjs',dir+'/build'])
   const read=name=>readFileSync(join(dir,'build',name),'utf8')
+  for (const [slug,version] of [['model-study-072','v0.7.2'],['model-study','v0.8.0']]) {
+    const html=read(slug+'.html')
+    assert.equal(read(slug+'.dat'),html)
+    assert.ok(html.includes(version))
+    if (version==='v0.7.2') assert.ok(html.includes('/blob/main/engine-072.js'))
+    assert.ok(read('_headers').includes(`/${slug}.dat\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="IOM-${version}.html"`))
+    for (const entry of [slug+'.html', 'patches/'+version+'/index.html'])
+      assert.ok(read(entry).includes(`/${slug}.dat" download="IOM-${version}.html"`),entry)
+    assert.equal((html.match(/data:image\/webp;base64,/g)||[]).length, version==='v0.7.2' ? 4 : 0)
+    assert.doesNotMatch(html,/<script|<iframe|\/api\/|<img[^>]*src="\//i)
+  }
   const report=read('model-study.html')
-  assert.equal(read('model-study.dat'),report)
-  assert.ok(read('_headers').includes('/model-study.dat\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="IOM-v0.7.2.html"'))
-  for (const entry of ['dev.html','model-study.html','patches/v0.7.2/index.html'])
-    assert.ok(read(entry).includes('/model-study.dat" download="IOM-v0.7.2.html"'))
-  assert.equal((report.match(/data:image\/webp;base64,/g)||[]).length,4)
-  assert.doesNotMatch(report,/<script|<iframe|\/api\/|<img[^>]*src="\//i)
-  assert.match(read('dev.html'),/download="IOM-v0.7.2.html"/)
+  assert.match(read('dev.html'),/href="\/model-study.dat" download="IOM-v0.8.0.html"/)
+  assert.match(read('index.html'),/Independent community project/)
+  assert.match(read('lab-core.js'),/engine-072\.js\?v=/)
+  assert.match(read('engine-072.js'),/player-072\.js\?v=/)
   assert.match(read('experiment.js'),/engine-062\.js\?v=/)
   assert.match(read('_headers'),/media-src 'self';/)
   const data=JSON.parse(read('model-benchmark.json'))
-  for (const set of [data.combined,data.level97]) {
-    assert.equal(set.rows.length,6)
+  for (const set of [data.combined,data.level97,data.sixBurns]) {
+    assert.equal(set.rows.length,set===data.sixBurns ? 2 : 7)
+    assert.equal(set.version,'v0.8.0')
     for (const row of set.rows) {
       assert.deepEqual(Object.keys(row).sort(),['divine','model','total','xp'])
       for (const metric of ['xp','total','divine']) assert(report.includes(row[metric].toFixed(2)+'%'))

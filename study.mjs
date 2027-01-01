@@ -1,15 +1,17 @@
 // Offline only. No network, uploads, or edits to a player profile.
 // node study.mjs [IOM-...json|demo] [digs] [firstSeed]
+// node study.mjs [IOM-...json|demo] --paired [abilityMask[,abilityMask...]]
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { buildFor } from './accuracy.js'
-import { prepare, creditedBlock, blockBase } from './engine.js'
+import { prepare, forRolls, blockBase } from './engine.js'
+import { prepare as previous, creditedBlock as previousCredit } from './engine-072.js'
 import { player } from './player.js'
 import { demo } from './profile.js'
 import { contribution, windowKey } from './submission.js'
 import { blockIDs } from './tables.js'
 import { toolkitVersion } from './community-rules.js'
-import { measures } from './pilot-data.js'
+import { measures, hasXP } from './pilot-data.js'
 
 const keys = ['xp', 'fragments', ...measures.slice(0, -1)]
 const sum = (a) => a.reduce((s, v) => s + v, 0)
@@ -24,8 +26,8 @@ const quantile = (a, q) => a[Math.ceil(q * a.length) - 1]
 // Expected yields on the exact same block mix. All changes are diagnostic
 // counterfactuals. They cannot affect seeds, block selection, or live play.
 function variants(p) {
-  const a = player(p),
-    precise = player(p, p.stats, { preciseGains: true })
+  const precise = player(p, p.stats, { preciseGains: true, preciseCombat: true })
+  const a = forRolls(precise)
   const g = inc(a.gleam, a.gleamMult),
     x = inc(a.xpChance, a.xpMod)
   const f = inc(a.lootChance, a.lootMod)
@@ -38,19 +40,22 @@ function variants(p) {
       return [b.xp * xpFactor, b.frag * fragFactor]
     })
   const current = (xp = x, frag = f, gleam = g) =>
-    reward(a, creditedBlock, 1 + xp, (1 + frag) * (1 + gleam))
+    reward(a, blockBase, 1 + xp, (1 + frag) * (1 + gleam))
   return {
     current: current(),
     noGleam: current(x, f, 0),
-    priorStacking: reward(a, creditedBlock, (1 + x) * (1 + g), (1 + f) * (1 + g)),
+    priorStacking: reward(a, blockBase, (1 + x) * (1 + g), (1 + f) * (1 + g)),
     legacyGleam: current(x, f, oldG),
     noXPMod: current(0),
     noLootMod: current(x, 0),
+    xpUnrounded: current(inc(precise.xpChance, a.xpMod)),
+    xpTenths: current(inc(Math.floor(precise.xpChance * 1000 + 1e-10) / 1000, a.xpMod)),
+    roundedRewards: reward(player(p), previousCredit, 1 + x, (1 + f) * (1 + g)),
     xpChanceMinus2pp: current(twoLess),
     xpModMinusOne: current(inc(a.xpChance, Math.max(1, a.xpMod - 1))),
-    additiveXP: reward(a, creditedBlock, 1 + g + x, (1 + f) * (1 + g)),
-    noXPModOnGleam: reward(a, creditedBlock, 1 + g + (1 - clamp(a.gleam)) * x, (1 + f) * (1 + g)),
-    fullPrecision: reward(precise, blockBase, 1 + x, (1 + f) * (1 + g)),
+    additiveXP: reward(a, blockBase, 1 + g + x, (1 + f) * (1 + g)),
+    noXPModOnGleam: reward(a, blockBase, 1 + g + (1 - clamp(a.gleam)) * x, (1 + f) * (1 + g)),
+    fullPrecision: current(),
   }
 }
 
@@ -218,33 +223,101 @@ export function study(profile, width, n = 4096, seed = 900000, actual = {}) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [, , path = 'demo', digs = '4096', start = '900000'] = process.argv
-  if (path === 'demo')
-    console.log(JSON.stringify({ example: true, ...study(demo(), 20000, +digs, +start) }, null, 2))
-  else {
-    const report = JSON.parse(readFileSync(path, 'utf8'))
-    if (report.format !== 'iom-tools/field-1') throw Error('Expected a Test data report.')
-    const { profile, windows } = contribution(report.profile, report.windows)
-    if (new Set(windows.map(windowKey)).size !== windows.length)
-      throw Error('Repeated observation window.')
-    const out = windows.map((w) => {
-      const p = buildFor({ submission: { profile, windows: [w] } })
-      const actual = Object.fromEntries(
-        measures.map((k) => [
-          k,
-          k === 'xp' && !w.levelUnchanged ? null : (w.rows[k]?.delta ?? null),
-        ]),
-      )
-      const types = measures.slice(0, p.asc ? 6 : 5)
-      if (types.every((k) => actual[k] != null)) actual.fragments = sum(types.map((k) => actual[k]))
-      return {
-        reconstructed: report.reconstructed === true,
-        gameVersion: profile.version || null,
-        rounded: Object.values(w.rows).some((row) => row.abbreviated),
-        ...study(p, w.rows.bank.delta, +digs, +start, actual),
-      }
+// Compare whole engines. A batch starts fresh and then carries the speed pool
+// and each engine's own timers. Match seeds, never force the paths to match.
+const starts = [170000, 850000, 2700000, 4120000, 5800000, 7260000]
+const targets = ['div', 'fragments', 'xp']
+function replay(engine, profile, abilityMask, size) {
+  let seconds = 0, div = 0, fragments = 0, xp = 0
+  for (const first of starts) {
+    const state = { ...profile }
+    const run = engine(state, state.stats, true, { abilityMask })
+    for (let i = 0; i < size; i++) {
+      const d = run(first + i)
+      state.speed = d.speed
+      seconds += d.seconds
+      xp += d.xp
+      div += d.frags[6]
+      fragments += sum(d.frags)
+    }
+  }
+  return { seconds, div, fragments, xp }
+}
+
+export function pairedStudy(rows, size = 2048) {
+  if (!Number.isInteger(size) || size < 1 || size > 100000 || !rows.length ||
+      rows.some(({ width, abilityMask }) => !Number.isFinite(width) || width < 1000 ||
+        !Number.isInteger(abilityMask) || abilityMask < 0 || abilityMask > 7))
+    throw Error('Check batch size, bank spend and ability masks (0–7).')
+  const compare = (engine) => {
+    const setups = new Map()
+    const windows = rows.map(({ profile, width, actual, abilityMask }) => {
+      const key = JSON.stringify([profile, abilityMask])
+      if (!setups.has(key)) setups.set(key, replay(engine, profile, abilityMask, size))
+      const totals = setups.get(key)
+      const results = Object.fromEntries(targets.map((k) => {
+        const expected = totals[k] * width / totals.seconds
+        return [k, { expected, actual: actual[k] ?? null, biasPct: error(expected, actual[k]) }]
+      }))
+      return { width, abilityMask, ...results }
     })
-    console.log(JSON.stringify(out, null, 2))
+    const scores = Object.fromEntries(targets.map((k) => {
+      const valid = windows.map(w => w[k]).filter(r => r.biasPct != null)
+      const n = valid.length
+      return [k, {
+        n,
+        mape: n ? sum(valid.map(r => Math.abs(r.biasPct))) / n : null,
+        pooledBiasPct: error(sum(valid.map(r => r.expected)), sum(valid.map(r => r.actual))),
+      }]
+    }))
+    return { setups: setups.size, scores, windows }
+  }
+  return { toolkitVersion, starts, digsPerSetup: starts.length * size,
+    v072: compare(previous), live: compare(prepare) }
+}
+
+function readWindows(path) {
+  if (path === 'demo') return [{ example: true, profile: demo(), width: 20000, actual: {} }]
+  const report = JSON.parse(readFileSync(path, 'utf8'))
+  if (report.format !== 'iom-tools/field-1') throw Error('Expected a Test data report.')
+  const { profile, windows } = contribution(report.profile, report.windows)
+  if (new Set(windows.map(windowKey)).size !== windows.length)
+    throw Error('Repeated observation window.')
+  return windows.map((w) => {
+    const p = buildFor({ submission: { profile, windows: [w] } })
+    const actual = Object.fromEntries(
+      measures.map((k) => [
+        k,
+        k === 'xp' && !hasXP(w) ? null : (w.rows[k]?.delta ?? null),
+      ]),
+    )
+    const types = measures.slice(0, p.asc ? 6 : 5)
+    if (types.every((k) => actual[k] != null)) actual.fragments = sum(types.map((k) => actual[k]))
+    return {
+      reconstructed: report.reconstructed === true,
+      gameVersion: profile.version || null,
+      rounded: Object.values(w.rows).some((row) => row.abbreviated),
+      profile: p, width: w.rows.bank.delta, actual,
+    }
+  })
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , path = 'demo', digs = '4096', arg] = process.argv
+  const rows = readWindows(path)
+  if (digs === '--paired') {
+    const masks = (arg ?? '7').split(',')
+    if ((masks.length !== 1 && masks.length !== rows.length) || !masks.every(v => /^[0-7]$/.test(v)))
+      throw Error('Use one Auto mask (0–7) or one per window in report order.')
+    const paired = pairedStudy(rows.map((row, i) => ({
+      ...row, abilityMask: Number(masks[i] ?? masks[0]),
+    })))
+    const inputs = rows.map(({ profile, width, actual, ...metadata }) => metadata)
+    console.log(JSON.stringify({ inputs, ...paired }, null, 2))
+  } else {
+    const out = rows.map(({ profile, width, actual, ...metadata }) => ({
+      ...metadata, ...study(profile, width, +digs, +(arg ?? 900000), actual),
+    }))
+    console.log(JSON.stringify(path === 'demo' ? out[0] : out, null, 2))
   }
 }

@@ -1,6 +1,6 @@
 // Independent seeded implementation of the model described in NOTICE.txt.
 import { blockIDs, blocks, distribution, layouts, unlocks } from './tables.js'
-import { player, even } from './player.js'
+import { player, even } from './player-072.js'
 import { Rolls } from './random.js'
 
 const path = [0, 1, 2, 3, 4, 5, 11, 10, 9, 8, 7, 6, 12, 13, 14, 15, 16, 17, 23, 22, 21, 20, 19, 18]

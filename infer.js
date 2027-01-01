@@ -32,6 +32,10 @@ export const readings = {
   gleamMult: ['Gleaming floor multi', '×', [46]],
 }
 
+// A1 has no Gleaming upgrades. Its Infernal cards can unlock the same readings.
+export const gleamingActive = (asc, cards) =>
+  asc === 2 || (asc === 1 && (cards.myth1 === 4 || cards.div2 === 4))
+
 export const available = (p) =>
   Object.keys(upgrades)
     .map(Number)
@@ -78,12 +82,7 @@ export function infer(profile, observed, { rage = false, known = {}, quickReject
   const rules = []
   for (const [key, [label, unit, deps]] of Object.entries(readings)) {
     const target = observed[key]
-    if (
-      target === undefined ||
-      (!p.asc && key === 'gleamMult') ||
-      (p.asc < 2 && key.startsWith('gleam'))
-    )
-      continue
+    if (target === undefined || (key.startsWith('gleam') && !gleamingActive(p.asc, p.cards))) continue
     if (!Number.isFinite(target) || target < 0) throw Error('Check ' + label + '.')
     const ids = deps.filter((k) => domains[k])
     const tolerance = displayTolerance(unit)

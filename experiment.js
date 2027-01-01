@@ -2,7 +2,7 @@
 import { buildFor, differences, replayOverlaps } from './accuracy.js'
 import { hasXP, measures, labels } from './pilot-data.js'
 import { windowKey } from './submission.js'
-import { player } from './player.js'
+import { player } from './player-072.js'
 import { prepare as prior } from './engine-051.js'
 import { prepare as previous } from './engine-061.js'
 import { prepare as current } from './engine-062.js'

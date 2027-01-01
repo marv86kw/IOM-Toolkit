@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demo } from './profile.js'
-import { player } from './player.js'
-import { prepare, checkCrosshairs } from './engine.js'
+import { player } from './player-072.js'
+import { prepare, checkCrosshairs } from './engine-072.js'
 
 function stream(...values) {
   return {

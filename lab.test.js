@@ -94,15 +94,16 @@ test('XP attribution adds back to actual Lab forecasts, including rolled rewards
   }
 })
 
-test('Replays six models on each window and preserves the historical v0.6.2 kernel', async () => {
+test('Replays seven models on each window and preserves the v0.6.2 and v0.7.2 kernels', async () => {
   const { prepare: archived } = await import('./engine-062.js')
+  const { prepare: previous } = await import('./engine-072.js')
   const { prepare: current } = await import('./engine.js')
   const { simulateRate } = await import('./accuracy.js')
   const [capture] = eligible([example()]).cases
   const trace = []
   const result = compare(capture, { digs: 8, trials: 2, seed: 1250000 }, m => trace.push(m))
-  assert.deepEqual(trace, ['lobo', 'simen', 'old', 'shared', 'v062', 'live'])
-  for (const [id, kernel] of [['v062', archived], ['live', current]]) {
+  assert.deepEqual(trace, ['lobo', 'simen', 'old', 'shared', 'v062', 'v072', 'live'])
+  for (const [id, kernel] of [['v062', archived], ['v072', previous], ['live', current]]) {
     const rates = simulateRate(capture.p, 8, true, undefined, kernel)
     assert.equal(result.fields.xp.sim[id], rates.xp * capture.seconds / 1000)
     assert.equal(result.draws[id].xp.length, 2)
@@ -112,11 +113,11 @@ test('Replays six models on each window and preserves the historical v0.6.2 kern
 
 test('Benchmark uses matched aggregate scores and rejects a stale response or missing model', async () => {
   const { researchScores } = await import('./lab-core.js')
-  const version = 'v0.7.2'
+  const version = 'v0.8.0'
   const rows = methods.map((model, i) => ({ model, xp: i, total: i+1, divine: 2*i }))
   const source = { version, windows: 15, groups: 11, rows: rows.toReversed() }
   assert.deepEqual(researchScores(source, version).rows, rows)
-  assert.throws(() => researchScores({ ...source, version: 'v0.7.1' }, version))
+  assert.throws(() => researchScores({ ...source, version: 'v0.7.2' }, version))
   assert.throws(() => researchScores({ ...source, rows: rows.slice(1) }, version))
   assert.throws(() => researchScores({ ...source, rows: rows.with(0, rows[1]) }, version))
   assert.throws(() => researchScores({ ...source, rows: rows.with(0, { ...rows[0], xp: null }) }, version))
@@ -127,24 +128,36 @@ test('The older private archive never credits a v0.6.2 forecast to the new simul
   const { archivedScores } = await import('./lab-core.js')
   const sim = { lobo: 115, simen: 118, old: 112, shared: 105, live: 103 }
   const scores = archivedScores([{fields:{xp:{actual:100,sim}}}])
-  assert.deepEqual(scores.map(r => r.model), methods.slice(0,-1))
+  assert.deepEqual(scores.map(r => r.model), ['lobo', 'simen', 'old', 'shared', 'v062'])
   assert.ok(Math.abs(scores.at(-1).xp - 3) < 1e-6)
   assert.equal(scores.at(-1).total, null)
 })
 
-test('The release benchmark contains aggregate errors only, with all six models once', async () => {
+test('Release scores compare seven models on the original sets and only two on six burns', async () => {
   const { benchmarkSets } = await import('./lab-core.js')
   const { readFileSync } = await import('node:fs')
   const data = JSON.parse(readFileSync(new URL('./model-benchmark.json', import.meta.url)))
-  const { combined, level97 } = benchmarkSets(data, 'v0.7.2')
-  for (const [key, set] of Object.entries({ combined, level97 })) {
-    assert.deepEqual(data[key], { version:'v0.7.2', ...set })
-    assert.deepEqual(set.rows.map(row => row.model), methods)
+  const version = 'v0.8.0'
+  const { combined, level97, sixBurns } = benchmarkSets(data, version)
+  for (const [key, set] of Object.entries({ combined, level97, sixBurns })) {
+    assert.deepEqual(data[key], { version, ...set })
+    assert.deepEqual(set.rows.map(row => row.model), key === 'sixBurns' ? ['v072', 'live'] : methods)
   }
-  assert.throws(() => benchmarkSets({ ...data, profile: {} }, 'v0.7.2'))
-  assert.throws(() => benchmarkSets({ ...data, combined: data.level97 }, 'v0.7.2'))
-  data.level97.rows[1].extra = 'unexpected'
+  assert.deepEqual(combined.rows.find(r => r.model === 'v072'), {
+    model: 'v072', xp: 1.8562, total: 1.4333, divine: 4.2431,
+  })
+  assert.deepEqual(level97.rows.find(r => r.model === 'v072'), {
+    model: 'v072', xp: 1.0046, total: 0.6952, divine: 4.0612,
+  })
   assert.throws(() => benchmarkSets(data, 'v0.7.2'))
+  assert.throws(() => benchmarkSets({ ...data, profile: {} }, version))
+  assert.throws(() => benchmarkSets({ ...data, combined: data.level97 }, version))
+  assert.throws(() => benchmarkSets({ ...data, sixBurns: { ...data.sixBurns, groups: 6 } }, version))
+  assert.throws(() => benchmarkSets({
+    ...data, sixBurns: { ...data.sixBurns, rows: [combined.rows[0], sixBurns.rows[1]] },
+  }, version))
+  data.level97.rows[1].extra = 'unexpected'
+  assert.throws(() => benchmarkSets(data, version))
 })
 
 test('A toggle-specific window cannot silently use an all-Auto replay', () => {

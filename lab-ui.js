@@ -4,19 +4,21 @@ import { combinedGains, matched, methods, types, score, inspect, error, benchmar
 import { labels } from './pilot-data.js'
 import { externalPins } from './external.js'
 
-const benchmarkVersion = 'v0.7.2'
+const benchmarkVersion = 'v0.8.0'
 const names = {
   old: 'v0.5.1',
   shared: 'v0.6.0–1',
   v062: 'v0.6.2',
-  live: 'v0.7.2',
+  v072: 'v0.7.2',
+  live: benchmarkVersion,
   lobo: 'Lobo',
-  simen: 'Lobo + Simen',
+  simen: 'Lobo + SimenB',
 }
 const ink = {
   old: '#b7a5ff',
   shared: '#88baff',
   v062: '#d4dcf0',
+  v072: '#ff9b75',
   live: '#76e0bf',
   lobo: '#fac36f',
   simen: '#ff96ac',
@@ -33,7 +35,7 @@ const short = (n) =>
       ? fmt(n / 1e3, 1) + 'k'
       : fmt(n, 1)
 const safe = (t) => String(t).replace(/[&<>"']/g, (k) => '&#' + k.charCodeAt(0) + ';')
-const compact = { old: '0.5.1', shared: '0.6', v062: '0.6.2', live: '0.7.2', lobo: 'Lobo', simen: 'L + S' }
+const compact = { old: '0.5.1', shared: '0.6', v062: '0.6.2', v072: '0.7.2', live: '0.8.0', lobo: 'Lobo', simen: 'L + S' }
 const model = (m) =>
   `<span class="lab-key" data-compact="${compact[m]}" style="--ink:${ink[m]}">${names[m]}</span>`
 const grid = (head, body) =>
@@ -83,24 +85,25 @@ export function reviewFlags(entry) {
 
 function historyChart(cells) {
   if (!cells.length) return '<p>No matched positive fragment readings in this selection.</p>'
-  const series = ['old', 'shared', 'v062', 'live'].map((m) => score(cells, m).mape)
+  const releases = ['old', 'shared', 'v062', 'v072', 'live']
+  const series = releases.map((m) => score(cells, m).mape)
   const cap = Math.max(0.2, Math.ceil(Math.max(...series) * 6) / 5)
-  const x = (i) => 65 + i * 81,
+  const x = (i) => 68 + i * 74,
     y = (v) => 131 - (100 * v) / cap
   let s = ''
   for (const t of [0, 0.25, 0.5, 0.75, 1])
     s +=
-      line(43, y(t * cap), 333, y(t * cap)) + text(37, y(t * cap) + 4, fmt(t * cap, 2) + '%', 'end')
+      line(47, y(t * cap), 388, y(t * cap)) + text(42, y(t * cap) + 4, fmt(t * cap, 2) + '%', 'end')
   series.forEach((v, i) => {
     if (i) s += line(x(i - 1), y(series[i - 1]), x(i), y(v), '#76e0bf', 'stroke-width="2.5"')
     s +=
       dot(x(i), y(v), '#76e0bf', pct(v), 4.5) +
       text(x(i), y(v) - 10, pct(v), 'middle', '#effff9') +
-      text(x(i), 151, ['v0.5.1', 'v0.6.0–1', 'v0.6.2', 'v0.7.2'][i])
+      text(x(i), 151, names[releases[i]])
   })
   return svg(
     'Fragment MAPE by IOM Tools release. ' + series.map((v) => pct(v)).join(', '),
-    345,
+    400,
     160,
     s,
   )
@@ -230,7 +233,7 @@ function explainXP(row) {
   return `<section class="lab-bridge"><h2>Where the XP gap comes from</h2>
     <p>Per 1,000 banked seconds, IOM Tools expects <b>${fmt(sum('current'))}</b> XP and both Lobo models expect <b>${fmt(sum('upstream'))}</b>. Each bar shows Lobo minus IOM Tools. Bars on the left mean higher IOM Tools forecasts. Bars on the right mean higher Lobo forecasts.</p>
     ${blocks.slice(0, 6).map(line).join('')}
-    <p>Switching to the older combat rules changes XP by ${signed(sum('combat'))}. Applying Lobo’s ${fmt(trace.multiplier, 3)}× Gleaming reward at ${pct(100 * trace.chance)} adds ${fmt(sum('gleam'))}. Reward rolls account for the remaining ${signed(sum('rolls'))}.</p>
+    <p>Using the v0.6.0–1 rules changes XP by ${signed(sum('combat'))}. Applying Lobo’s ${fmt(trace.multiplier, 3)}× Gleaming reward at ${pct(100 * trace.chance)} adds ${fmt(sum('gleam'))}. Reward rolls account for the remaining ${signed(sum('rolls'))}.</p>
     <details><summary>All simulated blocks</summary>
     ${grid(
       [
@@ -239,7 +242,7 @@ function explainXP(row) {
         'Lobo breaks',
         'IOM XP',
         'Lobo XP',
-        'Combat',
+        'Earlier rules',
         'Gleaming',
         'Rolls',
         'Gap',
@@ -256,7 +259,7 @@ function explainXP(row) {
         signed(b.net),
       ]),
     )}
-    <p>Combat includes cooldowns, targeting and crits. The counters show total XP. They cannot identify which blocks paid differently in the actual dig.</p>
+    <p>The earlier rules change combat, chance precision and XP payouts. The counters show total XP. They cannot identify which blocks paid differently in the actual dig.</p>
     </details></section>`
 }
 
@@ -322,7 +325,7 @@ function view(root, data, { exact }) {
       )}
       <p>The forecast is long-run yield scaled by net bank spend. The selected readings are shared by every engine. Zero and missing values have no percentage score. Exact mode removes abbreviated bank spends and rounded readings. XP requires an unchanged level.</p>
       <p>${fmt(digs)} digs per run and engine, starting at seed 170000. v0.5.1 and both upstream ports roll rewards. Later IOM releases average reward rolls. The histograms always roll rewards over ${trials} separate paths, with a warm-up dig and a randomized start. Each path uses the displayed window length. The starting position and rounding can affect short runs.</p>
-      <p>v0.6.0 removed the Gleaming XP bonus. v0.6.1 corrected a stat cap and shares its reward engine. v0.6.2 rolls crits on crosshairs and carries cooldowns between digs. v0.7.2 adds delayed Auto-Taps and fractional cooldowns. Replays assume all unlocked abilities are on.</p>
+      <p>v0.6.0 removed the Gleaming XP bonus. v0.6.1 corrected a stat cap and shares its reward engine. v0.6.2 rolls crits on crosshairs and carries cooldowns between digs. v0.7.2 adds delayed Auto-Taps and fractional cooldowns. v0.8.0 revises crosshair timing, roll precision and armor. Refreshing Flurry adds time and refreshing Quake adds strikes. Unused ability counters carry into the next dig. Field replays assume all unlocked abilities are on.</p>
       <p><a href="${externalPins.lobo}" target="_blank" rel="noreferrer">Lobo · 7de0f2d</a> and <a href="${externalPins.simen}" target="_blank" rel="noreferrer">Lobo + SimenB · 59702b1</a> use the earlier Gleaming calculation for both XP and fragments. SimenB adds OB38, OB66 and Founder bonuses. Both use the same combat rules, so their XP results overlap.</p>
       ${skips.length ? '<p>Skipped · ' + skips.map((s) => safe(s.id + ' ' + s.reason)).join(' · ') + '</p>' : ''}
     </details>`
@@ -343,7 +346,7 @@ function view(root, data, { exact }) {
       xp = matched(selected, ['xp'], precise),
       totals = matched(selected, ['total'], precise),
       divine = matched(selected, ['div'], precise)
-    const old = score(cells, 'v062').mape,
+    const old = score(cells, 'v072').mape,
       now = score(cells, 'live').mape
     const impact = cells.length
       ? pct(Math.abs(now - old), false, 2).replace('%', '') +
@@ -371,12 +374,12 @@ function view(root, data, { exact }) {
     const count = new Set(cells.map((c) => c.id)).size
     q('.lab-overview').innerHTML = `<div class="lab-kpis">${[
       ['Per-type MAPE', pct(now)],
-      ['vs v0.6.2', impact],
+      ['vs v0.7.2', impact],
       ['XP MAPE', pct(score(xp, 'live').mape)],
     ]
       .map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`)
       .join('')}</div>
-    <p><b>${story}</b></p><p>${cells.length} fragment readings · ${cells.filter((c) => c.approx).length} approximate · ${count} scored run${count === 1 ? '' : 's'}. ${worst ? 'Largest v0.7.2 bias is ' + axis[worst[0]] + ' at ' + pct(worst[1], true) + '.' : ''} ${cells.length < 12 ? 'Too few readings for a broad conclusion.' : 'Repeated runs on one build can move the average.'}</p>`
+    <p><b>${story}</b></p><p>${cells.length} fragment readings · ${cells.filter((c) => c.approx).length} approximate · ${count} scored run${count === 1 ? '' : 's'}. ${worst ? 'Largest ' + names.live + ' bias is ' + axis[worst[0]] + ' at ' + pct(worst[1], true) + '.' : ''} ${cells.length < 12 ? 'Too few readings for a broad conclusion.' : 'Repeated runs on one build can move the average.'}</p>`
     q('.lab-panels').innerHTML =
       `<div class="lab-grid"><section class="card lab-section"><h2>Fragment error by release</h2><p>Mean absolute percentage error across fragment types and runs. Lower is better.</p>${historyChart(cells)}<small>v0.6.0 and v0.6.1 share the same replay.</small></section>
     <section class="card lab-section"><h2>Replay error by model</h2>
@@ -422,7 +425,7 @@ function view(root, data, { exact }) {
       selector.value = eligible.some((r) => r.id === prior) ? prior : eligible.at(-1).id
       plots.innerHTML =
         scatter(c) +
-        '<p>SD measures the spread of signed percentage errors across runs. All six panels use the same axes.</p><div class="lab-focus"></div><div class="lab-why"></div>'
+        '<p>SD measures the spread of signed percentage errors across runs. All seven panels use the same axes.</p><div class="lab-focus"></div><div class="lab-why"></div>'
       function focus() {
         const row = eligible.find((r) => r.id === selector.value),
           f = row.fields[key]
@@ -445,13 +448,16 @@ function view(root, data, { exact }) {
 }
 
 function benchmarkTable({ rows }, key) {
-  const context = key === 'combined'
-    ? '10 older windows with reconstructed builds and 5 from one level-97 profile. All 11 groups have equal weight.'
-    : 'One level-97 profile with five ability setups. These windows also appear in the full benchmark.'
+  const context = {
+    sixBurns: 'One level-97 build, five ability setups. Each burn counts once, including a second Flurry-only burn. Five of these burns also appear in the 15-window study.',
+    combined: '10 older windows with saved or reconstructed builds and 5 from one level-97 build. Errors are averaged within each setup, then across all 11 setups.',
+    level97: 'One burn per ability setup on the same level-97 build. These five windows are part of the 15-window study.',
+  }[key]
+  const digs = key === 'sixBurns' ? '12,288' : '6,144'
   const metrics = ['xp', 'total', 'divine']
   const best = metrics.map(k => Math.min(...rows.map(r => r[k])))
   return `<p>${context}</p>
-    <p>Mean absolute percentage error · 6,144 digs per setup · Averaged rewards</p>
+    <p>Mean absolute percentage error · ${digs} digs per setup · Lower is better</p>
     ${grid(
       ['Model', 'XP', 'All fragments', 'Divine'],
       rows.map(row => [
@@ -466,6 +472,7 @@ function benchmarkTable({ rows }, key) {
 
 function showBenchmark(root, sets) {
   root.innerHTML = `<div class="lab-set" role="group" aria-label="Benchmark selection">
+    <button type="button" data-set="sixBurns">Six burns · Level 97</button>
     <button type="button" data-set="combined">All 15 windows</button>
     <button type="button" data-set="level97">Level 97 · 5 windows</button>
   </div><div class="lab-scoreboard"></div>`
@@ -476,7 +483,7 @@ function showBenchmark(root, sets) {
     root.querySelector('.lab-scoreboard').innerHTML = benchmarkTable(sets[key], key)
   }
   for (const button of buttons) button.onclick = () => select(button.dataset.set)
-  select('combined')
+  select('sixBurns')
 }
 
 export function reportView(root, { api, records, archived, exact, pending, review }) {
@@ -572,7 +579,7 @@ export function reportView(root, { api, records, archived, exact, pending, revie
     const cancel = document.createElement('button')
     cancel.textContent = 'Stop replay'
     cancel.onclick = () => stop('Replay stopped')
-    info.textContent = 'Replaying six models…'
+    info.textContent = 'Replaying seven models…'
     info.append(cancel)
     try {
       worker = new Worker('/lab-worker.js', { type: 'module' })

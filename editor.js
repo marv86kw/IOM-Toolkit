@@ -555,6 +555,7 @@ export function editor(
       'bonker',
       'avada',
       'infernalMulti',
+      'arcanaInfernal',
       'lynx',
       'kromak',
       'gilded',
@@ -650,7 +651,7 @@ export function editor(
       speedField('profileSpeed', p.speed) +
       extFields(['ability', 'abilityPct']) +
       '</div><p class="sub bonus-tip" id="abilityTip">Use the reduction on the Arch Ability Misc card. For −18.10%, enter 18.10.</p><div class="bonus-options">' +
-      ['archBundle', 'ascBundle', 'dc14', 'dc17'].map(toggle).join('') +
+      ['archBundle', 'ascBundle', 'dc14', 'dc17', 'bh29'].map(toggle).join('') +
       diggyFields(p.ext, 'ext.') +
       '</div></div>' +
       '<div class="manual-entry"><h3>Idols &amp; Obelisk</h3><div class="inputs basics">' +
@@ -664,7 +665,7 @@ export function editor(
             ? '<p class="sub bonus-tip">−1 means locked for pet ranks.</p>'
             : '') +
           (missing.includes('infernalMulti')
-            ? '<p class="sub bonus-tip">0 uses the calculated infernal multiplier.</p>'
+            ? '<p class="sub bonus-tip">Set the external multiplier to 0 to calculate it from the individual bonuses, including Arcana and Black Hole 29.</p>'
             : '') +
           '</div>'
         : '') +
@@ -673,7 +674,7 @@ export function editor(
             'From JSON · ' + imported.length,
             extFields(imported) +
               (imported.includes('infernalMulti')
-                ? '<p class="sub wide">The imported infernal multiplier includes external bonuses. Use 0 for automatic.</p>'
+                ? '<p class="sub wide">The imported multiplier already includes external bonuses. Editing a component such as Arcana or Black Hole 29 switches to the calculated total.</p>'
                 : ''),
           )
         : '') +

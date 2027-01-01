@@ -1,6 +1,6 @@
 // Independent seeded implementation of the model described in NOTICE.txt.
 import { blockIDs, blocks, distribution, layouts, unlocks } from './tables.js'
-import { player, even } from './player.js'
+import { player, roundStatFor, obeliskRewards } from './player.js'
 import { Rolls } from './random.js'
 
 const path = [0, 1, 2, 3, 4, 5, 11, 10, 9, 8, 7, 6, 12, 13, 14, 15, 16, 17, 23, 22, 21, 20, 19, 18]
@@ -17,9 +17,25 @@ const chance = Array.from(
   (_, f) => distribution.find(([start]) => f >= start)?.[1],
 )
 
+// Retain the exact 1.65x tier curve until after stage scaling. The armor
+// in the reference table is rounded for display and loses half-point ties.
+export function rawArmor(tierOne, tier) {
+  return tierOne * [1000000, 1650000, 2722500, 4492125][tier - 1] / 1000000
+}
+
+export function stageFactors(f) {
+  const steps = [100, 150, 200, 250, 300, 350, 400, 450, 500].filter(n => f >= n).length
+  return { hp: 2 ** steps, armor: 1.5 ** (steps - Number(f >= 150)) }
+}
+
 function tierAt(f, k, asc) {
   const [min, t2, t3, t4] = unlocks[k]
   return f < min ? -1 : k + 7 * (f >= t4 && asc === 2 ? 3 : f >= t3 ? 2 : f >= t2 ? 1 : 0)
+}
+
+export function layoutFor(f, asc) {
+  if (asc === 0 && (f === 74 || f === 99)) return undefined
+  return fixed[+(asc === 2)][f]
 }
 
 // The first and last possible floors account for scripted layouts.
@@ -28,7 +44,7 @@ export function blockRange(index, asc) {
   if (!asc && index % 7 === 6) return null
   const floors = []
   for (let f = 1; f <= 151; f++) {
-    const layout = fixed[+(asc === 2)][f]
+    const layout = layoutFor(f, asc)
     const possible = layout
       ? layout.some((id) => (!asc && id % 7 === 6 ? id - 1 : id) === index)
       : tierAt(f, index % 7, asc) === index
@@ -52,13 +68,8 @@ export function blockBase(p, a, id) {
   }
 }
 
-export function creditedBlock(p, a, id) {
-  const base = blockBase(p, a, id)
-  base.xp = Math.floor((base.xp + 1e-9) * 1000) / 1000
-  if (base.xp > 100) base.xp = Math.floor(base.xp + 1e-9)
-  base.frag = Math.round((base.frag + 1e-9) * 1000) / 1000
-  return base
-}
+// Tooltips have limited precision. Credits retain the full product.
+export const creditedBlock = blockBase
 
 // Retained for callers replaying the single-target rule in v0.6.2.
 export function pickTarget(slots, i, aim) {
@@ -75,15 +86,50 @@ export function tapMultiplier(gold, goldMult, critical, angry) {
   return (gold ? goldMult : 1) * critical(angry)
 }
 
-// The clock uses integer units of 50 ms. The estimated spawn probability
-// applies once per eligible tile on a check, independent of swing speed.
-const period = 16
-const spawnChance = 0.02138
+// Units of 50 ms. Adding dt * 20 and retaining the remainder accounts
+// for a check falling between attacks, including two checks on one swing.
+export const checkPeriod = (asc) => [20, 18, 16][asc]
+export const spawnChance = 22 / 1000
 const open = 0, blue = 1, red = 2
 
-// Resolve a due tap before rerolling the same tile. A red mark stays until
-// the tile breaks. Return the first live target left on this board.
-export function checkCrosshairs(slots, start, aim, rng, auto, tap) {
+// Stabilize representation noise on exact whole percentages only.
+export function wholeChance(rate) {
+  const pct = Math.max(0, Math.min(rate, 1)) * 100
+  return Math.floor(pct + Number.EPSILON * Math.max(1, pct)) / 100
+}
+
+// Apply probability resolution once to each final chance, leaving the
+// miner panel and reward multipliers alone. Only whole percentage points
+// can pass the XP Mod check. Stabilize decimal ties before rounding.
+function step(rate, units, adjust) {
+  const x = Math.max(0, Math.min(rate, 1)) * units
+  return adjust(x + 4 * Number.EPSILON * Math.max(1, x)) / units
+}
+
+export function forRolls(a) {
+  return {
+    ...a,
+    crit: step(a.crit, 1000, Math.floor),
+    superCrit: step(a.superCrit, 1000, Math.round),
+    ultra: step(a.ultra, 1000, Math.floor),
+    xpChance: step(a.xpChance, 100, Math.floor),
+    lootChance: step(a.lootChance, 1000, Math.round),
+    speedChance: step(a.speedChance, 1000, Math.floor),
+    refundChance: step(a.refundChance, 1000, Math.round),
+    gleam: step(a.gleam, 100, Math.floor),
+    instant: step(a.instant, 100, Math.round),
+    auto: wholeChance(a.auto),
+    gold: wholeChance(a.gold),
+  }
+}
+
+export function strikeDamage(value) {
+  return Math.round(Math.max(0, value))
+}
+
+// Each global check pays waiting blue marks before rerolling their slot.
+// Gold is attached to this mark. A red mark blocks future rolls.
+export function checkCrosshairs(slots, start, aim, rng, auto, tap, gold = 0) {
   let target = 24
   for (let j = start; j < 24; j++) {
     const tile = slots[path[j]]
@@ -94,10 +140,27 @@ export function checkCrosshairs(slots, start, aim, rng, auto, tap) {
       if (tile.hp <= 0) continue
     }
     if (target === 24) target = j
-    if (tile.mark !== red && aim.next() < spawnChance)
+    if (tile.mark !== red && aim.next() < spawnChance) {
+      tile.gold = rng.next() < gold
       tile.mark = rng.next() < auto ? blue : red
+    }
   }
   return target
+}
+
+// On every attack, resolve blue marks only as far as the first survivor.
+// A blue kill can redirect the ordinary strike within this board.
+export function attackTarget(slots, start, tap) {
+  for (let j = start; j < 24; j++) {
+    const tile = slots[path[j]]
+    if (tile.hp <= 0) continue
+    if (tile.mark === blue) {
+      tile.mark = open
+      tap(tile)
+    }
+    if (tile.hp > 0) return j
+  }
+  return 24
 }
 
 // Each build has its own clock and ability timers. The optional mask and
@@ -108,9 +171,11 @@ export function prepare(
   averageRewards = false,
   { legacyGleamXP = false, carryCooldowns = true, abilityMask = 7, initialPhase = 0 } = {},
 ) {
-  if (!Number.isInteger(initialPhase) || initialPhase < 0 || initialPhase >= period)
+  const period = checkPeriod(p.asc)
+  if (!Number.isInteger(period) || !Number.isInteger(initialPhase) || initialPhase < 0 || initialPhase >= period)
     throw Error('Invalid crosshair phase.')
-  const a = player(p, allocation, { preciseCombat: true })
+  const a = forRolls(player(p, allocation, { preciseCombat: true, preciseGains: true }))
+  const roundStat = roundStatFor(obeliskRewards(p).level)
   // Conditional means are valid only for rolls that cannot change the dig.
   // Still consume each draw to preserve the exact world/combat sequence.
   const mean = (chance, multi) => 1 + Math.min(1, Math.max(0, chance)) * (multi - 1)
@@ -119,26 +184,27 @@ export function prepare(
   // Keep the previous XP rule only for the reference fixtures and Lab comparison.
   const xpMean = (legacyGleamXP ? gleamMean : 1) * mean(a.xpChance, a.xpMod)
   const fragMean = gleamMean * mean(a.lootChance, a.lootMod)
-  const base = blockIDs.map((id) => creditedBlock(p, a, id))
+  const base = blockIDs.map((id, j) => {
+    const block = creditedBlock(p, a, id)
+    block.armor = rawArmor(blocks[blockIDs[j % 7]][1], 1 + Math.floor(j / 7))
+    return block
+  })
   const levels = []
   function floorRules(f) {
     if (levels[f]) return levels[f]
-    const fixedFloor = fixed[+(p.asc === 2)][f]
+    const fixedFloor = layoutFor(f, p.asc)
     const tier = unlocks.map((_, k) => tierAt(f, k, p.asc))
-    // The reference doubles HP alone at 150 and applies both steps twice at 300.
-    const hpSteps = [100, 150, 200, 250, 300, 300, 350, 400, 450, 500].filter((n) => f >= n).length
-    const armorSteps = hpSteps - Number(f >= 150)
     return (levels[f] = {
       fixedFloor,
       tier,
-      hp: 2 ** hpSteps,
-      armor: 1.5 ** armorSteps,
+      ...stageFactors(f),
       odds: chance[Math.min(f, 150)],
     })
   }
   const slots = Array.from({ length: 24 }, () => ({
     id: 0,
     mark: open,
+    gold: false,
     hp: 0,
     armor: 0,
     xp: 0,
@@ -165,13 +231,14 @@ export function prepare(
       }
       b.id = id
       b.mark = open
+      b.gold = false
       if (id < 0) {
         b.hp = 0
         continue
       }
       const v = base[id]
-      b.hp = even(v.hp * m.hp)
-      b.armor = Math.max(0, v.armor * m.armor - a.armorPen)
+      b.hp = roundStat(v.hp * m.hp)
+      b.armor = Math.max(0, roundStat(v.armor * m.armor) - a.armorPen)
       b.xp = v.xp * (rng.next() < a.xpChance ? a.xpMod : 1) * (legacyGleamXP ? gleam : 1)
       b.frag = v.frag * (rng.next() < a.lootChance ? a.lootMod : 1) * gleam
       if (averageRewards) {
@@ -182,11 +249,12 @@ export function prepare(
       b.speed = rng.next() < a.speedChance ? a.speedGain : 0
     }
   }
-  // Buff charges and marks reset at dig end. The next dig inherits the
-  // clock remainder and any outstanding Flurry exit gap.
+  // A fresh board clears marks. Consecutive digs in this build keep active
+  // abilities as well as cooldowns, the clock remainder and the Flurry gap.
   let cooldowns = [0, 0, 0], carriedPhase = initialPhase, carriedGap = 0
+  let carriedRage = 0, carriedFlurry = 0, carriedQuake = 0
   return function run(seed, onEnter, onBreak, onCast, onFinish) {
-    const aim = a.auto ? new Rolls(seed ^ 0x3abe551e) : null
+    const aim = new Rolls(seed ^ 0x3abe551e)
     const rng = new Rolls(seed)
     let stamina = a.stamina,
       speed = p.speed,
@@ -196,9 +264,9 @@ export function prepare(
       gap = carriedGap,
       floor = 0,
       xp = 0
-    let rage = 0,
-      flurry = 0,
-      quake = 0
+    let rage = carriedRage,
+      flurry = carriedFlurry,
+      quake = carriedQuake
     const timers = cooldowns.slice(),
       frags = new Float64Array(7),
       counts = new Uint32Array(28)
@@ -226,13 +294,14 @@ export function prepare(
         if (!(abilityMask & (1 << k))) continue
         if (timers[k] > 0) timers[k] -= dt
         if (timers[k] <= 0) {
-          onCast?.(k, seconds)
           if (k === 0) rage += a.duration
           if (k === 1) {
             flurry += a.duration
             stamina = Math.min(a.stamina, stamina + a.flurryGain)
           }
           if (k === 2) quake += a.quakeHits
+          // Report the remaining strikes or attack seconds after this cast.
+          onCast?.(k, seconds, k === 0 ? rage : k === 1 ? flurry : quake)
           // An instant recharge leaves one attack-second on the timer.
           timers[k] = rng.next() < a.instant ? 1 : a.cd[k]
         }
@@ -240,8 +309,8 @@ export function prepare(
     }
     let hit, angry, current
     function tap(tile) {
-      const bonus = tapMultiplier(rng.next() < a.gold, a.goldMult, critical, angry)
-      tile.hp -= Math.round(Math.max(1, (hit - tile.armor) * bonus))
+      const bonus = tapMultiplier(tile.gold, a.goldMult, critical, angry)
+      tile.hp -= strikeDamage((hit - tile.armor) * bonus)
       if (tile !== current && tile.hp <= 0) collect(tile)
     }
     while (stamina > 0) {
@@ -263,20 +332,18 @@ export function prepare(
           // after expiry waits that extra interval. Both advance combat time.
           seconds += gap < 0 ? 0 : dt + gap
           gap = 0
-          let target = i
-          if (aim) {
-            phase += dt * 20
-            // A one-second swing can straddle two checks without Speed Mod.
-            while (phase >= period) {
-              phase -= period
-              target = checkCrosshairs(slots, target, aim, rng, a.auto, tap)
-            }
+          phase += dt * 20
+          // A one-second swing can straddle two checks without Speed Mod.
+          while (phase >= period) {
+            phase -= period
+            checkCrosshairs(slots, i, aim, rng, a.auto, tap, a.gold)
           }
+          const target = attackTarget(slots, i, tap)
           // A blue kill leaves the ordinary strike available for another
           // block on this stage. With no survivor it cannot spill into the next.
           if (target < 24) {
             const block = slots[path[target]]
-            block.hp -= Math.round(Math.max(1, (hit - block.armor) * critical(angry)))
+            block.hp -= strikeDamage((hit - block.armor) * critical(angry))
             stamina--
             if (rage > 0) rage--
             if (quake > 0) {
@@ -284,7 +351,7 @@ export function prepare(
               for (let j = target + 1; j < 24; j++) {
                 const other = slots[path[j]]
                 if (other.hp <= 0) continue
-                other.hp -= Math.round(Math.max(1, (hit - other.armor) * 0.2 * critical(angry)))
+                other.hp -= strikeDamage((hit - other.armor) * 0.2 * critical(angry))
                 if (other.hp <= 0) collect(other)
               }
             }
@@ -304,8 +371,20 @@ export function prepare(
       cooldowns = timers
       carriedPhase = phase
       carriedGap = gap
+      // Enrage and Quake count remaining strikes. Flurry uses attack time.
+      // The cast already granted its stamina, so resuming grants nothing.
+      carriedRage = rage
+      carriedFlurry = flurry
+      carriedQuake = quake
     }
-    onFinish?.(slots.every(b => b.hp <= 0) ? floor : floor - 1)
+    // The last stamina hit can advance the record. Do not generate another
+    // board or consume a draw. Finish continues to report stages cleared.
+    const cleared = slots.every(b => b.hp <= 0)
+    if (cleared) {
+      floor++
+      onEnter?.(floor, ticks)
+    }
+    onFinish?.(floor - 1)
     return { floor, xp, seconds, counts, frags, speed, ticks }
   }
 }

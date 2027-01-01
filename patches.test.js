@@ -73,10 +73,19 @@ test('Gleaming walkthrough matches its own 16 displayed block rewards', () => {
 test('The 0.7 study pairs silent clips with stills and a downloadable report', () => {
   const { pages, media } = buildPatches()
   const body = pages.get('patches/v0.7.2/index.html')
-  assert.match(body, /href="\/model-study\.dat" download=/)
+  assert.match(body, /href="\/model-study-072\.dat" download=/)
   assert.equal((body.match(/<video controls muted playsinline preload="none"/g) || []).length, 2)
   for (const name of ['rare', 'legendary']) {
     assert(media.has('images/' + name + '.mp4'))
     for (const state of ['before','after']) assert(media.has('images/' + name + '-' + state + '.webp'))
+  }
+})
+
+test('The stacking release opens the current study and leaves the previous one archived', () => {
+  const {pages} = buildPatches()
+  for (const [version,slug] of [['v0.7.2','model-study-072'], ['v0.8.0','model-study']]) {
+    const doc = pages.get('patches/'+version+'/index.html')
+    assert.ok(doc.includes(`href="/${slug}"`))
+    assert.ok(doc.includes(`href="/${slug}.dat" download="IOM-${version}.html"`))
   }
 })

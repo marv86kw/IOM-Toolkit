@@ -27,7 +27,7 @@ test('Only full boards count, including one finished exactly on the last swing',
   ]) {
     const original = prepare(p)(seed)
     const measured = dinoRuns(p, p.stats, false)(seed)
-    assert.equal(original.floor, 1)
+    assert.equal(original.floor, cleared + 1)
     assert.deepEqual(measured, { ...original, cleared })
   }
   assert.deepEqual(
@@ -166,7 +166,7 @@ test('Counting clears leaves every published combat roll, reward, timer and tick
       const baseline = original(i)
       const { cleared, ...rest } = withBoards(i)
       assert.deepEqual(rest, baseline)
-      assert.ok(cleared === rest.floor || cleared === rest.floor - 1)
+      assert.equal(cleared, rest.floor - 1)
       p.speed = baseline.speed
     }
   }

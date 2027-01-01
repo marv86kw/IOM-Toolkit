@@ -58,7 +58,7 @@ For a deeper check, [run a local reward study](BENCHMARK.md) on an example or a 
 
 ## Release history
 
-[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [v0.6.1](CHANGELOG.md#v061) · [v0.6.2](CHANGELOG.md#v062) · [v0.7.0](CHANGELOG.md#v070) · [Latest patch notes](https://iom-tools.pages.dev/patches/) · [v0.7.2](CHANGELOG.md#v072) · [Combat study](https://iom-tools.pages.dev/model-study)
+[Launch and early beta](CHANGELOG.md#launch) · [v0.1.0](CHANGELOG.md#v010) · [v0.2.0](CHANGELOG.md#v020) · [v0.3.0](CHANGELOG.md#v030) · [v0.4.0](CHANGELOG.md#v040) · [v0.5.1](CHANGELOG.md#v051) · [v0.6.0](CHANGELOG.md#v060) · [v0.6.1](CHANGELOG.md#v061) · [v0.6.2](CHANGELOG.md#v062) · [v0.7.0](CHANGELOG.md#v070) · [Latest patch notes](https://iom-tools.pages.dev/patches/) · [v0.7.2](CHANGELOG.md#v072) · [v0.7.2 combat study](https://iom-tools.pages.dev/model-study-072) · [v0.7.3](CHANGELOG.md#v073) · [v0.7.4](CHANGELOG.md#v074) · [v0.8.0](CHANGELOG.md#v080) · [Model Report](https://iom-tools.pages.dev/model-study)
 
 The [full changelog](CHANGELOG.md) covers launch and every numbered beta release. It includes SimenB’s Obelisk and Founder changes and the [Block Bonker fix](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/pull/69). The original Pathfinder used its S200 search limit as the player record. IOM Tools uses your saved highest stage, with the bonus capped at S100.
 
@@ -93,4 +93,4 @@ Keep engineering details in [CHANGELOG.md](CHANGELOG.md). Write one short Markdo
 
 The mining rules draw on [lobogrande’s Archaeology optimizer](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/tree/7de0f2d99b2e470486a6cfe92e27d50db8572b90) and [SimenB’s Obelisk and Founder changes](https://github.com/SimenB/IoM-Arch-Optimizer-Web/tree/59702b1b79f1a485dc7f5d43e57a1bcb934d7160). [CIFI Toolkit](https://cifi-toolkit.com/borge) and [Hunter Simulator](https://cifi.mysticdrew.net/hunter/index.html) inspired the search and visualization. See [NOTICE.txt](NOTICE.txt) for the upstream MIT license and attribution.
 
-Thanks to the [players who contributed observations, bug reports and ideas](https://iom-tools.pages.dev/thanks). IOM Tools is an independent fan project.
+Thanks to the [players who contributed observations, bug reports and ideas](https://iom-tools.pages.dev/thanks). IOM Tools is an independent community project.

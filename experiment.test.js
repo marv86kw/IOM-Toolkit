@@ -8,7 +8,7 @@ import { prepare as combat062 } from './engine-062.js'
 import { simulateRate } from './accuracy.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { player } from './player.js'
+import { player } from './player-072.js'
 
 test('Pin the labeled engine versions, including their shared random and block tables', () => {
   const files = {
@@ -18,12 +18,19 @@ test('Pin the labeled engine versions, including their shared random and block t
     'player-051': 'f56c6ae6e18f8ea9be6b638815e36e3d0ca0130247583a5354c995f2147f2468',
     'engine-061': '5a2bd968662ba971c404febf9d0450ddbd6a7d39f0fb70c758eed45ab80f7431',
     'engine-062': '972eee9a9efbee7f3f36309f23ef2c68671d0096e5ea1c98f8878b31c4c125da',
-    // Only v0.7.2 opts into fractional cooldowns and unrounded combat multipliers.
-    engine: 'c50b79050288a549ae8f25bd41cabcff2fd9adc403802aac2f05bf081549bd70',
-    player: '5b1ebc985a57565ccaf59841b17029234bb5bf5e391f304454fceb0dfda72d5d',
+    'engine-072': 'c50b79050288a549ae8f25bd41cabcff2fd9adc403802aac2f05bf081549bd70',
+    'player-072': '5b1ebc985a57565ccaf59841b17029234bb5bf5e391f304454fceb0dfda72d5d',
+    engine: 'd103fa1a9f888ab77fff2e36bf107b196d5c9809d82832d76c1d767bb39d85dd',
+    player: '9b7d21dbb286b27b77c24f9a71d4e8e7ba5f63e21faf831e1ce4e2f2d45e303f',
   }
   for (const [id, hash] of Object.entries(files)) {
     let source = readFileSync(id + '.js', 'utf8').replaceAll('\r\n', '\n')
+    if (['engine-061', 'engine-062', 'engine-072'].includes(id)) {
+      // All three releases used this exact shared player. Check the frozen
+      // dependency before comparing with the source at the original path.
+      assert.ok(source.includes("from './player-072.js'"))
+      source = source.replace("from './player-072.js'", "from './player.js'")
+    }
     if (id === 'engine-062') {
       // Only the final read-only Dino callback is new. Removing these two
       // fragments must recover the exact v0.6.2 source pinned above.

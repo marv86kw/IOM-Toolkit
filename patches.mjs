@@ -190,7 +190,8 @@ export function article(r, all) {
       <h1>${esc(r.title)}</h1>
     </div>
     <div class="controls"><a class="action" href="/#game">Open My Game <span>↗</span></a>
-    ${r.id === 'v0.7.2' ? '<a class="action" href="/model-study">Read the study</a><a class="action" href="/model-study.dat" download="IOM-v0.7.2.html">Download report</a>' : ''}
+    ${r.id === 'v0.7.2' ? '<a class="action" href="/model-study-072">Read the study</a><a class="action" href="/model-study-072.dat" download="IOM-v0.7.2.html">Download report</a>' : ''}
+    ${r.id === 'v0.8.0' ? '<a class="action" href="/model-study">Model Report</a><a class="action" href="/model-study.dat" download="IOM-v0.8.0.html">Download report</a>' : ''}
     <button type="button" class="share" data-copy="${site + idHref(r.id)}" hidden>${linkIcon} Copy link</button></div>
     <ul class="highlights">${items(r)}</ul>
     <aside>${inline(r.why)}</aside>

@@ -31,10 +31,14 @@ export const external = {
   quest22: ['World Quest 22', 1, 0, 25],
   dc14: ['Divine Challenge 14', 1, 0, 26],
   dc17: ['Divine Challenge 17', 1, 0, 27],
+  arcanaInfernal: ['Arcana infernal level', Number.MAX_SAFE_INTEGER, 0],
+  bh29: ['Black Hole 29', 1, 0],
 }
-export const components = ['hades', 'lynx', 'kromak', 'gilded', 'quest22', 'dc17']
+export const components = ['hades', 'lynx', 'kromak', 'gilded', 'quest22', 'dc17', 'arcanaInfernal', 'bh29']
 export const diggyKeys = ['diggyUnlocked', 'diggyLevel', 'diggyPotency']
 const legacyDefaults = {
+  arcanaInfernal: 0,
+  bh29: 0,
   ob38Claim: 0,
   ob66Claim: 0,
   diggyUnlocked: 0,
@@ -339,7 +343,7 @@ export function parseSave(text, prior) {
   for (const [k, [name, , , row]] of Object.entries(external)) {
     if (diggyKeys.includes(k)) continue
     const v =
-      raw[row] ??
+      (row == null ? undefined : raw[row]) ??
       legacy[aliases[k] ?? name] ??
       legacy[name.replace('idol', 'Idol')] ??
       (k === 'chests' ? legacy['Mythic chests owned'] : undefined)

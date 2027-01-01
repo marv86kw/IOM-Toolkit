@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { blank, demo } from './profile.js'
 import { player } from './player.js'
 import { prepare, blockBase } from './engine.js'
+import { prepare as previous } from './engine-072.js'
 import { blockChecks, clockCheck, displayBounds } from './diagnostics.js'
 import { simulateRate, evaluate } from './accuracy.js'
-import { study } from './study.mjs'
+import { study, pairedStudy } from './study.mjs'
 import { measured } from './field-check.js'
 import { measures } from './pilot-data.js'
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8 * Math.max(1, Math.abs(b)), a + ' vs ' + b)
@@ -167,6 +168,51 @@ test('paired benchmark validates the analytical baseline and labels sparse evide
   const replay = study({ ...p, speed: 0 }, 1000, 32, 234)
   assert.equal(replay.meanUncertainty, null)
   assert.throws(() => study(p, 300, 32, 10))
+})
+
+test('isolating XP roll precision preserves fragment rewards on the same blocks', () => {
+  const p = demo()
+  p.up[4] += 7
+  const { xpChance, xpMod } = player(p)
+  close(xpChance, 0.0635)
+  const { scenarios, byReward } = study(p, 20000, 32, 170000)
+  for (const [rule, chance] of [['current', 0.06], ['xpTenths', 0.063], ['xpUnrounded', 0.0635]]) {
+    close(scenarios[rule].xp / scenarios.noXPMod.xp, 1 + chance * (xpMod - 1))
+    close(scenarios[rule].fragments, byReward.fragments.expected)
+  }
+  close(scenarios.current.xp, byReward.xp.expected)
+})
+
+test('paired study restarts six batches, matches seeds and weights each burn once', () => {
+  const profile = { ...demo(), speed: 7 }
+  const row = { profile, width: 2000, abilityMask: 2, actual: { xp: 20000, div: 0 } }
+  const pair = pairedStudy([row, { ...row, width: 1000 }, { ...row, abilityMask: 0, actual: {} }], 2)
+  assert.equal(profile.speed, 7)
+  assert.equal(pair.digsPerSetup, 12)
+  for (const [key, engine] of [['v072', previous], ['live', prepare]]) {
+    const { windows, scores, setups } = pair[key]
+    assert.equal(setups, 2)
+    assert.equal(scores.xp.n, 2)
+    assert.deepEqual(scores.div, { n: 0, mape: null, pooledBiasPct: null })
+    let xp = 0, time = 0
+    for (const seed of [170000, 850000, 2700000, 4120000, 5800000, 7260000]) {
+      const p = { ...profile }
+      const run = engine(p, p.stats, true, { abilityMask: 2 })
+      for (const i of [seed, seed + 1]) {
+        const d = run(i)
+        xp += d.xp
+        time += d.seconds
+        p.speed = d.speed
+      }
+    }
+    const expected = xp * 1000 / time
+    close(windows[0].xp.expected, 2 * expected)
+    close(windows[1].xp.expected, expected)
+    assert.notEqual(windows[2].xp.expected, windows[0].xp.expected)
+    close(scores.xp.mape, 50 * (Math.abs(2 * expected / 20000 - 1) + Math.abs(expected / 20000 - 1)))
+    close(scores.xp.pooledBiasPct, 100 * (3 * expected / 40000 - 1))
+  }
+  assert.throws(() => pairedStudy([{ ...row, abilityMask: 8 }]))
 })
 
 test('continuous windows pair XP with fragments and exclude an incomplete tail', () => {

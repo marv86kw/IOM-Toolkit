@@ -3,12 +3,14 @@ import { prepareLobo, prepareSimen } from './external.js'
 import { prepare as old } from './engine-051.js'
 import { prepare as shared } from './engine-061.js'
 import { prepare as v062 } from './engine-062.js'
+import { prepare as v072 } from './engine-072.js'
 import { prepare as live } from './engine.js'
 import { buildFor, simulateRate, differences, replayOverlaps } from './accuracy.js'
 import { hasXP, measures } from './pilot-data.js'
 import { windowKey } from './submission.js'
 import { Rolls } from './random.js'
 import { player } from './player.js'
+import { player as previousPlayer } from './player-072.js'
 import { blockIDs, ores } from './tables.js'
 import { validate } from './profile.js'
 
@@ -18,6 +20,7 @@ export const engines = {
   old: [old, false],
   shared: [shared, true],
   v062: [v062, true],
+  v072: [v072, true],
   live: [live, true],
 }
 export const methods = Object.keys(engines)
@@ -26,32 +29,35 @@ export const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length :
 export const error = (v, a) => (a > 0 && Number.isFinite(v) ? 100 * (v / a - 1) : null)
 
 
-// The level-97 view is a subset of the research set. Both contain only
-// aggregate numbers. Private owner replays never enter these tables.
+// The five level-97 setups are part of the 15-window study. The six-burn
+// comparison reuses these setups and counts a second Flurry run separately.
+// All three tables contain aggregate scores only.
 const exactKeys = (obj, keys) =>
   obj != null && typeof obj === 'object' && !Array.isArray(obj) &&
   Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj, k))
 
 export function benchmarkSets(data, version) {
-  if (!exactKeys(data, ['combined', 'level97'])) throw Error('Unknown benchmark format')
+  if (!exactKeys(data, ['combined', 'level97', 'sixBurns'])) throw Error('Unknown benchmark format')
   const combined = researchScores(data.combined, version)
   const level97 = researchScores(data.level97, version)
+  const sixBurns = researchScores(data.sixBurns, version, ['v072', 'live'])
   if (combined.windows !== 15 || combined.groups !== 11 ||
-      level97.windows !== 5 || level97.groups !== 5)
+      level97.windows !== 5 || level97.groups !== 5 ||
+      sixBurns.windows !== 6 || sixBurns.groups !== 5)
     throw Error('Unexpected benchmark coverage')
-  return { combined, level97 }
+  return { combined, level97, sixBurns }
 }
 
-export function researchScores(data, version) {
+export function researchScores(data, version, models = methods) {
   if (
     !exactKeys(data, ['version', 'windows', 'groups', 'rows']) ||
     data.version !== version ||
     !Number.isSafeInteger(data.windows) ||
     !Number.isSafeInteger(data.groups) ||
     data.groups < 1 || data.windows < data.groups ||
-    !Array.isArray(data.rows) || data.rows.length !== methods.length
+    !Array.isArray(data.rows) || data.rows.length !== models.length
   ) throw Error('Unexpected benchmark version or size')
-  const rows = methods.map(model => {
+  const rows = models.map(model => {
     const row = data.rows.find(r => r?.model === model)
     if (!exactKeys(row, ['model', 'xp', 'total', 'divine']) ||
         !['xp', 'total', 'divine'].every(k => Number.isFinite(row[k]) && row[k] >= 0))
@@ -64,7 +70,7 @@ export function researchScores(data, version) {
 // In the original five-engine private archive, "live" meant v0.6.2.
 // Never fill the missing current engine with an older prediction.
 export function archivedScores(rows) {
-  const ids = methods.filter(m => m !== 'live')
+  const ids = ['lobo', 'simen', 'old', 'shared', 'v062']
   const cells = key => rows.flatMap(row => {
     const f = row?.fields?.[key]
     if (!f || !Number.isFinite(f.actual) || f.actual <= 0) return []
@@ -178,7 +184,7 @@ function captureXP() {
 export function xpBridge(p, { live, shared, lobo }) {
   // The frozen kernel uses the same combat as Lobo with mean XP and no Gleaming.
   // Apply the adapter's rank conversion only to the Gleaming coefficient.
-  const a = player({ ...p, up: { ...p.up, 46: (p.up[46] || 0) / 3 } })
+  const a = previousPlayer({ ...p, up: { ...p.up, 46: (p.up[46] || 0) / 3 } })
   const bonus = Math.min(1, Math.max(0, a.gleam)) * (a.gleamMult - 1)
   const per = (trace, k, field = 'xp') => (trace[field][k] * 1000) / trace.seconds
   const blocks = blockIDs.map((key, k) => {

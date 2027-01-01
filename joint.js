@@ -1,5 +1,5 @@
 // Joint inference operates on one import. No probabilistic defaults or network calls.
-import { available, infer, readings, displayStat, displayTolerance } from './infer.js'
+import { available, infer, readings, displayStat, displayTolerance, gleamingActive } from './infer.js'
 import { player, upCap, infernal, fragmentValue, cents, obeliskRewards } from './player.js'
 import { upgrades, blocks } from './tables.js'
 import { external } from './profile.js'
@@ -28,7 +28,8 @@ export function minimumAscension(cards, scan) {
   return Object.entries(cards).reduce(
     (min, [k, v]) =>
       Math.max(min, v && k.endsWith('4') ? 2 : v && (v === 4 || k.startsWith('div')) ? 1 : 0),
-    scan?.gleam > 0 ? 2 : 0,
+    // Infernal Mythic I and Divine II can already grant Gleaming in A1.
+    scan?.gleamMult > 3 ? 2 : scan?.gleam > 0 ? (gleamingActive(1, cards) ? 1 : 2) : 0,
   )
 }
 
@@ -108,7 +109,7 @@ function fragmentCandidates(p, domains, target, auto) {
       obeliskRewards(q).fragment,
     )
   const unknown = auto.has('chests') && x.geoduck
-  const cap = p.asc === 2 ? 300 : 200
+  const cap = p.asc === 2 ? 300 : p.asc ? 200 : external.chests[1]
   const options = (name, list) => (auto.has(name) ? list : [x[name]])
   const rows = []
   for (const founder of options('founder', range(0, 13)))
@@ -160,7 +161,7 @@ export function rankQuestions(p, obs, outcome, rage) {
   const q = { ...p, up: { ...fixed } }
   let budget = 3200
   for (const [key, [, unit, ids]] of Object.entries(readings)) {
-    if (obs[key] == null || (key.startsWith('gleam') && p.asc < 2)) continue
+    if (obs[key] == null || (key.startsWith('gleam') && !gleamingActive(p.asc, p.cards))) continue
     const group = ids.filter((k) => ranks.has(k))
     if (group.length < 2) continue
     const n = group.reduce((v, k) => v * domains[k].length, 1)
@@ -234,7 +235,7 @@ function conflictReview(p, obs, { known = {}, unknown = [], rage = false }, resu
   const low = limit(false), high = limit(true)
   const conflicts = [], conflictHints = {}
   for (const [key, [, unit]] of Object.entries(readings)) {
-    if (obs[key] == null || (key.startsWith('gleam') && p.asc < 2)) continue
+    if (obs[key] == null || (key.startsWith('gleam') && !gleamingActive(p.asc, p.cards))) continue
     const tolerance = displayTolerance(unit)
     const lo = low(key) - tolerance, hi = high(key) + tolerance
     if (obs[key] >= lo && obs[key] <= hi) continue
@@ -263,7 +264,7 @@ function searchImport(
   if (ob.level < 66 || obs.lootChance == null) auto.delete('ob66Claim')
   if (!p.ext.geoduck) auto.delete('chests')
   if (obs.critMult == null && obs.damage == null) auto.delete('rage')
-  if (![obs.xp, obs.auto, obs.gold, obs.lootChance].some(Number.isFinite)) auto.delete('ascBundle')
+  if (![obs.xp, obs.auto, obs.lootMod, obs.lootChance].some(Number.isFinite)) auto.delete('ascBundle')
   if (!Object.values(p.cards).includes(4)) auto.delete('totalInf')
   if (obs.frag == null)
     for (const k of ['chests', 'founder', 'dc14', 'archBundle', 'ob38Claim']) auto.delete(k)
@@ -298,7 +299,7 @@ function searchImport(
     }
   } else if (!Object.keys(obs).length) throw Error('Read a screenshot or enter a stat value.')
   else if (totals.length !== 1) return { question: { field: 'totalInf', values: totals } }
-  const cap = p.asc === 2 ? 300 : 200
+  const cap = p.asc === 2 ? 300 : p.asc ? 200 : external.chests[1]
   const keys = ['totalInf', 'ascBundle', 'ob66Claim', 'rage']
   // Only use fragment evidence once each remaining branch fits the other stats.
   const fields = ['chests', 'founder', 'dc14', 'archBundle', 'ob38Claim'].filter((k) => auto.has(k))

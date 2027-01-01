@@ -181,3 +181,15 @@ This file tracks changes to simulation rules, input handling, search and reporti
 
 - Accept Digsite shots across one or more Arch levels. Estimate XP across completed bars and keep usable fragment readings when XP is missing.
 - Use the starting build. Keep burns with mid-run build changes out of sim comparisons. No engine changes.
+
+## v0.8.0
+
+**Stacking abilities and crosshair timing** · 1 Jan 2027
+
+- Add time to active Flurry and strikes to active Quake on refresh. Carry unused Enrage, Flurry and Quake counters, cooldowns and the crosshair clock through consecutive digs of the same build.
+- Advance the crosshair clock on attacks. Check each free block at 2.2% every 1.0, 0.9 or 0.8 seconds in A0, A1 or A2. Resolve waiting Auto-Taps before rerolls and fire the targeted Auto-Tap on the same swing. Roll Gold and Auto-Tap in whole percent steps.
+- Use the tested chance rules in [the engine](engine.js). Floor the final XP Mod chance to whole percent steps while preserving the displayed rate and full multipliers. The XP threshold is a working model. Keep the ordinary Divine chance of 1/30 on stages 100–148.
+- Keep full reward precision. Scale unrounded armor before rounding once, apply the stage 300 step once and allow zero damage. Round exact stat halves upward from OB26. Count the next stage when the final swing clears a board, with Dino still counting completed boards.
+- Multiply Infernal Divine I damage separately. Apply the Ascension Bundle to Loot Mod gain at ×1.10 and remove its Gold chance bonus. Support Arcana and Black Hole 29 when calculating Infernal bonuses. An imported multiplier takes precedence.
+- Allow Infernal Mythic I and Divine II to grant Gleaming in A1. In A0 use ordinary boards at stages 74 and 99 and remove the Geoduck cap. Align screenshot checks and import inference.
+- Preserve v0.7.2 combat for comparison with the new engine. Publish [the Model Report](https://iom-tools.pages.dev/model-study) with six burn results, broader benchmark results and replay instructions. Retain the [previous report](https://iom-tools.pages.dev/model-study-072).

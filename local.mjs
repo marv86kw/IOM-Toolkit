@@ -31,14 +31,15 @@ const policies = Object.fromEntries(
 createServer(async (req, res) => {
   try {
     const path = new URL(req.url, origin).pathname
-    if (path === '/model-study.dat') {
-      let doc = await readFile('model-study.html','utf8')
-      for (const id of ['rare-before','rare-after','legendary-before','legendary-after']) {
+    if (path === '/model-study.dat' || path === '/model-study-072.dat') {
+      const archived = path === '/model-study-072.dat'
+      let doc = await readFile(archived ? 'model-study-072.html' : 'model-study.html','utf8')
+      if (archived) for (const id of ['rare-before','rare-after','legendary-before','legendary-after']) {
         const crop = await readFile('patch-' + id + '.webp')
         doc = doc.replaceAll('/patches/images/' + id + '.webp','data:image/webp;base64,' + crop.toString('base64'))
       }
       res.writeHead(200, { ...policies, 'Content-Type':'application/octet-stream',
-        'Content-Disposition':'attachment; filename="IOM-v0.7.2.html"' })
+        'Content-Disposition':`attachment; filename="IOM-${archived ? 'v0.7.2' : 'v0.8.0'}.html"` })
       return res.end(doc)
     }
     if (path.startsWith('/api/')) {
@@ -78,6 +79,7 @@ createServer(async (req, res) => {
             ? 'pilot.html'
             : path === '/thanks'
               ? 'thanks.html'
+              : path === '/model-study-072' ? 'model-study-072.html'
               : path === '/model-study' ? 'model-study.html' : path.slice(1)
     if (file !== 'model-benchmark.json' && !/^[a-zA-Z0-9-]+\.(html|js|css|svg|txt|webp)$/.test(file)) throw Error()
     const data = await readFile('./' + file)

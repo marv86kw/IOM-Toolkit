@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, demo } from './profile.js'
+import { blank, demo, parseSave, validate } from './profile.js'
 import { available } from './infer.js'
-import { player, upCap } from './player.js'
+import { player, upCap, infernal } from './player.js'
 import { solveImport, bonusKeys, minimumAscension, resetProgress, savedAnswers } from './joint.js'
 import {
   combineRows,
@@ -477,4 +477,56 @@ test('A clipped or interrupted list never gets the full-list recommendation', ()
   assert.equal(listEvidence(image, rows.map(r => ({ ...r, y: r.y - 120 })), p).whole, false)
   for (let y = 295; y < 319; y++) image[4 * (709 * y + 54)] = 146
   assert.equal(listEvidence(image, rows, p).whole, false)
+})
+
+test('Old saves default new Infernal sources to zero and an imported total takes precedence', () => {
+  const legacy = blank()
+  delete legacy.ext.arcanaInfernal
+  delete legacy.ext.bh29
+  const current = validate(legacy)
+  assert.equal(current.ext.arcanaInfernal, 0)
+  assert.equal(current.ext.bh29, 0)
+  const load = (profile) => parseSave(JSON.stringify({format:'iom-tools/1', profile}))
+  assert.equal(infernal(load(legacy)), 1)
+  Object.assign(current.ext, { arcanaInfernal: 10, bh29: 1, infernalMulti: 1.35 })
+  assert.equal(infernal(load(current)), 1.35)
+  const profile = { ...current, ext: { arcanaInfernal: 12 } }
+  const next = parseSave(JSON.stringify({format:'iom-tools/progress-1', profile}), load(current))
+  assert.equal(next.ext.infernalMulti, 0)
+  assert.equal(infernal(next), (1 + 12 * 0.00555) * 1.05)
+  assert.throws(() => load({...current, ext:{...current.ext, arcanaInfernal:1.5}}))
+  assert.throws(() => load({...current, ext:{...current.ext, bh29:2}}))
+})
+
+test('A0 Geoduck inference includes counts above the Ascension I cap', () => {
+  const p = blank()
+  Object.assign(p.ext, {chests:429, geoduck:1})
+  const obs = {frag:player(p).frag}
+  p.ext.chests = 0
+  const result = solveImport(p, obs, {unknown:['chests'], known:{5:0}})
+  assert.ok(result.question.values.includes(429))
+  assert.equal(result.question.cap, null)
+})
+
+test('A1 accepts card-based Gleaming, including when the screenshot supplies the only reading', () => {
+  for (const id of ['myth1', 'div2']) {
+    const p = { ...blank(), asc:1, cards:{[id]:4} }
+    p.ext.totalInf = 1
+    const gleam = +(player(p).gleam * 100).toFixed(2)
+    assert.ok(gleam > 0)
+    assert.equal(minimumAscension(p.cards, {gleam}), 1)
+    assert.equal(minimumAscension(p.cards, {gleam, gleamMult:3.1}), 2)
+    assert.deepEqual(solveImport(p, {gleam}).conflicts, [])
+    assert.deepEqual(solveImport(p, {gleam:gleam+1}).conflicts, ['gleam'])
+  }
+  assert.equal(minimumAscension({}, {gleam:1}), 2)
+})
+
+test('Loot Mod gain can identify Ascension Bundle while Gold alone cannot', () => {
+  const p = blank()
+  const known = {16:0}
+  const r = solveImport(p, {lootMod:2.2}, {unknown:['ascBundle'], known})
+  assert.equal(r.inferredBonuses.ascBundle, 1)
+  const g = solveImport(p, {gold:0}, {unknown:['ascBundle']})
+  assert.equal(g.inferredBonuses.ascBundle, undefined)
 })

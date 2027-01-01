@@ -1,85 +1,257 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>One swing, two blocks · IOM Tools 0.7.2</title>
-<style>
-:root{color-scheme:dark;--bg:#101419;--line:#323d46;--panel:#192128;--ink:#eef3f2;--grey:#acbac1;--green:#88ead1;--gold:#f8cd79}
-*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);margin:0;font:16px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:960px;margin:auto;padding:0 clamp(14px,4vw,40px) 48px}nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:22px 0}nav{border-bottom:1px solid var(--line)}a,b,.match strong{color:var(--green)}a{text-underline-offset:4px}nav a{padding:8px 12px;border:1px solid #477467;border-radius:7px;text-decoration:none;font-size:14px}nav span,h3,.label{font-size:13px;letter-spacing:.09em;color:var(--gold);text-transform:uppercase;font-weight:700}
-header{padding:35px 0 10px}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(36px,6.6vw,63px);line-height:1.05;letter-spacing:-.048em;margin:12px 0 18px}h2{font-size:clamp(24px,4vw,34px);letter-spacing:-.03em;line-height:1.15;margin:8px 0 20px}h3{margin:24px 0 10px}p{max-width:73ch;margin-bottom:15px}header p{font-size:clamp(18px,2.5vw,22px);color:#d4dfe3;line-height:1.45;max-width:62ch}section{padding:30px 0;border-bottom:1px solid var(--line)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}.pair>div{min-width:0}figure img{width:100%;height:auto;display:block;border-radius:6px}small,figcaption,.fine,footer{font-size:14px;color:var(--grey)}figcaption{padding:6px 0 14px}table{width:100%;border-collapse:collapse;font-size:clamp(12px,1.9vw,15px);margin:0 0 15px}th,td{text-align:right;padding:8px 5px;border-bottom:1px solid var(--line)}th:first-child{text-align:left}thead th{font-weight:550;color:var(--grey)}tbody th{font-weight:500}b{font-weight:650}.slots{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:15px 0 6px}.slots span{display:grid;justify-items:center;border:1px solid var(--line);border-radius:5px;padding:6px 0;color:var(--grey);font-size:12px}.slots .match{background:#143129;border-color:#31614e}.slots strong{font-size:clamp(17px,3vw,25px)}.line{display:grid;grid-template-columns:110px 1fr 32px;gap:8px;align-items:center;font-size:14px;margin:5px 0}.line div{background:var(--panel)}i{display:block;height:9px;background:#6987a1}.line:first-child i{background:var(--green)}.line strong{text-align:right}.signal{background:var(--panel);padding:14px 18px;border-left:3px solid var(--gold);margin:16px 0}.signal p:last-child{margin-bottom:0}details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600;color:var(--green);padding:4px 0}details p{margin-top:10px}a:focus-visible,summary:focus-visible{outline:2px solid var(--gold)}
-@media(max-width:720px){.pair{grid-template-columns:1fr}section{padding:22px 0}th,td{padding:8px 3px}body{font-size:15px}nav span{font-size:11px}nav a{font-size:12px;padding:7px}}
-@media print{body{background:white;color:black;font-size:10pt}nav a{display:none}p,header p,h3,.label,figcaption,small,.fine,a,th,b,thead th,footer{color:#222}table,figure,.slots,.line,details{break-inside:avoid}.signal{background:#eee}h2,h3{break-after:avoid}*{print-color-adjust:exact}}
-</style></head>
-<body><main>
-<nav><span>IOM Tools / Model Lab</span><a href="https://iom-tools.pages.dev/model-study.dat" download="IOM-v0.7.2.html">Download report</a></nav>
-<header><div class="label">Archaeology · Beta 0.7.2 · 31 Dec 2026</div><h1>One swing, two blocks</h1>
-<p>A blue crosshair broke the miner’s target. The next block lost 1,482 HP on the same swing. I rebuilt that part of the simulator and replayed 15 banked runs.</p></header>
-<section><div class="label">01 / The result</div><h2>XP got closer. Divine slipped.</h2>
-<p>On 11 setups, average XP error fell from <b>2.52% to 1.86%</b>. The earlier engine still had the closest fragment totals. The biggest miss on my level-97 build was Divine with Flurry running alone.</p>
-<div class="pair"><div><h3>15 burns · 11 setups</h3><table><thead><tr><th scope="col">Engine</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Lobo</th><td>4.71%</td><td>20.88%</td><td>23.72%</td></tr><tr><th scope="row">Lobo + SimenB</th><td>4.71%</td><td>5.58%</td><td>9.35%</td></tr><tr><th scope="row">0.5.1</th><td>8.78%</td><td>2.95%</td><td>6.95%</td></tr><tr><th scope="row">0.6.0–1</th><td>3.56%</td><td>2.95%</td><td>6.95%</td></tr><tr><th scope="row">0.6.2</th><td>2.52%</td><td><b>1.32%</b></td><td><b>3.99%</b></td></tr><tr><th scope="row">0.7.2</th><td><b>1.86%</b></td><td>1.43%</td><td>4.24%</td></tr></tbody></table></div><div><h3>Level 97 · 5 of those burns</h3><table><thead><tr><th scope="col">Engine</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Lobo</th><td>3.72%</td><td>22.62%</td><td>27.02%</td></tr><tr><th scope="row">Lobo + SimenB</th><td>3.72%</td><td>7.66%</td><td>12.90%</td></tr><tr><th scope="row">0.5.1</th><td>7.87%</td><td>3.97%</td><td>9.42%</td></tr><tr><th scope="row">0.6.0–1</th><td>4.10%</td><td>3.97%</td><td>9.42%</td></tr><tr><th scope="row">0.6.2</th><td>2.18%</td><td><b>0.34%</b></td><td><b>2.29%</b></td></tr><tr><th scope="row">0.7.2</th><td><b>1.00%</b></td><td>0.70%</td><td>4.06%</td></tr></tbody></table></div></div>
-<p class="fine">Mean absolute percentage error. Lower is better. Each setup counts once. All fragments includes Divine. The five level-97 runs share one build with different abilities on Auto. Ten older burns use saved or reconstructed profiles.</p>
-<details><summary>How I scored 405,504 simulated digs</summary>
-<p>Six engines × 11 setups × three seed batches of 2,048 digs. Each batch starts at seed 170,000, 850,000 or 2,700,000. I divided summed rewards by elapsed simulation seconds and multiplied by the measured bank spend. I averaged absolute percentage errors within each setup, then across setups. The game counters round some balances.</p>
-<p>I used the Lobo and SimenB implementations pinned in the repository. The older engines got a switch to skip disabled abilities. For the 0.5 and 0.6 families I used 0.5.1 and 0.6.1. The 0.6.0 and 0.6.1 versions share their reward model. The 0.7.0 and 0.7.1 screens ran 0.6.2 combat.</p>
-<p>I checked all 66 engine and setup pairs against their first 256 digs. The 0.7.2 JavaScript and C++ versions also matched in 224 checks covering ability settings, partial burns and rolled or averaged rewards. Shared code assumptions can still be wrong.</p>
-<p>For XP, the change in average absolute error was −0.66 percentage points. Resampling the 11 setups 50,000 times gave a central 95% range of −1.13 to −0.16. Total fragments spanned −0.17 to +0.38 and Divine −0.71 to +1.21. These ranges describe sensitivity to the builds in this sample. I used the same runs to develop the model.</p></details>
-</section>
-<section><div class="label">02 / The footage</div><h2>Where did the regular hit go?</h2>
-<p>On stage 67 the Auto-Tap did 5,367 damage. The next Rare started at 2,475. Subtract the white 1,482 and you get <b>993</b>. Stamina fell by one. On stage 78 the next Legendary had 8,775 HP. After 5,443 damage it had <b>3,332</b> left.</p>
-<div class="pair"><figure><img width="720" height="486" alt="Stage 67 · Rare, 2,475 HP · 505 stamina" src="/patches/images/rare-before.webp"><figcaption>Stage 67 · Rare, 2,475 HP · 505 stamina</figcaption></figure><figure><img width="720" height="486" alt="Next Rare, 993 HP · 504 stamina" src="/patches/images/rare-after.webp"><figcaption>Next Rare, 993 HP · 504 stamina</figcaption></figure><figure><img width="720" height="486" alt="Stage 78 · Rare, 2,475 HP · 504 stamina" src="/patches/images/legendary-before.webp"><figcaption>Stage 78 · Rare, 2,475 HP · 504 stamina</figcaption></figure><figure><img width="720" height="486" alt="Next Legendary, 3,332 HP · 503 stamina" src="/patches/images/legendary-after.webp"><figcaption>Next Legendary, 3,332 HP · 503 stamina</figcaption></figure></div>
-<p>Five sequences in three clips showed the next block taking damage. Two had a surviving second block I could check by HP. On stage 61 the first block survived instead. Its HP fell from 5,175 to 2,211, exactly twice 1,482, with one visible number. I also kept two cases where the miner cleared the mark early as controls. One overlapping hit remains unresolved.</p>
-<p><a href="https://iom-tools.pages.dev/patches/v0.7.2/">Watch both plays at half speed</a></p>
-</section>
-<section><div class="label">03 / The clock</div><h2>Five chances in eight swings</h2>
-<p>At two attacks a second I numbered eight swings, then started over. In the first half of one recording 24 natural groups landed in just five positions. All 27 later groups landed in those positions too. Below are the 51 groups by swing position. The starting position depends on when the recording begins.</p>
-<div class="slots" aria-label="Spawn groups by swing position"><span class="match">1<strong>8</strong></span><span class="">2<strong>0</strong></span><span class="match">3<strong>12</strong></span><span class="match">4<strong>15</strong></span><span class="">5<strong>0</strong></span><span class="match">6<strong>12</strong></span><span class="">7<strong>0</strong></span><span class="match">8<strong>4</strong></span></div>
-<p class="fine">Eight swings × 0.5 s = 4 s. Five possible checks in 4 s give a candidate period of 0.8 s. A check can produce zero, one or several marks.</p>
-<p>In the simulator a normal swing adds 0.5 seconds of attack time and a fast one adds 0.25. When the counter reaches 0.8 it spends 0.8 and carries the remainder. Flurry changes the gap between hits at the start and end of a cast. That’s where attack time and a stopwatch can disagree.</p>
-<div class="pair"><div><h3>Matched starts out of 125</h3><div><div class="line"><span>0.800 · attack</span><div><i style="width:100.0%"></i></div><strong>125</strong></div><div class="line"><span>0.800 · wall</span><div><i style="width:81.6%"></i></div><strong>102</strong></div><div class="line"><span>0.799 · attack</span><div><i style="width:69.6%"></i></div><strong>87</strong></div><div class="line"><span>0.801 · attack</span><div><i style="width:54.4%"></i></div><strong>68</strong></div><div class="line"><span>1.005 · wall</span><div><i style="width:40.8%"></i></div><strong>51</strong></div><div class="line"><span>1.050 · wall</span><div><i style="width:42.4%"></i></div><strong>53</strong></div></div></div>
-<div><h3>Swings in the second halves</h3>
-<table><thead><tr><th>Attack step</th><th>In window</th><th>Outside</th></tr></thead><tbody><tr><th>0.50 s</th><td>114 / 741</td><td>0 / 442</td></tr><tr><th>0.25 s</th><td>11 / 49</td><td>0 / 109</td></tr><tr><th>Transition</th><td>0 / 1</td><td>0 / 1</td></tr><tr><th>All starts</th><td><b>125 / 791</b></td><td>0 / 552</td></tr></tbody></table><p class="fine">Starts count groups of marks. The 125 groups contained 139 marks. The 552 other swings still had 4,953 open block opportunities in the pre-hit frames.</p></div></div>
-<div class="signal"><p><strong>What would change my mind?</strong> A clean natural spawn on a forbidden swing after fixing the starting offset. A 0.4-second check on every half-second swing would have allowed hundreds of extra chances. A faster hidden timer that skips specific checks could still produce the same pattern.</p></div>
-<details><summary>Timing controls, taps and Flurry</summary>
-<p>Six recordings supplied 2,817 swings. Six stretches from five recordings had at least ten natural starts each. I set one offset for each candidate period from the first half of each stretch. I then scored the second half without shifting that offset. The fastest transitions were reconstructed from the original footage. The 0.8 candidate came from these same clips. This is a replay test.</p>
-<p>In the steady-speed clip, 33 clear blue taps away from the miner all resolved at the next predicted check. Twelve waited one swing and 21 waited two. Three forced waves followed the same schedule. The 18 blue marks in those waves count as three timing tests. With a 1.005-second period I matched 11 of 33 impacts and one wave. The median gap from a manual touch indicator to visible damage was 33 ms across 18 touches.</p>
-<p>In two recordings, fitting 52 regular-speed controls also lined up with all eight clean fast intervals. The timing through Flurry activation and expiry needs an independent check. With no Speed Mod bank the model can cross two checks in one second. I haven’t verified that case.</p></details>
-</section>
-<section><div class="label">04 / The odds</div><h2>What pairs and triples tell us</h2>
-<p>Rainy measured about 2.175% per block every 1.005 seconds. I tried to recover a probability without fixing the timer. Grouping first appearances within 80 ms gave <b>239 singles, 21 pairs, five triples and one group of four</b>. More free blocks give a roll more chances to produce a pair.</p>
-<p>Conditioning on at least one mark in a group gave 2.139% per free block. I used <strong>2.138%</strong> in the engine. Resampling stages 20,000 times put the middle 95% between 1.38% and 2.95%. The last decimal carries little weight.</p>
-<details><summary>Other estimates and the old 2.814%</summary>
-<p>At each positive group I used the number of free blocks just before the first mark. I fitted a binomial count after dividing out the probability of seeing at least one mark. This ignores the empty checks. Correcting six onset times merged one pair and moved the estimate to 2.206%. All 300 natural marks remain in the sample.</p>
-<p>Counting every inferred check gives 300 marks over 14,450 opportunities, or 2.076%. Nine additional brief flashes coincided with hits. Counting those as marks gives 309 over 14,450, or 2.138%. Some could be hit effects. Counting only 300 marks and excluding blocks that died on the same swing gives 2.227%. The raw and swing-aligned methods use the same recordings.</p>
-<p>The old 2.814% came from 66 marks over 2,330.51 estimated free-block seconds. I rounded 2.832 per hundred seconds to 2.8 and multiplied by 1.005. That converted a rate to an assumed interval. It supplied no independent evidence for that interval.</p>
-<p>Six groups contained at least three marks. The independent roll model expected about 2.6. One clip accounts for much of the excess. I want another sample before changing how simultaneous marks roll.</p></details>
-<details><summary>Same-stage hit and probability tests</summary>
-<p>I used a separate C++ simulator with fresh seeds on all 16 windows, including one assumed ending balance. These tests isolate the attack order and rate. The first row uses an earlier experimental model with immediate taps.</p>
-<table><thead><tr><th>Rule</th><th>XP</th><th>All frags</th><th>Divine</th></tr></thead><tbody>
-<tr><th>Instant · 2.60%</th><td>2.057%</td><td>1.389%</td><td>4.382%</td></tr>
-<tr><th>Lose hit · 2.138%</th><td>1.926%</td><td>1.608%</td><td>4.378%</td></tr>
-<tr><th>Keep hit · 2.076%</th><td>1.916%</td><td>1.522%</td><td>4.279%</td></tr>
-<tr><th>Keep hit · 2.138%</th><td>1.904%</td><td>1.467%</td><td>4.286%</td></tr>
-<tr><th>Keep hit · 2.175%</th><td>1.913%</td><td>1.416%</td><td>4.292%</td></tr>
-</tbody></table><p>Keeping the hit improved all three averages at 2.138%. The video is why I kept it. The three rates are too close to choose by XP alone. All three delayed rates use the 0.8 attack clock.</p></details>
-</section>
-<section><div class="label">05 / The shortfall</div><h2>The missing fragments were deep</h2>
-<p>The old model ran high on XP, while its signed total fragment error was just +0.008% at level 97. The combat changes lowered both forecasts. That helped XP on all five runs and hurt total fragments on four.</p>
-<div class="pair"><div><h3>0.7.2 · signed errors at level 97</h3><table><thead><tr><th scope="col">Auto</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">All</th><td>+2.04%</td><td>−0.48%</td><td>−2.62%</td></tr><tr><th scope="row">Off</th><td>−0.39%</td><td>−0.27%</td><td>−1.71%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+1.68%</td><td>−0.73%</td><td>−3.73%</td></tr><tr><th scope="row">Flurry</th><td>−0.89%</td><td>−0.63%</td><td>−7.92%</td></tr><tr><th scope="row">Enrage</th><td>+0.02%</td><td>−1.35%</td><td>−4.32%</td></tr></tbody></table><p class="fine">Negative means the model came in low. Auto-Tap stayed at 66.33% on every run. “Off” means all three abilities were off.</p></div>
-<div><h3>Per 90,000 banked seconds</h3>
-<table><thead><tr><th>Average</th><th>0.6.2</th><th>0.7.2</th></tr></thead><tbody><tr><th>Auto-Taps landed</th><td>17,039</td><td>12,172</td></tr><tr><th>Paying blocks</th><td>86,226</td><td>86,045</td></tr></tbody></table>
-<p>Through stage 129 the new model gained <b>1,192</b> fragments. From 130 onward it lost <strong>2,802</strong>. That left a deficit of 1,610 against the previous engine.</p></div></div>
-<p>The block mix accounts for 69% of that decline. Fewer paying blocks account for 31%. Scripted stages explain only 249 of the 1,610. For Divine alone, the balance flips. Fewer breaks account for 63% of the loss.</p>
-<div class="signal"><p><strong>My next test is Divine with Flurry.</strong> I want counts of Divine blocks seen and broken at each tier, followed by the actual payout for each break. An across-the-board fragment increase would cover up the difference between reaching fewer blocks and paying the wrong amount.</p></div>
-<details><summary>How much could be luck?</summary><p>For each setup I used 224 simulated burns with random rewards. I centered them on the new long-run estimates, resampled 300,000 sets of five, and allowed half a display step on abbreviated counters. The actual combined fragment total was 8.9% into the upper tail. Each individual total was inside its own 95% interval.</p>
-<p>Divine was more unusual. The model predicted 33,507 against 34,909 observed. Just 1.15% of sets reached the observed sum. Leaving out Flurry alone raised that share to 5.62%. This test assumes the shared player inputs are right. It can't separate a missing bonus from a timing problem.</p></details>
-<details><summary>Enrage and the ability card</summary><p>A level-97 screenshot during Enrage showed 1,747 damage and 5.57× crit, up from 1,523 and 3.62×. That gives different ratios for normal and critical strikes. The model uses the active damage and crit for each hit. Two filmed two-block sequences each spent one Enrage charge.</p>
-<p>The calculator now keeps fractional cooldowns and combat multipliers. It uses the card percentage entered. A displayed 18.10% cannot recover hidden decimals. The Enrage-only XP error was +0.02% but Divine was −4.33%. That XP match alone cannot settle the exact card value.</p></details>
-<details><summary>The excluded burn and older profiles</summary><p>One run ended with the bank hidden. If I assume it emptied, average XP error across all setups moves from 2.45% to 1.92%, total fragments from 1.30% to 1.45%, and Divine from 4.03% to 4.31%. The direction is unchanged.</p><p>For the ten older windows alone the three errors improve from 2.80% to 2.57%, 2.14% to 2.05%, and 5.40% to 4.39%. I checked the reconstructed builds against their displayed stats and 28 block rewards. Their exact starting timers are unknown.</p></details>
-</section>
-<section><div class="label">06 / Run log</div><h2>Every comparison</h2>
-<p>Each row is one recorded burn. The first ten are the earlier profiles. The last six are the same level-97 build. The final row assumes the bank emptied and stays out of the main scores.</p>
-<details><summary>Lobo · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>+6.79%</td><td>−17.76%</td><td>−22.30%</td></tr><tr><th scope="row">Earlier 2</th><td>+0.33%</td><td>−21.51%</td><td>−15.73%</td></tr><tr><th scope="row">Earlier 3</th><td>+3.42%</td><td>−23.23%</td><td>−28.20%</td></tr><tr><th scope="row">Earlier 4</th><td>+4.85%</td><td>−19.60%</td><td>−22.79%</td></tr><tr><th scope="row">Earlier 5</th><td>+6.86%</td><td>−19.62%</td><td>−19.53%</td></tr><tr><th scope="row">Earlier 6</th><td>+8.04%</td><td>−17.67%</td><td>−24.46%</td></tr><tr><th scope="row">Earlier 7</th><td>+5.76%</td><td>−20.91%</td><td>−22.55%</td></tr><tr><th scope="row">Earlier 8</th><td>+4.68%</td><td>−17.39%</td><td>−16.12%</td></tr><tr><th scope="row">Earlier 9</th><td>+15.36%</td><td>−19.52%</td><td>−23.94%</td></tr><tr><th scope="row">Earlier 10</th><td>+1.66%</td><td>−16.96%</td><td>−11.75%</td></tr><tr><th scope="row">All</th><td>+6.92%</td><td>−20.90%</td><td>−27.79%</td></tr><tr><th scope="row">Off</th><td>+2.38%</td><td>−23.01%</td><td>−24.72%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+4.90%</td><td>−22.71%</td><td>−26.87%</td></tr><tr><th scope="row">Flurry</th><td>+2.60%</td><td>−22.58%</td><td>−28.56%</td></tr><tr><th scope="row">Enrage</th><td>+1.82%</td><td>−23.91%</td><td>−27.17%</td></tr><tr><th scope="row">Off · assumed</th><td>+1.00%</td><td>−23.37%</td><td>−25.87%</td></tr></tbody></table></details><details><summary>Lobo + SimenB · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>+6.79%</td><td>−1.31%</td><td>−6.80%</td></tr><tr><th scope="row">Earlier 2</th><td>+0.33%</td><td>−6.45%</td><td>+0.44%</td></tr><tr><th scope="row">Earlier 3</th><td>+3.42%</td><td>−8.50%</td><td>−14.43%</td></tr><tr><th scope="row">Earlier 4</th><td>+4.85%</td><td>−4.18%</td><td>−7.98%</td></tr><tr><th scope="row">Earlier 5</th><td>+6.86%</td><td>−4.20%</td><td>−4.10%</td></tr><tr><th scope="row">Earlier 6</th><td>+8.04%</td><td>−1.75%</td><td>−9.85%</td></tr><tr><th scope="row">Earlier 7</th><td>+5.76%</td><td>−5.62%</td><td>−7.58%</td></tr><tr><th scope="row">Earlier 8</th><td>+4.68%</td><td>−1.62%</td><td>−0.14%</td></tr><tr><th scope="row">Earlier 9</th><td>+15.36%</td><td>−4.17%</td><td>−9.45%</td></tr><tr><th scope="row">Earlier 10</th><td>+1.66%</td><td>−1.11%</td><td>+5.07%</td></tr><tr><th scope="row">All</th><td>+6.92%</td><td>−5.60%</td><td>−13.82%</td></tr><tr><th scope="row">Off</th><td>+2.38%</td><td>−8.13%</td><td>−10.15%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+4.90%</td><td>−7.77%</td><td>−12.72%</td></tr><tr><th scope="row">Flurry</th><td>+2.60%</td><td>−7.60%</td><td>−14.74%</td></tr><tr><th scope="row">Enrage</th><td>+1.82%</td><td>−9.19%</td><td>−13.08%</td></tr><tr><th scope="row">Off · assumed</th><td>+1.00%</td><td>−8.55%</td><td>−11.52%</td></tr></tbody></table></details><details><summary>0.5.1 · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>+10.53%</td><td>+2.15%</td><td>−3.53%</td></tr><tr><th scope="row">Earlier 2</th><td>+4.17%</td><td>−2.87%</td><td>+4.28%</td></tr><tr><th scope="row">Earlier 3</th><td>+7.56%</td><td>−4.85%</td><td>−11.01%</td></tr><tr><th scope="row">Earlier 4</th><td>+9.04%</td><td>−0.35%</td><td>−4.30%</td></tr><tr><th scope="row">Earlier 5</th><td>+11.13%</td><td>−0.37%</td><td>−0.27%</td></tr><tr><th scope="row">Earlier 6</th><td>+12.35%</td><td>+2.18%</td><td>−6.25%</td></tr><tr><th scope="row">Earlier 7</th><td>+9.98%</td><td>−1.85%</td><td>−3.88%</td></tr><tr><th scope="row">Earlier 8</th><td>+8.34%</td><td>+1.83%</td><td>+3.36%</td></tr><tr><th scope="row">Earlier 9</th><td>+19.40%</td><td>−0.81%</td><td>−6.28%</td></tr><tr><th scope="row">Earlier 10</th><td>+5.22%</td><td>+2.36%</td><td>+8.75%</td></tr><tr><th scope="row">All</th><td>+11.19%</td><td>−1.83%</td><td>−10.38%</td></tr><tr><th scope="row">Off</th><td>+6.47%</td><td>−4.46%</td><td>−6.56%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+9.09%</td><td>−4.08%</td><td>−9.23%</td></tr><tr><th scope="row">Flurry</th><td>+6.70%</td><td>−3.91%</td><td>−11.33%</td></tr><tr><th scope="row">Enrage</th><td>+5.89%</td><td>−5.57%</td><td>−9.61%</td></tr><tr><th scope="row">Off · assumed</th><td>+5.03%</td><td>−4.89%</td><td>−7.99%</td></tr></tbody></table></details><details><summary>0.6.0–1 · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>−1.02%</td><td>+2.15%</td><td>−3.53%</td></tr><tr><th scope="row">Earlier 2</th><td>−7.16%</td><td>−2.87%</td><td>+4.28%</td></tr><tr><th scope="row">Earlier 3</th><td>−4.38%</td><td>−4.85%</td><td>−11.01%</td></tr><tr><th scope="row">Earlier 4</th><td>−3.06%</td><td>−0.35%</td><td>−4.30%</td></tr><tr><th scope="row">Earlier 5</th><td>−1.20%</td><td>−0.37%</td><td>−0.27%</td></tr><tr><th scope="row">Earlier 6</th><td>−0.11%</td><td>+2.18%</td><td>−6.25%</td></tr><tr><th scope="row">Earlier 7</th><td>−2.22%</td><td>−1.85%</td><td>−3.88%</td></tr><tr><th scope="row">Earlier 8</th><td>−2.98%</td><td>+1.83%</td><td>+3.36%</td></tr><tr><th scope="row">Earlier 9</th><td>+6.92%</td><td>−0.81%</td><td>−6.28%</td></tr><tr><th scope="row">Earlier 10</th><td>−5.78%</td><td>+2.36%</td><td>+8.75%</td></tr><tr><th scope="row">All</th><td>−1.14%</td><td>−1.83%</td><td>−10.38%</td></tr><tr><th scope="row">Off</th><td>−5.34%</td><td>−4.46%</td><td>−6.56%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>−3.02%</td><td>−4.08%</td><td>−9.23%</td></tr><tr><th scope="row">Flurry</th><td>−5.14%</td><td>−3.91%</td><td>−11.33%</td></tr><tr><th scope="row">Enrage</th><td>−5.86%</td><td>−5.57%</td><td>−9.61%</td></tr><tr><th scope="row">Off · assumed</th><td>−6.62%</td><td>−4.89%</td><td>−7.99%</td></tr></tbody></table></details><details><summary>0.6.2 · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>+1.63%</td><td>+3.25%</td><td>−1.02%</td></tr><tr><th scope="row">Earlier 2</th><td>−4.12%</td><td>−1.38%</td><td>+11.44%</td></tr><tr><th scope="row">Earlier 3</th><td>−1.24%</td><td>−3.40%</td><td>−4.91%</td></tr><tr><th scope="row">Earlier 4</th><td>+0.12%</td><td>+1.17%</td><td>+2.26%</td></tr><tr><th scope="row">Earlier 5</th><td>+2.04%</td><td>+1.15%</td><td>+6.57%</td></tr><tr><th scope="row">Earlier 6</th><td>+3.76%</td><td>+3.99%</td><td>+2.53%</td></tr><tr><th scope="row">Earlier 7</th><td>+1.66%</td><td>−0.01%</td><td>+5.68%</td></tr><tr><th scope="row">Earlier 8</th><td>−0.46%</td><td>+3.00%</td><td>+5.99%</td></tr><tr><th scope="row">Earlier 9</th><td>+9.70%</td><td>+0.34%</td><td>−3.90%</td></tr><tr><th scope="row">Earlier 10</th><td>−3.33%</td><td>+3.54%</td><td>+11.51%</td></tr><tr><th scope="row">All</th><td>+2.81%</td><td>+0.07%</td><td>−1.44%</td></tr><tr><th scope="row">Off</th><td>+1.84%</td><td>+0.69%</td><td>+0.24%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+3.26%</td><td>−0.16%</td><td>−0.98%</td></tr><tr><th scope="row">Flurry</th><td>+1.15%</td><td>+0.11%</td><td>−6.21%</td></tr><tr><th scope="row">Enrage</th><td>+1.82%</td><td>−0.67%</td><td>−2.61%</td></tr><tr><th scope="row">Off · assumed</th><td>+0.46%</td><td>+0.23%</td><td>−1.29%</td></tr></tbody></table></details><details><summary>0.7.2 · signed errors</summary><table><thead><tr><th scope="col">Burn</th><th scope="col">XP</th><th scope="col">All frags</th><th scope="col">Divine</th></tr></thead><tbody><tr><th scope="row">Earlier 1</th><td>+0.60%</td><td>+2.85%</td><td>−1.92%</td></tr><tr><th scope="row">Earlier 2</th><td>−5.06%</td><td>−1.83%</td><td>+9.05%</td></tr><tr><th scope="row">Earlier 3</th><td>−2.21%</td><td>−3.84%</td><td>−6.95%</td></tr><tr><th scope="row">Earlier 4</th><td>−0.87%</td><td>+0.71%</td><td>+0.07%</td></tr><tr><th scope="row">Earlier 5</th><td>+1.04%</td><td>+0.69%</td><td>+4.29%</td></tr><tr><th scope="row">Earlier 6</th><td>+2.86%</td><td>+3.37%</td><td>+1.11%</td></tr><tr><th scope="row">Earlier 7</th><td>+0.75%</td><td>−0.57%</td><td>+3.80%</td></tr><tr><th scope="row">Earlier 8</th><td>−1.35%</td><td>+2.59%</td><td>+4.91%</td></tr><tr><th scope="row">Earlier 9</th><td>+8.72%</td><td>−0.07%</td><td>−4.88%</td></tr><tr><th scope="row">Earlier 10</th><td>−4.19%</td><td>+3.12%</td><td>+10.37%</td></tr><tr><th scope="row">All</th><td>+2.04%</td><td>−0.48%</td><td>−2.62%</td></tr><tr><th scope="row">Off</th><td>−0.39%</td><td>−0.27%</td><td>−1.71%</td></tr><tr><th scope="row">Enrage + Flurry</th><td>+1.68%</td><td>−0.73%</td><td>−3.73%</td></tr><tr><th scope="row">Flurry</th><td>−0.89%</td><td>−0.63%</td><td>−7.92%</td></tr><tr><th scope="row">Enrage</th><td>+0.02%</td><td>−1.35%</td><td>−4.32%</td></tr><tr><th scope="row">Off · assumed</th><td>−1.73%</td><td>−0.73%</td><td>−3.21%</td></tr></tbody></table></details>
-</section>
-<section><div class="label">07 / Next recording</div><h2>Freeze the offset before Flurry</h2>
-<p>After two minutes at normal speed I’ll lock the 0.8-second offset. During two more minutes with Flurry I’ll count every natural group outside the predicted windows and every blue resolution that lands early or late. At four fast swings per second, a surviving blue should usually wait three or four swings. I’ll score the last minute of Turtle transitions separately.</p>
-<p>I still need a clean last-block Auto-Tap, an empty Speed Mod pool and more Divine breaks. None of the footage can tell me whether the game uses a single timer or several counters that produce the same visible sequence.</p></section>
-<footer><span>IOM Tools · 0.7.2 · Thanks to Lobo, SimenB, Adam and Rainy</span><a href="https://github.com/marv86kw/IOM-Toolkit/blob/main/engine.js">Engine source</a></footer>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Five hits left · Archaeology Model Report · IOM Tools v0.8.0</title>
+  <meta name="description" content="How active abilities carry across digs, what a Divine damage threshold changes, and how two models compare on six level-97 burns.">
+  <style>
+    :root{color-scheme:dark;--ink:#eef3f2;--muted:#b6c2c9;--line:#33404a;--paper:#101419;--card:#182128;--new:#88ead1;--old:#f8cd79}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    main{max-width:990px;margin:auto;padding:0 clamp(14px,4vw,42px) 40px}
+    nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+    nav,footer{padding:18px 0;font-size:.88rem}
+    nav,.section{border-bottom:1px solid var(--line)}
+    nav a:last-child{border:1px solid var(--line);padding:7px 13px;border-radius:8px;text-decoration:none}
+    header{padding:clamp(28px,5vw,54px) 0 0}
+    .section{padding:clamp(25px,4vw,40px) 0}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .eyebrow{font-weight:700;font-size:.75rem;letter-spacing:.11em;text-transform:uppercase;color:var(--new)}
+    a{color:var(--new);text-underline-offset:.2em}a:hover{color:var(--ink)}
+    a:focus-visible,summary:focus-visible{outline:3px solid var(--old);outline-offset:4px}
+    h1,h2,h3,p,figure{margin:0}
+    h1,h2,h3{letter-spacing:-.036em;line-height:1.13;text-wrap:balance}
+    h1{font-size:clamp(2.65rem,7vw,4.65rem);margin:10px 0 15px}
+    h2{font-size:clamp(1.6rem,4vw,2.15rem);margin:7px 0 16px}
+    h3{font-size:1.1rem;letter-spacing:-.015em}
+    p{max-width:78ch;color:var(--muted)}
+    p+p,table+p,.pair+p{margin-top:14px}
+    header p{color:var(--ink);font-size:clamp(1.02rem,2.3vw,1.2rem);max-width:67ch}
+    strong{color:var(--ink)}
+    .pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:20px}
+    .pair>*{min-width:0}
+    .card,figure{border-radius:14px;background:var(--card);padding:clamp(13px,2.6vw,24px)}
+    .card p{margin-top:9px}
+    .new,.current td,.current th{color:var(--new)}.old{color:var(--old)}
+    .fine,figcaption,footer{font-size:.875rem;color:var(--muted)}
+    figure{margin:20px 0}
+    figure h3{font-size:1rem}
+    .legend{display:flex;gap:14px;font-size:.875rem}
+    .legend span:before{content:"";display:inline-block;width:.67em;height:.67em;background:currentColor;margin-right:6px;border-radius:2px}
+    .chart{display:grid;grid-template-columns:9rem 1fr;gap:15px;align-items:center;margin:22px 0}
+    .chart b{line-height:1.25}
+    .bars{display:grid;grid-template-columns:1fr 4.25em;gap:3px 12px;text-align:right;align-items:center;font-size:.9rem}
+    .track{background:var(--line);height:9px;border-radius:2px}
+    .track i{display:block;height:100%;background:currentColor;border-radius:2px}
+    table{width:100%;border-collapse:collapse;font-size:.94rem;margin-top:10px}
+    th,td{border-bottom:1px solid var(--line);padding:10px 7px;text-align:right;line-height:1.35}
+    th:first-child{text-align:left;padding-left:0}
+    th:last-child,td:last-child{padding-right:0}
+    thead th{color:var(--muted);font-size:.87em}
+    tbody th{font-weight:550}
+    td{white-space:nowrap}
+    .rules td,.rules th{white-space:normal;text-align:left;vertical-align:top}
+    .rules th:first-child{width:25%}
+    .rules td{width:37.5%}
+    .note{border-left:3px solid var(--old);padding-left:16px;margin-top:20px}
+    details{border:1px solid var(--line);padding:14px 18px;border-radius:10px;margin-top:18px}
+    summary{cursor:pointer;color:var(--new);font-weight:600}
+    summary+p{margin-top:12px}
+    .history table{font-size:.875rem}
+    .history th,.history td{padding:8px 3px}
+    .history h3{font-size:1rem}
+    footer a{white-space:nowrap}
+    @media(max-width:740px){
+      body{font-size:15px}
+      .pair{grid-template-columns:1fr;gap:14px}
+      .history{gap:23px}
+      .chart{display:block;margin:12px 0 18px}
+      .bars{margin:3px 0 12px}
+      th,td{padding:9px 4px}
+      table,.history table{font-size:clamp(.77rem,3.5vw,.92rem)}
+      nav,footer{font-size:.8rem}
+      nav a:last-child{padding:7px}
+      details{padding:12px}
+    }
+    @media print{
+      :root{--ink:#101419;--paper:white;--muted:#293943;--line:#cbd4d9;--card:#f1f5f6;--new:#056757;--old:#8a5b00}
+      body{font-size:10pt;print-color-adjust:exact}
+      nav{display:none}
+      header,.section{padding:15px 0}
+      h1{font-size:30pt}h2{font-size:17pt}
+      h2,h3,.eyebrow{break-after:avoid}
+      table,.card,figure,.note{break-inside:avoid}
+      .pair{grid-template-columns:1fr 1fr}
+      details::details-content{content-visibility:visible}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Report">
+    <a href="https://iom-tools.pages.dev/">IOM Tools</a>
+    <a href="https://iom-tools.pages.dev/model-study.dat" download="IOM-v0.8.0.html">Download report ↓</a>
+  </nav>
+  <header>
+    <div class="eyebrow">Archaeology · Model Report · v0.8.0 · 1 Jan 2027</div>
+    <h1>Five hits left</h1>
+    <p>Imagine you have ten Enrage hits left and spend five before your stamina runs out. The next dig starts with five. We now carry those hits forward, along with unused Quake hits and Flurry time.</p>
+  </header>
+
+  <section class="section" id="results">
+    <div class="eyebrow">01 / Six burns at level 97</div>
+    <h2>Divine estimates improved on five of six burns</h2>
+    <p>Average Divine error fell from <strong>3.50% to 2.55%</strong>. Total fragment error fell from <strong>0.64% to 0.44%</strong>. XP error barely changed. Each burn measures what one build earned while spending banked seconds. We ran both engines against the same six burns, with the same Auto settings and starting seeds.</p>
+    <figure aria-labelledby="chart-title">
+      <div class="row">
+        <h3 id="chart-title">Average absolute error · lower is better</h3>
+        <div class="legend" aria-hidden="true"><span class="old">v0.7.2</span><span class="new">v0.8.0</span></div>
+      </div>
+      <div class="chart">
+        <b>Divine</b>
+        <div class="bars">
+          <span class="track old" aria-hidden="true"><i style="width:87.58%"></i></span><span class="old"><span class="sr-only">v0.7.2 </span>3.50%</span>
+          <span class="track new" aria-hidden="true"><i style="width:63.76%"></i></span><span class="new"><span class="sr-only">v0.8.0 </span>2.55%</span>
+        </div>
+        <b>Total fragments</b>
+        <div class="bars">
+          <span class="track old" aria-hidden="true"><i style="width:15.96%"></i></span><span class="old"><span class="sr-only">v0.7.2 </span>0.64%</span>
+          <span class="track new" aria-hidden="true"><i style="width:10.98%"></i></span><span class="new"><span class="sr-only">v0.8.0 </span>0.44%</span>
+        </div>
+        <b>XP</b>
+        <div class="bars">
+          <span class="track old" aria-hidden="true"><i style="width:26.46%"></i></span><span class="old"><span class="sr-only">v0.7.2 </span>1.06%</span>
+          <span class="track new" aria-hidden="true"><i style="width:26.07%"></i></span><span class="new"><span class="sr-only">v0.8.0 </span>1.04%</span>
+        </div>
+      </div>
+      <figcaption>Each burn counts once. Total fragments include Divine. The v0.7.2 engine also ran in v0.7.3 and v0.7.4.</figcaption>
+    </figure>
+    <h3>Which way did the estimates miss?</h3>
+    <table aria-label="Signed percentage error on the sum of all six burns and count of closer estimates">
+      <thead><tr><th scope="col">Reward</th><th scope="col">v0.7.2</th><th scope="col">v0.8.0</th><th scope="col">Closer in v0.8.0</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Divine</th><td>−3.26%</td><td>−1.92%</td><td>5 of 6</td></tr>
+        <tr><th scope="row">Total fragments</th><td>−0.51%</td><td>+0.25%</td><td>4 of 6</td></tr>
+        <tr><th scope="row">XP</th><td>+0.72%</td><td>+0.48%</td><td>3 of 6</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">We added each reward across all six burns before calculating the signed error. A minus sign means the prediction was low. High and low misses can cancel. The last column counts individual burns with a smaller absolute miss.</p>
+    <p><strong>Flurry still varies.</strong> With Flurry alone, the same model underestimated Divine by 6.88% on one burn and overestimated it by 1.88% on the other. The two burns share an expected rate. A single correction to that rate would move both predictions in the same direction.</p>
+    <p class="note"><strong>One account, five Auto settings.</strong> We tested all three abilities, none, Enrage with Flurry, Enrage alone and Flurry alone twice. These observations helped us choose the rules. Fresh burns will tell us how well the changes transfer.</p>
+    <details>
+      <summary>How we compared the two engines</summary>
+      <p>Each engine ran 12,288 digs per setup. Six batches of 2,048 digs started at seeds 170,000, 850,000, 2,700,000, 4,120,000, 5,800,000 and 7,260,000. We advanced the seed once per dig and restarted each batch with a fresh miner.</p>
+      <p>Within a batch, each engine carried the Speed Mod Pool and applied its own ability rules. The pool stayed positive throughout. We averaged rolls that only affect rewards. Combat still used random draws. Matching seeds does not guarantee identical boards once the engines take different actions.</p>
+      <p>We divided the summed rewards by simulated seconds, then multiplied by each burn’s bank spend. The two Flurry burns use one estimated rate and separate observations. For the chart, we took the absolute value of 100 × (prediction / observation − 1) for each burn and averaged those six percentages.</p>
+    </details>
+  </section>
+
+  <section class="section" id="abilities">
+    <div class="eyebrow">02 / What changed</div>
+    <h2>A refresh adds to the counter</h2>
+    <div class="pair">
+      <article class="card"><h3 class="new">Observed in the game</h3>
+        <p>With Quake active, an Ability Fairy refresh took the counter from about 15 to over 30. A separate Flurry check also showed time stacking. A refresh preserves what’s left and adds another cast.</p>
+      </article>
+      <article class="card"><h3>How the simulator uses it</h3>
+        <p>Repeated casts add hits for Enrage and Quake, and time for Flurry. A new dig preserves active counters and cooldowns. Flurry restores stamina when cast. Carrying time into another dig gives no second refill.</p>
+      </article>
+    </div>
+    <p>The previous engine already added casts during a dig. It discarded active effects at respawn. The Fairy checks support stacking. The benchmark tests the combined changes and cannot isolate the effect of any single fix.</p>
+    <details>
+      <summary>Crosshair timing, damage and stage rules</summary>
+      <p><strong>Crosshairs.</strong> Community findings put each eligible block’s chance at 22 in 1,000. Checks run every 1.0, 0.9 or 0.8 seconds of attack time at Ascension 0, I or II. The earlier timing study covered Ascension II. Each check resolves waiting Auto-Taps before the next roll on that block.</p>
+      <p><strong>Target order.</strong> A blue mark fires when the miner targets its block, even on the swing when it appears. If the tap breaks it, the regular strike can move to another surviving block on that board. Marks clear with the board. The clock keeps its remainder.</p>
+      <p><strong>Combat.</strong> The model rounds armor once after stage scaling, then subtracts penetration. Final damage is a whole number and may be zero. From Obelisk 26, exact halves in rounded stats go up. XP and fragment gains keep their precision through the block payout.</p>
+      <p><strong>Progression.</strong> A last-stamina clear reaches the next stage. Stage 300 applies a single ×2 HP and ×1.5 armor increase. Before Ascension, 74 and 99 use normal layouts and Geoduck has no cap.</p>
+      <p><strong>Bonuses.</strong> Infernal Divine I multiplies damage separately. Ascension Bundle multiplies Loot Mod gain by 1.10 and no longer adds two points to gold crosshair chance. Infernal Mythic I and Divine II can grant Gleaming in Ascension I. Arcana and Black Hole 29 contribute when the simulator calculates the Infernal multiplier from its parts.</p>
+      <p class="fine">These are model rules informed by community research. The level-97 burns cover Ascension II and cannot test every bonus or stage listed here.</p>
+    </details>
+  </section>
+
+  <section class="section" id="divine">
+    <div class="eyebrow">03 / Divine</div>
+    <h2>When four hits save a fifth</h2>
+    <p>On stage 149 at Ascension II, all 24 blocks are Divine III. Reaching the board and breaking a block are separate events. With the same cards, a fresh block has <strong>225,000 HP</strong> on each of these builds. Here’s what three Ultra Crits and one Super Crit would do.</p>
+    <table aria-label="Modeled four-hit damage against a Divine III block">
+      <thead><tr><th scope="col">Build</th><th scope="col">Damage</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Level 96 · first</th><td>216,943</td><td>8,057 HP left</td></tr>
+        <tr><th scope="row">Level 96 · second</th><td>221,804</td><td>3,196 HP left</td></tr>
+        <tr class="current"><th scope="row">Level 97</th><td>225,352</td><td>352 over</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">This example holds the attack sequence fixed with no Enrage, Quake or taps. The level-97 build differs by one Strength point from the first build and one Divinity point from the second. The sequence illustrates a threshold. We did not observe it in a burn.</p>
+    <p>Small changes can let the miner break one more block before stamina runs out. That gives a reason to check damage and where a dig ends. It leaves the chance of a Divine appearing on ordinary boards unchanged.</p>
+    <p class="note"><strong>We kept 1 in 30.</strong> On ordinary boards from stages 100 to 148, we counted 141 Divine blocks in 4,176 slots across 174 captures. That’s 3.38%. Both 1 in 30 (3.33%) and 1 in 29 (3.45%) fit these observations. The alternative lowered Divine error to 2.03% on these six burns, but we have no independent evidence for changing the roll. Stage 149 uses its fixed layout either way.</p>
+  </section>
+
+  <section class="section" id="chances">
+    <div class="eyebrow">04 / Chance rules</div>
+    <h2>Why 11.35% can act like 11%</h2>
+    <p>A roll from 1 through 100 has 11 winning numbers at a cutoff of 11.35. The community’s crosshair findings give us a reason to test the same rule for XP Mod. We still need to verify the game’s XP roll directly.</p>
+    <p>We held the new combat model and broken blocks fixed. Changing just the XP roll from 11.3% to 11% brought average XP error from <strong>1.52% to 1.04%</strong> on the six burns. Divine and total fragments stayed identical. This comparison isolates XP rounding within v0.8.0.</p>
+    <table class="rules" aria-label="Probability rounding in v0.8.0">
+      <thead><tr><th scope="col">Step size</th><th scope="col">Round down</th><th scope="col">Round to nearest</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1 percentage point</th><td>XP Mod, Gleaming, Auto-Tap, gold crosshair</td><td>Ability Instacharge</td></tr>
+        <tr><th scope="row">0.1 percentage point</th><td>Crit, Ultra Crit, Speed Mod</td><td>Super Crit, Loot Mod, Stamina Mod</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">These rules apply to the final chances. Your stat display keeps its decimals. Auto-Tap and gold follow the reported crosshair logic. The other choices are estimates. A chance such as 11.8% would help distinguish rounding down to 11% from rounding to the nearest whole point, 12%.</p>
+  </section>
+
+  <section class="section" id="history">
+    <div class="eyebrow">05 / Earlier benchmarks</div>
+    <h2>The same builds across versions</h2>
+    <p>On the broader 15-window comparison, v0.8.0 improved Divine and total fragments versus v0.7.2. <strong>XP error rose from 1.86% to 1.97%.</strong> The older v0.6.2 model still led on both fragment measures there. On the five level-97 burns, v0.8.0 gave the closest total fragment estimate.</p>
+    <div class="pair history">
+      <div>
+        <h3>15 windows · 11 setups</h3>
+        <table aria-label="Mean absolute percentage errors for 15 windows · 11 setups">
+          <thead><tr><th scope="col">Engine</th><th scope="col">Divine</th><th scope="col">All frags</th><th scope="col">XP</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Lobo</th><td>23.72%</td><td>20.88%</td><td>4.71%</td></tr>
+            <tr><th scope="row">Lobo + SimenB</th><td>9.35%</td><td>5.58%</td><td>4.71%</td></tr>
+            <tr><th scope="row">v0.5.1</th><td>6.95%</td><td>2.95%</td><td>8.78%</td></tr>
+            <tr><th scope="row">v0.6.0–1</th><td>6.95%</td><td>2.95%</td><td>3.56%</td></tr>
+            <tr><th scope="row">v0.6.2</th><td>3.99%</td><td>1.32%</td><td>2.52%</td></tr>
+            <tr><th scope="row">v0.7.2</th><td>4.24%</td><td>1.43%</td><td>1.86%</td></tr>
+            <tr class="current"><th scope="row">v0.8.0</th><td>4.14%</td><td>1.36%</td><td>1.97%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3>Level 97 · 5 windows</h3>
+        <table aria-label="Mean absolute percentage errors for Level 97 · 5 windows">
+          <thead><tr><th scope="col">Engine</th><th scope="col">Divine</th><th scope="col">All frags</th><th scope="col">XP</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Lobo</th><td>27.02%</td><td>22.62%</td><td>3.72%</td></tr>
+            <tr><th scope="row">Lobo + SimenB</th><td>12.90%</td><td>7.66%</td><td>3.72%</td></tr>
+            <tr><th scope="row">v0.5.1</th><td>9.42%</td><td>3.97%</td><td>7.87%</td></tr>
+            <tr><th scope="row">v0.6.0–1</th><td>9.42%</td><td>3.97%</td><td>4.10%</td></tr>
+            <tr><th scope="row">v0.6.2</th><td>2.29%</td><td>0.34%</td><td>2.18%</td></tr>
+            <tr><th scope="row">v0.7.2</th><td>4.06%</td><td>0.70%</td><td>1.00%</td></tr>
+            <tr class="current"><th scope="row">v0.8.0</th><td>2.69%</td><td>0.30%</td><td>1.04%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="fine">Each table shows mean absolute percentage error. We averaged burns within each setup and gave every setup equal weight. Each engine used 6,144 digs per setup, using the first three seed batches. Ten older burns use saved or reconstructed builds. The five level-97 burns also appear in the 15-window table and the six-burn comparison. The groups overlap.</p>
+  </section>
+
+  <section class="section" id="next">
+    <div class="eyebrow">06 / Next check</div>
+    <h2>Count what spawns and what breaks</h2>
+    <p>For a fresh test, keep the build and Auto settings fixed. Record the bank and rewards before and after the burn. For each late board, count Divine blocks on entry, how many break and how many remain when the dig ends. Separate stage 149 from ordinary boards. Those counts can tell us whether the next correction belongs in the spawn odds, the damage calculation or the reward per break.</p>
+    <p><a href="https://github.com/marv86kw/IOM-Toolkit/blob/main/BENCHMARK.md">Run the benchmark on your own captures</a></p>
+  </section>
+  <footer>
+    <span>IOM Tools · Independent community project</span>
+    <a href="https://iom-tools.pages.dev/model-study-072">v0.7.2 report</a>
+    <a href="https://iom-tools.pages.dev/patches/v0.8.0/">Patch notes</a>
+  </footer>
+</main>
+</body>
+</html>

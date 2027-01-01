@@ -1,6 +1,6 @@
 {
   "combined": {
-    "version": "v0.7.2",
+    "version": "v0.8.0",
     "windows": 15,
     "groups": 11,
     "rows": [
@@ -35,15 +35,21 @@
         "divine": 3.986
       },
       {
-        "model": "live",
+        "model": "v072",
         "xp": 1.8562,
         "total": 1.4333,
         "divine": 4.2431
+      },
+      {
+        "model": "live",
+        "xp": 1.9657,
+        "total": 1.3625,
+        "divine": 4.1421
       }
     ]
   },
   "level97": {
-    "version": "v0.7.2",
+    "version": "v0.8.0",
     "windows": 5,
     "groups": 5,
     "rows": [
@@ -78,10 +84,35 @@
         "divine": 2.2942
       },
       {
-        "model": "live",
+        "model": "v072",
         "xp": 1.0046,
         "total": 0.6952,
         "divine": 4.0612
+      },
+      {
+        "model": "live",
+        "xp": 1.0376,
+        "total": 0.3026,
+        "divine": 2.6935
+      }
+    ]
+  },
+  "sixBurns": {
+    "version": "v0.8.0",
+    "windows": 6,
+    "groups": 5,
+    "rows": [
+      {
+        "model": "v072",
+        "xp": 1.0584,
+        "total": 0.6383,
+        "divine": 3.503
+      },
+      {
+        "model": "live",
+        "xp": 1.0429,
+        "total": 0.4392,
+        "divine": 2.5504
       }
     ]
   }

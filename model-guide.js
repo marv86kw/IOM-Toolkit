@@ -25,11 +25,15 @@ export function modelGuide(mode, input) {
       <tbody>${steps}</tbody></table>
     </section>
     <details><summary>How a dig works</summary>
-      <p>Each dig starts at S1. The engine fills 24 positions from a fixed layout or the stage’s block odds. The miner works across rows, reversing direction each row. Armor penetration reduces the armor on each block before damage is calculated.</p>
+      <p>Each dig starts at S1. The engine fills 24 positions from a fixed layout or the stage’s block odds. The miner reverses direction each row. Clearing the last block on your final stamina hit counts as reaching the next stage.</p>
+      <p>The simulator rounds armor once after scaling it for the stage, then applies armor penetration. A hit can deal zero damage. Even a small damage upgrade can save you a full swing if it lets you break a block in one hit.</p>
       <p>One timed swing costs one tick. Crosshair and Quake damage add no extra ticks. Critical hits, ability timing, speed and stamina refunds can change which blocks break before stamina runs out.</p>
-      <p>The v0.7.2 model checks each unmarked block every 0.8 seconds of attack time. A blue mark fires at the next check if the block survives. When it breaks the miner’s target, the regular hit moves to the next block on that stage. Red marks stay until the block breaks.</p>
-      <p>Adam flagged the crit rolls on regular and gold Auto-Taps. Gold multiplies the damage after the crit. Cooldowns carry across digs. Marks and active buffs reset. <a href="/model-study" target="_blank" rel="noopener">Timing tests and measured errors</a></p>
-      <p>XP Mod increases XP. Gleaming and Loot Mod multiply fragments together. Search uses their expected multipliers to reduce noise. For example, a 20% chance of triple loot gives 1.4× on average.</p>
+      <p>Each unmarked block has a 2.2% chance of a crosshair per check. Checks run every 1.0 second of attack time before Ascension, 0.9 at Ascension I and 0.8 at Ascension II. Waiting blue marks fire at the next check or when the miner targets the block, whichever comes first.</p>
+      <p>If a blue mark breaks the target, the regular hit moves to the next surviving block on that stage. Red marks stay until the block breaks. Adam flagged that both regular and gold Auto-Taps can crit. Gold multiplies the result.</p>
+      <p>New boards clear marks. Consecutive digs carry the crosshair clock, cooldowns, unused Enrage and Quake hits and remaining Flurry time. Recasting adds to what’s left. A Flurry cast restores stamina once, even if the effect lasts into the next dig.</p>
+      <p>Search starts every dig with the Speed Mod Pool you entered. A continuous replay starts each later dig with whatever speed the previous dig left. The two estimates can diverge when your pool runs low.</p>
+      <p>XP Mod increases XP. Gleaming and Loot Mod multiply fragments together. Search averages those reward rolls to reduce noise and keeps the full reward amounts before display rounding. For example, a 20% chance of triple loot gives 1.4× on average.</p>
+      <p>The simulator applies different rounding rules to different chances. A displayed 11.35% XP Mod chance rolls at 11% in this model. This is a working assumption. <a href="/model-study#chances" target="_blank" rel="noopener">See every chance rule and its evidence ↗</a></p>
     </details>
     <details><summary>How the search picks a build</summary>
       <p>Explore starts with your build, small changes and random splits that respect your caps. Refine moves 1, 2, 4 or 8 points around several leaders. Rank retests the shortlist. Some passes have fewer legal builds than the limit above.</p>
@@ -60,12 +64,14 @@ export function modelGuide(mode, input) {
       <p>Diggy Diggy Hole multiplies fragment gain by 1 plus its passive bonus. The bonus is 15% × (1 + 0.05 × spell level) × (1 + 0.05 × potency rank). Exact in-game rounding still needs confirmation.</p>
     </details>
     <details><summary>Validation and credits</summary>
+      <p><a href="/model-study" target="_blank" rel="noopener">Model Report · v0.8.0 ↗</a> compares Divine, total fragments and XP on six level-97 burns. The same burns helped select the rules. Check a new build against fresh runs before relying on a small predicted difference.</p>
       <p>The v0.6.1 compatibility tests compare six profiles across 30 seeds each against Python reference digs. They check stages, time, fragments and block counts. The original XP fixtures use a separate replay of the previous rule. More iterations reduce sampling noise. Player observations help identify differences from the game itself.</p>
       <p>Replays use 128 seeded digs and average reward rolls. On a recorded Gleaming stage, the XP balance rose by about 8K across 16 blocks. Applying the 5.07× bonus to XP would have predicted about 40K. The model now applies that bonus to fragments alone. Longer XP forecasts still need validation.</p>
-      <p>IOM Tools uses a JavaScript engine adapted from lobogrande’s mining rules and SimenB’s Obelisk and Founder changes. CIFI Toolkit and Hunter Simulator inspired the search display. IOM Tools is an independent fan project.</p>
+      <p>IOM Tools uses a JavaScript engine adapted from lobogrande’s mining rules and SimenB’s Obelisk and Founder changes. CIFI Toolkit and Hunter Simulator inspired the search display. IOM Tools is an independent community project.</p>
       <a href="./NOTICE.txt" target="_blank" rel="noopener">Source credits and upstream MIT license ↗</a>
     </details>
     <div class="model-links">
+      <a href="/model-study" target="_blank" rel="noopener">Model Report ↗</a>
       <a href="/patches/" target="_blank" rel="noopener">Patch notes ↗</a>
       <a href="https://github.com/marv86kw/IOM-Toolkit" target="_blank" rel="noopener">Source on GitHub ↗</a>
     </div>
