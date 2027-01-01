@@ -1,4 +1,4 @@
-import { cleanFeedback, discordName, feedbackLimit, toolkitVersion } from './community-rules.js'
+import { cleanFeedback, feedbackLimit, toolkitVersion } from './community-rules.js'
 
 function pageName() {
   if (document.getElementById('captures')) return 'Test data'
@@ -44,7 +44,7 @@ if (feedback) {
     dialog.showModal()
     const box = dialog.querySelector('.brief')
     try {
-      const response = await fetch('/patches/summary.json?v=' + toolkitVersion)
+      const response = await fetch('/patches/summary.json?v=' + toolkitVersion, { cache: 'no-store' })
       if (!response.ok) throw Error()
       const entry = await response.json()
       if (entry.id !== toolkitVersion || !entry.summary.length) throw Error()
@@ -89,8 +89,8 @@ function openFeedback() {
       <textarea id="noteText" required rows="4" maxlength="${feedbackLimit}" autofocus></textarea>
       <label for="noteUser">Discord username <small>Optional</small></label>
       <input id="noteUser" class="discord-field" type="text" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="33">
-      <label class="credit-toggle" hidden><input type="checkbox" id="noteCredit">List my username on the Thank you page after review.</label>
-      <p class="note-caption">Private · ${area}. Omit personal details and saves.</p>
+      <label class="credit-toggle"><input type="checkbox" id="noteCredit" disabled>Show my Discord username on the Thank you page after approval.</label>
+      <p class="note-caption">${area} · Your message stays private. Leave out personal details and saves.</p>
       <div class="note-error" role="alert"></div>
       <button class="primary" type="submit">Send feedback</button>
     </form>`
@@ -120,7 +120,7 @@ function openFeedback() {
     send.textContent = { bug: 'Send bug report', feedback: 'Send feedback', idea: 'Send idea' }[
       kind
     ]
-    optIn.parentElement.hidden = !handle.value.trim()
+    optIn.disabled = !handle.value.trim()
     send.disabled = !message.value.trim()
   }
   form.oninput = (e) => {
@@ -166,7 +166,7 @@ function openFeedback() {
       if (res.status !== 202 || !(await res.json()).received) throw Error('receipt')
       form.innerHTML =
         '<h3>Feedback sent</h3>' +
-        (payload.publish ? '<p class="note-caption">Credit requested</p>' : '') +
+        (payload.publish ? '<p class="note-caption">Credit requested. Your username will appear after approval.</p>' : '') +
         '<button type="button" class="primary">Done</button>'
       form.querySelector('button').onclick = close.onclick
       form.querySelector('button').focus()
@@ -192,31 +192,3 @@ function openFeedback() {
   }
   dialog.showModal()
 }
-
-async function loadCredits() {
-  const status = document.getElementById('creditStatus')
-  try {
-    const response = await fetch('./api/credits', {
-      credentials: 'omit',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!response.ok) throw Error()
-    const { credits } = await response.json()
-    for (const group of ['bugs', 'ideas', 'data']) {
-      const list = document.getElementById(group)
-      const names = credits
-        .filter((item) => item.category === group)
-        .map((item) => discordName(item.discord))
-      for (const name of names) {
-        const person = document.createElement('li')
-        person.textContent = '@' + name
-        list.append(person)
-      }
-    }
-    status.textContent = credits.length ? '' : 'Names will appear here as credits are approved.'
-  } catch {
-    status.textContent = 'Credits are temporarily unavailable. Please refresh to try again.'
-  }
-}
-if (document.getElementById('creditsList')) loadCredits()

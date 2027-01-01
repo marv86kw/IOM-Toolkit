@@ -232,69 +232,6 @@ footer.community-footer {
   color: var(--mint);
   margin: 4px 0;
 }
-.thanks-wrap {
-  max-width: 810px;
-}
-.thanks-wrap .hero {
-  margin: 24px 0 18px;
-}
-.thanks-wrap .hero p {
-  max-width: 450px;
-}
-.thanks-wrap h2 {
-  font-size: 18px;
-  margin: 0;
-}
-.thanks-wrap .thanks-kind {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  padding: 20px 4px;
-}
-.thanks-kind + .thanks-kind {
-  border-top: 1px solid var(--line);
-}
-.thanks-kind svg {
-  flex: none;
-  color: var(--gold);
-  margin: 2px 0 0;
-}
-.thanks-kind p,
-#creditStatus {
-  font-size: 14px;
-  line-height: 1.5;
-  color: #b9bbce;
-  margin: 4px 0 0;
-}
-.thanks-kind div {
-  min-width: 0;
-}
-.thanks-kind ul {
-  padding: 0;
-  margin: 14px 0 0;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  list-style: none;
-}
-.thanks-kind ul:empty {
-  display: none;
-}
-.thanks-kind li {
-  color: var(--mint);
-  background: #152627;
-  border: 1px solid #304f4d;
-  font-size: 14px;
-  border-radius: 8px;
-  padding: 5px 10px;
-  overflow-wrap: anywhere;
-}
-#creditStatus {
-  margin: 12px 0;
-}
-#creditStatus:empty {
-  display: none;
-}
 @media (max-width: 620px) {
   footer.community-footer {
     gap: 5px 14px;
@@ -316,9 +253,6 @@ footer.community-footer {
   }
   .note-kinds span {
     font-size: 12px;
-  }
-  .thanks-wrap .hero p {
-    max-width: 76%;
   }
 }
 

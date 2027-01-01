@@ -72,7 +72,9 @@ export function shareSample(area, payload, { quick = false, onBusy = () => {}, o
         signal: AbortSignal.timeout(12000),
       })
       if (res.status !== 202 || (await res.json()).received !== true) throw Error()
-      info.textContent = 'Received for review. Repeat captures count once.'
+      info.textContent = body.credit
+        ? 'Received for review. We credit new captures after approval. Repeat captures keep their original credit.'
+        : 'Received for review. Repeat captures count once.'
       send.textContent = 'Submitted'
       onReceived()
     } catch {

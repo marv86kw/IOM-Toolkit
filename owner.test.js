@@ -89,7 +89,7 @@ test('Only fresh owner proofs create sessions. Lock, expiry and stale proofs blo
   env.sql.exec('UPDATE owner_sessions SET expires=1')
   assert.equal((await send('list', list)).status, 401)
 })
-test('Feedback needs separate review, consent and publication. Stale edits fail.', async () => {
+test('Ordinary feedback review keeps consent and publication separate. Stale edits fail.', async () => {
   const { login, send, submit, names } = await setup()
   await login()
   for (const publish of [false, true]) {
@@ -115,6 +115,48 @@ test('Feedback needs separate review, consent and publication. Stale edits fail.
       assert.deepEqual(await names(), [])
     }
   }
+})
+const reviewAndCredit = (kind, id) => ({
+  kind, id, from: 'pending', to: kind === 'feedback' ? 'reviewed' : 'accepted',
+  was: 0, approve: 1, publishOnReview: true,
+})
+test('Combined feedback review requires an explicit action and the original public opt-in', async () => {
+  const { login, send, submit, names, env } = await setup()
+  await login()
+  const add = async (kind, publish, discord) => {
+    const id = crypto.randomUUID()
+    await submit('feedback', {
+      format: 'iom-feedback/1', id, kind, publish, discord, area: 'Planner', message: 'private',
+    })
+    return reviewAndCredit('feedback', id)
+  }
+  const note = await add('feedback', true, ' @Player_01 ')
+  for (const change of [
+    { publishOnReview: 'true' }, { publishOnReview: 1 }, { publishOnReview: false },
+    { to: 'closed' }, { to: 'excluded' }, { from: 'reviewed' }, { approve: 0 }, { was: 1 },
+  ]) assert.equal((await send('review', { ...note, ...change })).status, 400)
+  const malformed = await add('idea', true, 'legacy')
+  env.sql.prepare('UPDATE feedback SET discord=? WHERE id=?').run('bad..name', malformed.id)
+  for (const row of [await add('bug', false, 'private_name'), await add('idea', false), malformed]) {
+    assert.equal((await send('review', { ...row, discord: 'other', consent: 1 })).status, 409)
+    assert.equal(env.sql.prepare('SELECT status FROM feedback WHERE id=?').get(row.id).status, 'pending')
+  }
+  assert.deepEqual(await names(), [])
+  assert.equal((await send('review', note)).status, 200)
+  assert.equal((await send('review', note)).status, 409)
+  assert.equal((await send('review', await add('idea', true, 'player_01'))).status, 200)
+  const bug = await add('bug', true, 'reporter')
+  assert.equal((await send('review', bug)).status, 200)
+  assert.deepEqual(await names(), [
+    { category: 'bugs', discord: 'reporter' },
+    { category: 'ideas', discord: 'player_01' },
+  ])
+  const close = { kind: 'feedback', id: bug.id, from: 'reviewed', to: 'closed', was: 1, approve: 1 }
+  assert.equal((await send('review', close)).status, 200)
+  assert.equal((await names()).length, 2)
+  assert.equal((await send('review', { ...close, from: 'closed', to: 'excluded', approve: 0 })).status, 200)
+  assert.equal((await send('review', bug)).status, 409)
+  assert.deepEqual(await names(), [{ category: 'ideas', discord: 'player_01' }])
 })
 function windowData() {
   const p = demo(),
@@ -157,6 +199,57 @@ test('Test data updates totals, cannot invent credit and withdraws published nam
   assert.deepEqual(await names(), [])
   assert.equal(await change('pending', 'accepted'), 200)
   assert.deepEqual(await names(), [])
+})
+test('Accept and credit is atomic, retains one sample and cannot revive withdrawn credit on retry', async () => {
+  const { login, send, submit, names, env } = await setup()
+  await login()
+  const data = windowData()
+  await submit('samples', { ...data, credit: { publish: true, discord: '@Tester' } })
+  const id = windowKey(data.windows[0])
+  const publish = reviewAndCredit('samples', id)
+  const totals = () => ({ ...env.sql.prepare('SELECT pending, accepted FROM totals').get() })
+  const review = async (r) => (await send('review', r)).status
+  for (const change of [{ to: 'excluded' }, { was: 1 }, { approve: 0 }, { from: 'accepted' }])
+    assert.equal(await review({ ...publish, ...change }), 400)
+  env.sql.exec(`CREATE TRIGGER interrupt_publish BEFORE UPDATE ON sample_credits
+    BEGIN SELECT RAISE(ABORT, 'Simulated database failure'); END`)
+  assert.equal(await review(publish), 503)
+  assert.deepEqual(totals(), { pending: 1, accepted: 0 })
+  assert.deepEqual(await names(), [])
+  env.sql.exec('DROP TRIGGER interrupt_publish')
+  assert.equal(await review(publish), 200)
+  assert.equal(await review(publish), 409)
+  assert.deepEqual(totals(), { pending: 0, accepted: 1 })
+  assert.deepEqual(await names(), [{ category: 'data', discord: 'tester' }])
+  const revoke = { kind: 'samples', id, from: 'accepted', to: 'accepted', was: 1, approve: 0 }
+  assert.equal(await review(revoke), 200)
+  assert.equal(await review(publish), 409)
+  assert.deepEqual(await names(), [])
+  assert.equal(await review({ ...revoke, to: 'pending', was: 0 }), 200)
+  assert.equal(await review({ ...revoke, from: 'pending', was: 0 }), 200)
+  assert.equal(await review(publish), 409)
+  assert.deepEqual(totals(), { pending: 0, accepted: 1 })
+  assert.deepEqual(await names(), [])
+})
+test('A sample cannot be accepted with a missing, malformed or already approved attribution', async () => {
+  const { login, send, submit, names, env } = await setup()
+  await login()
+  const data = windowData()
+  await submit('samples', data)
+  await submit('samples', { ...data, credit: { publish: true, discord: 'late_claim' } })
+  const id = windowKey(data.windows[0])
+  const publish = reviewAndCredit('samples', id)
+  const conflict = async () => {
+    assert.equal((await send('review', publish)).status, 409)
+    assert.equal(env.sql.prepare('SELECT status FROM samples').get().status, 'pending')
+    assert.deepEqual(await names(), [])
+  }
+  await conflict()
+  assert.equal(env.sql.prepare('SELECT count(*) AS n FROM sample_credits').get().n, 0)
+  env.sql.prepare('INSERT INTO sample_credits(capture, discord) VALUES (?,?)').run(id, 'bad name')
+  await conflict()
+  env.sql.exec("UPDATE sample_credits SET discord='player',credit_approved=1")
+  await conflict()
 })
 test('Rates use accepted matched conditions, handle resolution and actual zero, and reproduce predictions', () => {
   const a = { status: 'accepted', date: '2026-04-01', seq: 1, submission: windowData() }

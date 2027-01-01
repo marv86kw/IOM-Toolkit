@@ -184,7 +184,7 @@ This file tracks changes to simulation rules, input handling, search and reporti
 
 ## v0.8.0
 
-**Stacking abilities and crosshair timing** · 1 Jan 2027
+**Happy New Years** · 1 Jan 2027
 
 - Add time to active Flurry and strikes to active Quake on refresh. Carry unused Enrage, Flurry and Quake counters, cooldowns and the crosshair clock through consecutive digs of the same build.
 - Advance the crosshair clock on attacks. Check each free block at 2.2% every 1.0, 0.9 or 0.8 seconds in A0, A1 or A2. Resolve waiting Auto-Taps before rerolls and fire the targeted Auto-Tap on the same swing. Roll Gold and Auto-Tap in whole percent steps.
@@ -193,3 +193,4 @@ This file tracks changes to simulation rules, input handling, search and reporti
 - Multiply Infernal Divine I damage separately. Apply the Ascension Bundle to Loot Mod gain at ×1.10 and remove its Gold chance bonus. Support Arcana and Black Hole 29 when calculating Infernal bonuses. An imported multiplier takes precedence.
 - Allow Infernal Mythic I and Divine II to grant Gleaming in A1. In A0 use ordinary boards at stages 74 and 99 and remove the Geoduck cap. Align screenshot checks and import inference.
 - Preserve v0.7.2 combat for comparison with the new engine. Publish [the Model Report](https://iom-tools.pages.dev/model-study) with six burn results, broader benchmark results and replay instructions. Retain the [previous report](https://iom-tools.pages.dev/model-study-072).
+- Group public credits by contribution. Owners can review a submission and approve a requested credit together. Earlier requests stay visible for review. Reopening or excluding an entry removes its credit.

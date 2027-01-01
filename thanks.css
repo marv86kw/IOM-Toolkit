@@ -1,0 +1,176 @@
+.thanks-page {
+  --bg: #101625;
+  --muted: #abb7cb;
+  --edge: #2c3649;
+  --panel: #1a2335;
+  --rose: #f9a2c9;
+  min-height: 100vh;
+  background: var(--bg);
+  font: 15px/1.48 Inter, system-ui, sans-serif;
+}
+.thanks-page .wrap,
+.thanks-page header .bar:has(.tools-nav) {
+  width: min(1380px, 95%);
+  max-width: 1380px;
+  margin-inline: auto;
+}
+.thanks-page header {
+  border-color: #253044;
+  background: #121a2b;
+}
+.thanks-page .bar { height: 58px; gap: 28px }
+.thanks-page .brand { font-size: 18px }
+.thanks-page header .tools-nav { justify-content: flex-start }
+.thanks-page a:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
+.thanks-page .thanks-current,
+.thanks-heading, .thanks-heading h1, .thanks-controls, .thanks-controls nav,
+.thanks-controls a, .thanks-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.thanks-page .thanks-current {
+  color: var(--rose);
+  background: #242238;
+  font-size: 14px;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.thanks-heading { margin: 25px 0 20px }
+.thanks-heading h1 { font-size: 23px; letter-spacing: -.45px; gap: 12px }
+.thanks-heading h1 svg {
+  color: var(--rose);
+  height: 36px;
+  width: 36px;
+  padding: 7px;
+  background: #32243b;
+  border: 1px solid #5d3754;
+  border-radius: 9px;
+}
+.thanks-heading a { position: relative }
+.thanks-heading a::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.thanks-heading a {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: -3px -12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 50%;
+}
+.thanks-page .creators { --accent: #f4cee5 }
+.thanks-page .ideas { --accent: #dcc1ff }
+.thanks-page .bugs { --accent: #ffa3c7 }
+.thanks-page .data { --accent: #8ae4d0 }
+.thanks-controls { justify-content: space-between; flex-wrap: wrap }
+.thanks-controls nav { flex-wrap: wrap }
+.thanks-controls a {
+  border: 1px solid #354056;
+  background: var(--panel);
+  color: #e1e5ee;
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 570;
+  text-decoration: none;
+  gap: 7px;
+}
+.thanks-controls a:hover { border-color: var(--accent) }
+.thanks-controls a span { color: var(--muted); font-variant-numeric: tabular-nums }
+.thanks-controls svg { width: 16px; height: 16px; color: var(--accent) }
+#expandCredits { color: #cbd7e7; padding: 4px 8px; min-height: 35px; font-size: 13px }
+#expandCredits:hover, #creditStatus button:hover { background: #202d45 }
+.thanks-group { margin: 26px 0 32px; scroll-margin-top: 14px }
+.thanks-group h2 { font-size: 19px; letter-spacing: -.25px; line-height: 1.25 }
+.thanks-group h2 svg { color: var(--accent) }
+.thanks-group > p, #creditStatus, #creditPolicy {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.thanks-group ul {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  margin: 12px 0 0;
+}
+.thanks-group details {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.thanks-group details:hover, .thanks-group details[open] { border-color: #445470 }
+.thanks-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 42px;
+  gap: 9px;
+  padding: 8px 13px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 680;
+  color: var(--accent);
+  border-radius: 8px;
+}
+.thanks-group.creators summary { color: #f4f6fc }
+.thanks-group summary::-webkit-details-marker { display:none }
+.thanks-group summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid #96a5bf;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  flex: none;
+}
+.thanks-group details[open] summary::after { transform: translateY(2px) rotate(225deg) }
+.thanks-group details p { font-size: 14px; padding: 0 13px 14px; color: #c8d2e4 }
+.thanks-group details a { color: var(--mint); display: block; margin-top: 7px }
+.thanks-group .empty { font-style: italic; margin: 0; font-size: 13px }
+#creditStatus:empty { display: none }
+#creditStatus button { color: var(--mint); min-height: 36px }
+#creditPolicy { padding-top: 16px; border-top: 1px solid var(--edge); font-size: 13px }
+.thanks-page .community-footer { border: none; padding-top: 10px }
+@media (max-width: 1060px) {
+  .thanks-group ul { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 790px) {
+  .thanks-page .wrap, .thanks-page header .bar:has(.tools-nav) { width: 92% }
+  .thanks-page header .tools-nav { justify-content: space-between }
+  .thanks-page .bar { gap: 4px }
+  .thanks-group ul { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .thanks-page .thanks-current { padding: 6px 10px }
+  .thanks-group summary { min-height: 46px; font-size: 14px; padding-inline: 10px }
+}
+@media (max-width: 620px) {
+  .thanks-heading { margin: 18px 0 15px }
+  .thanks-heading h1 { font-size: 21px }
+  .thanks-controls nav { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+  .thanks-controls a { padding-inline: 8px; gap: 5px; min-height: 40px }
+  .thanks-controls a span { margin-left: auto }
+  #expandCredits { margin-left: auto; min-height: 40px }
+  .thanks-group { margin: 18px 0 26px }
+  .thanks-controls + .thanks-group { margin-top: 5px }
+  .thanks-group ul { gap: 6px; margin-top: 10px }
+}
+@media (max-width: 365px) {
+  .thanks-group ul { grid-template-columns: 1fr }
+}

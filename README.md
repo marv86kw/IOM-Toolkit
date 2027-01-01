@@ -93,4 +93,10 @@ Keep engineering details in [CHANGELOG.md](CHANGELOG.md). Write one short Markdo
 
 The mining rules draw on [lobogrande’s Archaeology optimizer](https://github.com/lobogrande/IoM-Arch-Optimizer-Web/tree/7de0f2d99b2e470486a6cfe92e27d50db8572b90) and [SimenB’s Obelisk and Founder changes](https://github.com/SimenB/IoM-Arch-Optimizer-Web/tree/59702b1b79f1a485dc7f5d43e57a1bcb934d7160). [CIFI Toolkit](https://cifi-toolkit.com/borge) and [Hunter Simulator](https://cifi.mysticdrew.net/hunter/index.html) inspired the search and visualization. See [NOTICE.txt](NOTICE.txt) for the upstream MIT license and attribution.
 
-Thanks to the [players who contributed observations, bug reports and ideas](https://iom-tools.pages.dev/thanks). IOM Tools is an independent community project.
+The [Thank you page](https://iom-tools.pages.dev/thanks) includes the people who tested mechanics, reported bugs and shared dig results. Pickle independently tested crosshairs and helped us check the timing and rounding rules.
+
+Players can request public credit when they send a report, idea or test run. A Discord name alone stays private. In **Credits**, use **Review & credit** for feedback or **Accept & credit** for a test run. Reviewing without credit leaves the name unpublished. The **Unpublished** filter includes earlier requests and withdrawn credits. Check the record before approving a name. Reopening or excluding a contribution removes its credit. A different approved contribution can still list the same player.
+
+The page combines public project acknowledgments with approved names from the submissions database. Each username appears once per category. Private messages, screenshots and builds stay off the page. Import ratings and corrections are anonymous.
+
+IOM Tools is an independent community project.

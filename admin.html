@@ -67,8 +67,16 @@
         <section id="queue">
           <div class="flex head">
             <h1 id="heading"></h1>
-            <select id="filter" aria-label="Filter by status"></select>
+            <div class="flex queue-filters">
+              <select id="creditCategory" aria-label="Filter credits by category" hidden></select>
+              <select id="filter" aria-label="Filter by status"></select>
+            </div>
           </div>
+          <p id="creditHelp" hidden>
+            Each request covers one contribution. Only the username appears on the
+            <a href="/thanks" target="_blank" rel="noopener">Thank you page ↗</a>, once per category.
+            Review alone keeps the request unpublished.
+          </p>
           <div id="list"></div>
           <button id="more" hidden>Show more</button>
         </section>

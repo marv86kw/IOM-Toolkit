@@ -2,6 +2,7 @@ import { privateTiles } from './crop-store.js'
 import { artifact } from './dev-store.js'
 import { contribution } from './submission.js'
 import { withCommunity, ratingSummary, privateCorrections } from './community-db.js'
+import { discordName } from './community-rules.js'
 import {
   setupPasskeys,
   registered,
@@ -128,7 +129,7 @@ async function ownerList(db, kind, cursor) {
   })
 }
 async function moderateOwner(db, kind, data) {
-  const { id, from, to, was, approve } = data
+  const { id, from, to, was, approve, publishOnReview = false } = data
   const states = reviewStates[kind],
     sample = kind === 'samples'
   if (
@@ -138,29 +139,72 @@ async function moderateOwner(db, kind, data) {
     !states.includes(from) ||
     !states.includes(to) ||
     ![0, 1].includes(was) ||
-    ![0, 1].includes(approve)
+    ![0, 1].includes(approve) ||
+    typeof publishOnReview !== 'boolean'
   )
     return secureResponse({}, 400)
-  const eligible = sample ? to === 'accepted' : ['reviewed', 'closed'].includes(to)
-  // Review first, publish only by a separate action. Dropping eligibility always revokes.
-  if (approve && (!eligible || (!was && from !== to))) return secureResponse({}, 400)
+  const eligible = (status) =>
+    sample ? status === 'accepted' : ['reviewed', 'closed'].includes(status)
+  // Only an explicit owner action can grant first-time credit while reviewing.
+  if (publishOnReview) {
+    if (from !== 'pending' || to !== (sample ? 'accepted' : 'reviewed') || was !== 0 || approve !== 1)
+      return secureResponse({}, 400)
+  } else if (approve && (!eligible(to) || (from !== to && (!was || !eligible(from)))))
+    return secureResponse({}, 400)
+  // Check old records against the same rules as new submissions. Match the
+  // exact stored name again in the write so an intervening change cannot win.
+  let discord = null
+  if (approve) {
+    const request = await db
+      .prepare(
+        sample
+          ? 'SELECT discord FROM sample_credits WHERE capture=?'
+          : 'SELECT discord FROM feedback WHERE id=? AND public_opt_in=1',
+      )
+      .bind(id)
+      .first()
+    try {
+      discordName(request?.discord)
+    } catch {
+      return secureResponse({}, 409)
+    }
+    discord = request.discord
+  }
   let updated
   if (!sample) {
     updated = await db
       .prepare(
         `UPDATE feedback SET status=?,credit_approved=?
       WHERE id=? AND status=? AND credit_approved=?
-      AND (?=0 OR (public_opt_in=1 AND discord IS NOT NULL)) RETURNING status`,
+      AND (?=0 OR (public_opt_in=1 AND discord=?)) RETURNING status`,
       )
-      .bind(to, approve, id, from, was, approve)
+      .bind(to, approve, id, from, was, approve, discord)
       .all()
+  } else if (publishOnReview) {
+    // Both writes run in one D1 transaction. changes() links the second
+    // update to this request, even when a stale retry finds an accepted sample.
+    const accept = db
+      .prepare(
+        `UPDATE samples SET status='accepted' WHERE capture=? AND status='pending'
+        AND EXISTS(SELECT 1 FROM sample_credits WHERE capture=? AND discord=? AND credit_approved=0)
+        RETURNING status`,
+      )
+      .bind(id, id, discord)
+    const publish = db
+      .prepare(
+        `UPDATE sample_credits SET credit_approved=1 WHERE capture=? AND discord=?
+        AND credit_approved=0 AND changes()=1 RETURNING credit_approved`,
+      )
+      .bind(id, discord)
+    ;[, updated] = await db.batch([accept, publish])
   } else if (from === to) {
     updated = await db
       .prepare(
         `UPDATE sample_credits SET credit_approved=? WHERE capture=? AND credit_approved=?
+      AND (?=0 OR discord=?)
       AND EXISTS(SELECT 1 FROM samples WHERE capture=? AND status='accepted') RETURNING credit_approved`,
       )
-      .bind(approve, id, was, id)
+      .bind(approve, id, was, approve, discord, id)
       .all()
   } else {
     // Test both previous fields atomically. Revoke credit on an actual move out of accepted.
@@ -172,7 +216,7 @@ async function moderateOwner(db, kind, data) {
       .bind(to, id, from, id, was)
     const revoke = db
       .prepare(
-        `UPDATE sample_credits SET credit_approved=0 WHERE capture=?
+        `UPDATE sample_credits SET credit_approved=0 WHERE capture=? AND changes()=1
        AND EXISTS(SELECT 1 FROM samples WHERE capture=? AND status!='accepted')`,
       )
       .bind(id, id)

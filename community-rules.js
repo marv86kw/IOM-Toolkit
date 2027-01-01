@@ -11,6 +11,28 @@ export function discordName(value) {
   return name
 }
 
+// An old approval can predate today's handle rules. Keep the public response
+// to validated names and approved categories even when a legacy row is malformed.
+export function publicNames(rows) {
+  const seen = new Set()
+  const names = []
+  for (const row of rows) {
+    const category = row?.category
+    if (!['bugs', 'ideas', 'data'].includes(category)) continue
+    let discord
+    try {
+      discord = discordName(row.discord)
+    } catch {
+      continue
+    }
+    const key = category + ':' + discord
+    if (seen.has(key)) continue
+    seen.add(key)
+    names.push({ category, discord })
+  }
+  return names
+}
+
 export function publicCredit(value) {
   if (value === undefined) return null
   if (value?.publish !== true) throw Error('Public credit needs permission.')

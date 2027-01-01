@@ -136,6 +136,7 @@ button:disabled {
 }
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-top: 24px;
   overflow: auto;
@@ -153,6 +154,27 @@ nav button {
 nav button[aria-pressed='true'] {
   color: var(--gold);
   border-color: var(--gold);
+}
+.queue-filters,
+.queue-filters select {
+  max-width: 100%;
+  min-width: 0;
+}
+#creditHelp {
+  margin: -4px 0 16px;
+}
+#creditHelp a {
+  color: var(--mint);
+}
+@media (max-width: 600px) {
+  .queue-filters,
+  .queue-filters select {
+    width: 100%;
+  }
+  #queue .actions button,
+  .queue-filters select {
+    min-height: 44px;
+  }
 }
 h1 {
   font-size: 25px;

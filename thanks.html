@@ -12,10 +12,10 @@
     <title>Thank you · IOM Tools</title>
     <link rel="stylesheet" href="pilot.css" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./intake.css" />
+    <link rel="stylesheet" href="./thanks.css" />
     <link rel="stylesheet" href="./community.css" />
   </head>
-  <body>
+  <body class="thanks-page">
     <header>
       <div class="wrap bar">
         <a href="./" class="brand" aria-label="Back to IOM Tools"
@@ -29,84 +29,64 @@
           IOM <span>Tools</span></a
         >
         <nav class="tools-nav" aria-label="Tools">
-  <a href="./#game">My Game</a><a href="./#optimizer">Archaeology</a>
-  <a href="./#planner">Planner</a><a href="./pilot">Test data</a>
-</nav>
-        <a href="./#game" class="plain">Import my stats</a>
+          <a href="./#game">My Game</a>
+          <a href="./#optimizer">Archaeology</a>
+          <a href="./#planner">Planner</a>
+          <a href="./pilot">Test data</a>
+        </nav>
+        <a href="#creditsList" class="thanks-current" aria-current="page"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20.5 4.8a5.4 5.4 0 0 0-7.7 0L12 5.6l-.8-.8a5.4 5.4 0 0 0-7.7 7.7L12 21l8.5-8.5a5.4 5.4 0 0 0 0-7.7Z"/></svg>Thanks</a>
       </div>
     </header>
-    <main class="wrap thanks-wrap">
-      <section class="hero">
-        <span class="eyebrow">Community credits</span>
-        <h1>Thank you</h1>
-        <p>Thanks to <strong>Adam</strong> for flagging crosshair crits and ability cooldowns between digs.</p>
-        <p>These players help improve IOM Tools. Only names shared for public credit are listed.</p>
+    <main class="wrap" id="creditsList">
+      <div class="thanks-heading">
+        <h1><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20.5 4.8a5.4 5.4 0 0 0-7.7 0L12 5.6l-.8-.8a5.4 5.4 0 0 0-7.7 7.7L12 21l8.5-8.5a5.4 5.4 0 0 0 0-7.7Z"/></svg>Thank you</h1>
+        <a href="#creditPolicy" aria-label="How public credit works" title="How public credit works">i</a>
+      </div>
+      <div class="thanks-controls">
+        <nav aria-label="Contributor categories">
+          <a class="creators" href="#creators"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m14 7 3-3 3 3-3 3m-3-3L3 18v3h3L17 10M4 4l2-1 5 5-3 3-5-5 1-2Zm9 12 3-3 5 5-3 3-5-5Z"/></svg>Creators <span id="creatorsCount">4</span></a>
+          <a class="ideas" href="#ideas"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 16c0-3-3-3-3-8a7 7 0 0 1 14 0c0 5-3 5-3 8H8Zm1 3h6m-5 3h4"/></svg>Feedback <span id="ideasCount">3</span></a>
+          <a class="bugs" href="#bugs"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 6h8l2 4v6a6 6 0 0 1-12 0v-6l2-4Zm1 0L7 3m8 3 2-3M2 8l4 3m12 0 4-3M2 14h4m12 0h4M3 21l4-3m10 0 4 3M12 11v10"/></svg>Bug reports <span id="bugsCount">0</span></a>
+          <a class="data" href="#data"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3v18h18M8 16v-3m5 3V5m5 11V9"/></svg>Test data <span id="dataCount">0</span></a>
+        </nav>
+        <button id="expandCredits" type="button" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 5h8M4 12h16M8 19h8M9 7l3 3 3-3m-6 10 3-3 3 3"/></svg><span>Expand all</span></button>
+      </div>
+      <section id="creators" class="thanks-group creators" aria-labelledby="creatorsHeading">
+        <h2 id="creatorsHeading"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m14 7 3-3 3 3-3 3m-3-3L3 18v3h3L17 10M4 4l2-1 5 5-3 3-5-5 1-2Zm9 12 3-3 5 5-3 3-5-5Z"/></svg>Creators</h2>
+        <p>The tools and calculations behind IOM Tools.</p>
+        <ul id="creatorsList">
+          <li><details><summary>lobogrande</summary><p>Built the original Archaeology optimizer. <a href="https://github.com/lobogrande/IoM-Arch-Optimizer-Web">Visit lobogrande ↗</a></p></details></li>
+          <li><details><summary>SimenB</summary><p>Added Obelisk and Founder bonuses to the fragment calculations. <a href="https://github.com/SimenB/IoM-Arch-Optimizer-Web">Visit SimenB ↗</a></p></details></li>
+          <li><details><summary>CIFI Toolkit</summary><p>Inspired the search display and this contributor page. <a href="https://cifi-toolkit.com/thanks">Visit CIFI Toolkit ↗</a></p></details></li>
+          <li><details><summary>Hunter Simulator</summary><p>Inspired how we compare builds and display search results. <a href="https://cifi.mysticdrew.net/hunter/index.html">Visit Hunter Simulator ↗</a></p></details></li>
+        </ul>
       </section>
-      <section id="creditsList" class="panel">
-        <div class="thanks-kind">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.65"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path
-              d="M8 5h8l2 4v6a6 6 0 0 1-12 0V9l2-4Zm1 0L7 2m8 3 2-3M2 8l4 3m12 0 4-3M2 14h4m12 0h4M3 21l4-3m10 0 4 3M12 11v10"
-            />
-          </svg>
-          <div>
-            <h2>Bug reporters</h2>
-            <p>For spotting mistakes and helping us reproduce them.</p>
-            <ul id="bugs" aria-label="Bug reporters"></ul>
-          </div>
-        </div>
-        <div class="thanks-kind">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.65"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9H9Zm1 4h4" />
-          </svg>
-          <div>
-            <h2>Feedback & ideas</h2>
-            <p>For suggesting better ways to plan a build and use the simulator.</p>
-            <ul id="ideas" aria-label="Feedback & ideas"></ul>
-          </div>
-        </div>
-        <div class="thanks-kind">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.65"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M3 3v18h18M8 16v-3m5 3V5m5 11V9" />
-          </svg>
-          <div>
-            <h2>Test data contributors</h2>
-            <p>For sharing dig results so we can compare predictions with the game.</p>
-            <ul id="data" aria-label="Test data contributors"></ul>
-          </div>
-        </div>
+      <section id="ideas" class="thanks-group ideas" aria-labelledby="ideasHeading">
+        <h2 id="ideasHeading"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 16c0-3-3-3-3-8a7 7 0 0 1 14 0c0 5-3 5-3 8H8Zm1 3h6m-5 3h4"/></svg>Feedback &amp; improvements</h2>
+        <p>Players who spotted missing mechanics and suggested better ways to simulate a dig.</p>
+        <ul id="ideasList">
+          <li><details><summary>Adam</summary><p>Flagged how crosshairs crit and how cooldowns carry between digs.</p></details></li>
+          <li><details><summary>Pickle</summary><p>Tested crosshairs independently and helped us pin down how Ascension changes the timer and how the game rounds chance rolls.</p></details></li>
+          <li><details><summary>Rainy</summary><p>Estimated how often crosshairs appear on each block. We used that estimate to test the clock.</p></details></li>
+        </ul>
       </section>
-      <p id="creditStatus" role="status">Loading credits…</p>
+      <section id="bugs" class="thanks-group bugs" aria-labelledby="bugsHeading">
+        <h2 id="bugsHeading"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 6h8l2 4v6a6 6 0 0 1-12 0v-6l2-4Zm1 0L7 3m8 3 2-3M2 8l4 3m12 0 4-3M2 14h4m12 0h4M3 21l4-3m10 0 4 3M12 11v10"/></svg>Bugs &amp; errors</h2>
+        <p>Players who found mistakes and helped us reproduce them.</p>
+        <ul id="bugsList">
+        </ul>
+        <p class="empty" hidden>No public names in this section yet.</p>
+      </section>
+      <section id="data" class="thanks-group data" aria-labelledby="dataHeading">
+        <h2 id="dataHeading"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3v18h18M8 16v-3m5 3V5m5 11V9"/></svg>Test data</h2>
+        <p>Players who shared dig results to check the simulator against the game.</p>
+        <ul id="dataList">
+        </ul>
+        <p class="empty" hidden>No public names in this section yet.</p>
+      </section>
+      <noscript>Enable JavaScript to load the latest approved names.</noscript>
+      <p id="creditStatus" role="status"></p>
+      <p id="creditPolicy" tabindex="-1">Want your name here? Request credit when you send feedback, report a bug or share test data. After approval, we list your Discord username under the matching category. Messages, screenshots and builds stay private.</p>
       <footer class="community-footer">
         <button id="feedback" type="button">
           <svg
@@ -123,8 +103,10 @@
             <path d="M7 8h10M7 13h7" /></svg
           >Feedback</button
         ><a href="./pilot">Contribute test data</a>
+        <div class="foot-info">Independent community project</div>
       </footer>
     </main>
     <script type="module" src="./community.js"></script>
+    <script type="module" src="./thanks.js"></script>
   </body>
 </html>

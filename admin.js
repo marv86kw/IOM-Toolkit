@@ -195,7 +195,8 @@ function lock() {
   inbox = { feedback: [], samples: [] }
   $('tools').hidden = $('desk').hidden = true
   $('gate').hidden = false
-  for (const id of ['list', 'results', 'analysis', 'version', 'filter']) $(id).replaceChildren()
+  for (const id of ['list', 'results', 'analysis', 'version', 'filter', 'creditCategory'])
+    $(id).replaceChildren()
   ratings.replaceChildren()
   $('key').value = ''
   $('unlock').disabled = false
@@ -484,15 +485,40 @@ async function load() {
 $('refresh').onclick = load
 const eligible = (r) =>
   r.source === 'samples' ? r.status === 'accepted' : ['reviewed', 'closed'].includes(r.status)
+const requestedCredit = (r) => r.consent && r.discord && r.status !== 'excluded'
+const creditRequests = () => [...inbox.feedback, ...inbox.samples].filter(requestedCredit)
+const creditCategory = (r) =>
+  r.source === 'samples' ? 'data' : r.kind === 'bug' ? 'bugs' : 'ideas'
+const creditGroups = {
+  all: 'All categories',
+  ideas: 'Feedback & improvements',
+  bugs: 'Bugs & errors',
+  data: 'Test data',
+}
+const creditLabels = {
+  unpublished: 'Unpublished',
+  waiting: 'Ready to credit',
+  'needs review': 'Needs review',
+  approved: 'Published',
+  all: 'All requests',
+}
+function creditSummary(r) {
+  if (!r.discord) return 'Anonymous'
+  const name = '@' + r.discord + ' · '
+  if (!requestedCredit(r)) return name + 'Private only'
+  if (r.approved) return name + 'Credit published'
+  return name + (eligible(r) ? 'Ready to credit' : 'Credit requested · Needs review')
+}
 const states = {
   feedback: ['pending', 'reviewed', 'closed', 'excluded'],
   samples: ['pending', 'accepted', 'excluded'],
-  credits: ['waiting', 'approved', 'needs review'],
+  credits: ['unpublished', 'waiting', 'needs review', 'approved'],
 }
 function records() {
   if (tab !== 'credits') return inbox[tab]
-  return [...inbox.feedback, ...inbox.samples]
-    .filter((r) => r.consent && r.discord && r.status !== 'excluded')
+  const category = $('creditCategory').value
+  return creditRequests()
+    .filter((r) => category === 'all' || creditCategory(r) === category)
     .sort((a, b) => b.date.localeCompare(a.date))
 }
 const label = (r) =>
@@ -503,18 +529,21 @@ const label = (r) =>
         ? 'approved'
         : 'waiting'
     : r.status
+const matches = (r, filter) =>
+  filter === 'all' || (filter === 'unpublished' ? !r.approved : label(r) === filter)
+const filterTitle = (s) =>
+  tab === 'credits' ? creditLabels[s] : s[0].toUpperCase() + s.slice(1)
 function select(page, preserve = false) {
   clearExperiment()
   worker?.terminate()
   tab = page
   clearPrivateViews()
   if (!preserve) history.replaceState(null, '', location.pathname + '#' + page)
+  const requests = creditRequests()
   for (const [id, name] of Object.entries(pages)) {
     const count =
       id === 'credits'
-        ? [...inbox.feedback, ...inbox.samples].filter(
-            (r) => r.consent && !r.approved && eligible(r),
-          ).length
+        ? requests.filter((r) => !r.approved).length
         : inbox[id]?.filter((r) => r.status === 'pending').length
     $(id).textContent = (id === 'credits' ? 'Credits' : name) + (count ? ' · ' + count : '')
     $(id).setAttribute('aria-pressed', String(id === tab))
@@ -532,27 +561,37 @@ function select(page, preserve = false) {
     return
   }
   $('heading').textContent = pages[tab]
+  const category = $('creditCategory')
+  $('creditHelp').hidden = category.hidden = tab !== 'credits'
+  if (tab === 'credits') {
+    const old = preserve && category.value
+    category.replaceChildren(
+      ...Object.entries(creditGroups).map(([key, title]) => {
+        const count = requests.filter((r) => key === 'all' || creditCategory(r) === key).length
+        return new Option(title + ' · ' + count, key)
+      }),
+    )
+    if (old) category.value = old
+  }
+  showFilters(preserve)
+}
+function showFilters(preserve) {
   const list = records(),
     old = preserve ? $('filter').value : null
   const options = [...states[tab], 'all']
   $('filter').replaceChildren(
-    ...options.map(
-      (s) =>
-        new Option(
-          s[0].toUpperCase() +
-            s.slice(1) +
-            ' · ' +
-            list.filter((r) => s === 'all' || label(r) === s).length,
-          s,
-        ),
-    ),
+    ...options.map((s) => {
+      const count = list.filter((r) => matches(r, s)).length
+      return new Option(filterTitle(s) + ' · ' + count, s)
+    }),
   )
   $('filter').value = options.includes(old)
     ? old
-    : options.find((s) => list.some((r) => label(r) === s)) || 'all'
+    : options.find((s) => list.some((r) => matches(r, s))) || 'all'
   limit = 24
   show()
 }
+$('creditCategory').onchange = () => showFilters(true)
 for (const id in pages) $(id).onclick = () => select(id)
 $('studyPanel').ontoggle = () => {
   if (!$('studyPanel').open || !token || tab !== 'models') return clearStudy()
@@ -568,17 +607,18 @@ $('more').onclick = () => {
 }
 function show() {
   const filter = $('filter').value
-  const list = records().filter((r) => filter === 'all' || label(r) === filter)
+  const list = records().filter((r) => matches(r, filter))
   $('list').replaceChildren(...list.slice(0, limit).map(card))
   if (!list.length)
     $('list').append(
       div(
         'card empty',
-        make('h2', filter === 'all' ? 'Nothing here yet' : 'No ' + filter + ' items'),
+        make('h2', tab === 'credits' ? 'No matching requests' :
+          filter === 'all' ? 'Nothing here yet' : 'No ' + filter + ' items'),
         make(
           'p',
           tab === 'credits'
-            ? 'Only contributors who asked for public credit appear here.'
+            ? 'Only public credit requests appear here. Check the category and status filters.'
             : 'Refresh for new submissions.',
         ),
       ),
@@ -591,7 +631,7 @@ function card(r) {
   el.append(
     div(
       'flex',
-      tag(sample ? 'Test data' : r.kind),
+      tag(tab === 'credits' ? creditGroups[creditCategory(r)] : sample ? 'Test data' : r.kind),
       make('strong', sample ? 'Window #' + r.seq : r.area),
       make('small', r.date + ' UTC'),
       make('small', r.status, r.status),
@@ -655,28 +695,19 @@ function card(r) {
       el.append(open)
     }
   } else el.append(make('div', r.message, 'message'))
-  el.append(
-    make(
-      'p',
-      r.discord
-        ? '@' +
-            r.discord +
-            ' · ' +
-            (!r.consent ? 'Private only' : r.approved ? 'Credit published' : 'Requested credit')
-        : 'Anonymous',
-    ),
-  )
+  el.append(make('p', creditSummary(r)))
   const actions = div('actions')
-  const action = (name, to, approve, cls = '') => {
+  const action = (name, to, approve, cls = '', publishOnReview = false) => {
     const btn = make('button', name, cls)
     btn.onclick = async () => {
       if (busy) return
-      if (
-        approve &&
-        !r.approved &&
-        !confirm('Show @' + r.discord + ' on the public Thank you page?')
-      )
-        return
+      if (approve && !r.approved) {
+        const verb = publishOnReview
+          ? sample ? 'Accept this sample and list' : 'Mark this reviewed and list'
+          : 'List'
+        const group = creditGroups[creditCategory(r)]
+        if (!confirm(`${verb} @${r.discord} under ${group} on the public Thank you page?`)) return
+      }
       if (
         r.approved &&
         !approve &&
@@ -696,6 +727,7 @@ function card(r) {
           to,
           was: r.approved,
           approve,
+          ...(publishOnReview ? { publishOnReview: true } : {}),
         })
         if (rev !== revision) return
         r.status = to
@@ -714,13 +746,18 @@ function card(r) {
     actions.append(btn)
   }
   if (tab !== 'credits' || !eligible(r)) {
-    if (r.status === 'pending')
-      action(sample ? 'Accept' : 'Mark reviewed', sample ? 'accepted' : 'reviewed', 0, 'primary')
+    if (r.status === 'pending') {
+      const next = sample ? 'accepted' : 'reviewed'
+      if (requestedCredit(r) && r.approved === 0) {
+        action(sample ? 'Accept & credit' : 'Review & credit', next, 1, 'primary', true)
+        action(sample ? 'Accept only' : 'Review only', next, 0)
+      } else action(sample ? 'Accept' : 'Mark reviewed', next, 0, 'primary')
+    }
     if (!sample && r.status === 'reviewed') action('Close', 'closed', r.approved)
     if (r.status !== 'pending') action('Reopen', 'pending', 0)
     if (r.status !== 'excluded') action('Exclude', 'excluded', 0, 'no')
   }
-  if (eligible(r) && r.consent)
+  if (eligible(r) && requestedCredit(r))
     action(
       r.approved ? 'Revoke credit' : 'Approve credit',
       r.status,

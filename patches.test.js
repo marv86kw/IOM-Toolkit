@@ -89,3 +89,13 @@ test('The stacking release opens the current study and leaves the previous one a
     assert.ok(doc.includes(`href="/${slug}.dat" download="IOM-${version}.html"`))
   }
 })
+
+test('Happy New Years appears in the article, archive, footer and technical changelog', () => {
+  const id = 'v0.8.0'
+  const { pages } = buildPatches()
+  assert.equal(releases().find(r => r.id === id).title, 'Happy New Years')
+  assert.match(pages.get('patches/' + id + '/index.html'), /<h1>Happy New Years<\/h1>/)
+  assert.match(pages.get('patches/index.html'), /Happy New Years/)
+  const summary = JSON.parse(pages.get('patches/summary.json'))
+  if (summary.id === id) assert.equal(summary.title, 'Happy New Years')
+})

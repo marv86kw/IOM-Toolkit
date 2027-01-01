@@ -1,5 +1,5 @@
 import { windowKey } from './submission.js'
-import { toolkitVersion } from './community-rules.js'
+import { publicNames, toolkitVersion } from './community-rules.js'
 // Server only. Additive, repeatable table definitions for existing beta databases.
 // The normal samples table and its aggregate counters are unchanged.
 const communitySchema = [
@@ -70,7 +70,7 @@ export async function listCredits(db) {
   `,
     )
     .all()
-  return results
+  return publicNames(results)
 }
 
 export async function recordFeedback(db, f) {

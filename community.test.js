@@ -197,3 +197,36 @@ test('A previous database upgrades in place and rating limits do not block retri
   assert.equal((await api(db, 'import-rating', { ...first, vote: -1 })).status, 202)
   assert.equal(db.sql.prepare('SELECT count(*) AS n FROM feedback').get().n, 1)
 })
+
+test('Only approved, valid handles reach the API, once per category even on old rows', async () => {
+  const db = openDatabase()
+  await publicNames(db)
+  const add = db.sql.prepare(
+    "INSERT INTO feedback(id,kind,area,message,discord,public_opt_in,status,credit_approved) VALUES(?,?,'Dino','Private note',?,1,'reviewed',1)",
+  )
+  for (const value of [' @Test_01 ', 'test_01', 'wrong name', 'address@example.invalid', 'a..b'])
+    add.run(crypto.randomUUID(), 'bug', value)
+  add.run(crypto.randomUUID(), 'idea', 'Test_01')
+  const response = await api(db, 'credits')
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await response.json(), { credits: [
+    { category: 'bugs', discord: 'test_01' },
+    { category: 'ideas', discord: 'test_01' },
+  ] })
+})
+
+test('The Thank you page merges the public roster without losing other contributions', async () => {
+  const { creditGroups } = await import('./thanks.js')
+  const existing = { ideas: ['Adam', 'Pickle', 'Rainy'] }
+  const rows = [
+    {category: 'ideas', discord: '@PICKLE'},
+    {category: 'data', discord: 'pickle'},
+    {category: 'data', discord: ' @PiCkle '},
+    {category: 'bugs', discord: 'player_b'},
+    {category: 'bugs', discord: 'a..b'},
+    {category: 'bugs', discord: 'player_a'},
+    null, {category: 'creators', discord: 'fake'},
+  ]
+  assert.deepEqual(creditGroups(rows, existing), {bugs: ['player_a','player_b'], ideas: [], data: ['pickle']})
+  assert.deepEqual(creditGroups([], existing), {bugs: [], ideas: [], data: []})
+})
